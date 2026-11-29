@@ -413,6 +413,13 @@ A whole season and its playoffs take about half a second.
   after the catch; older weeks' snaps still give it for catches and
   picks, and an incompletion's is put at about what the sim throws for
   its kind (`guess` in lib/live.js).
+  Each snap also has its words without the names (`say`, Sam
+  2026-11-29: "8-yd rush", "32-yd dot", "Fumble recovered"; the page's
+  face says who), a punt's or kickoff's flight (`kick: { y, from, tb }`)
+  and, for a flag, whoever drew it (`foul`, a player row outside the
+  numbers): the sim keeps no fouler, so one of that side's players at the
+  positions that draw it is picked, the same every build. `text` stays
+  as it was for the posts and for Update plays' check.
   Each entry says when it comes up (`ms`, `live.TIMING`, Sam 2026-11-10):
   every snap, punts too, is two seconds of "Snap…" (a `wait` entry of its
   own), five of the call and nine of the whole play; halftime is two
