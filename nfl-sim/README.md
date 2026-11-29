@@ -221,7 +221,22 @@ playoff games go on until somebody wins). Each snap:
 1. **The call.** Run or pass, from the team's tendencies and the situation
    (third and long, protecting a lead, the end of a half). A pass has a depth
    — short, intermediate or deep — and may be play-action or a screen; a run
-   goes inside or outside, or is the QB's.
+   goes inside or outside, or is the QB's. The coordinators play the odds
+   (Sam, 2026-11-29): third and 15 or more is a throw about 95% of the time
+   (a draw only to protect a late lead), aimed past the sticks with fewer
+   checkdowns and screens; first or second and 15 lean pass too. A yard or
+   two from the goal line they run about two times in three, since a short
+   run scores about 62% of the time to a short throw's 54% (from the 3 or 4,
+   a little more than half the time). The last half-minute of a half far
+   from the end zone brings more deep shots, and a team with no timeout left
+   still hurries one more snap off. The last snap of a half from 30–68 yards
+   out, too far for the kick to do it, is a **hail mary** (`hail` in the
+   play log) when a touchdown is what's needed: before the half from about
+   midfield in, or behind by eight or less in the fourth quarter or
+   overtime (level, only from midfield in, unless a tie ends the game). About one in twelve from
+   midfield is caught for a touchdown, fewer from farther out; more than that
+   are picked off, mostly for touchbacks, and most fall incomplete. The sim
+   throws about one every thirteen games.
 2. **The defense** picks man or zone, one deep safety or two, and whether to
    blitz, from its tendencies — and leans toward what the offense does most:
    a team that throws deep a lot sees more two-high shells, one that runs a
@@ -347,7 +362,9 @@ rate, completion rate, yards a throw and a carry, sacks, interceptions,
 third downs, field goals by distance and punts all land within a few
 percent of 2023's league averages, and the home team wins by about two.
 Two things run low: penalties (the real count includes every flag, declined
-and offsetting ones too) and fourth-down tries, about 12% short. Played from
+and offsetting ones too) and fourth-down tries, about 12% short. Two run a
+little high: completions of 20 yards or more (about 10%) and rushing
+touchdowns (about 8%, since the goal-line run is the call). Played from
 what was known at kickoff, the sim picks the real winner of 64% of 2023's
 games (the Vegas favorite won 68%), and its team-by-team margins line up
 with Vegas's (r = 0.58). The misses are the teams whose 2023 nobody saw
@@ -414,8 +431,9 @@ A whole season and its playoffs take about half a second.
   picks, and an incompletion's is put at about what the sim throws for
   its kind (`guess` in lib/live.js).
   Each snap also has its words without the names (`say`, Sam
-  2026-11-29: "8-yd rush", "32-yd dot", "Fumble recovered"; the page's
-  face says who), a punt's or kickoff's flight (`kick: { y, from, tb, c }`,
+  2026-11-29: "8-yd rush", "32-yd dot", "Fumble recovered", "Hail mary
+  batted down"; the page's face says who; a hail mary that falls on fourth
+  down ends the half with no turnover-on-downs post), a punt's or kickoff's flight (`kick: { y, from, tb, c }`,
   `c` when somebody caught it)
   and, for a flag, whoever drew it (`foul`, a player row outside the
   numbers): the sim keeps no fouler, so one of that side's players at the

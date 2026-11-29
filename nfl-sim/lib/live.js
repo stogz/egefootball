@@ -591,6 +591,12 @@ function build(league, game, kept) {
         text = Q + ' pass incomplete' + (e.to !== undefined ? ' to ' + R : '') + (e.pd !== undefined ? ', broken up by ' + name(e.pd) : '');
         say = e.pd !== undefined ? 'Broken up' : 'Incomplete';
       }
+      /* The last throw of a half into the end zone. */
+      if (e.hail && e.sack === undefined) {
+        say = e.res === 'c' ? (scored ? yds + '-yd hail mary touchdown' : 'Hail mary, caught short')
+          : e.res === 'i' ? 'Hail mary intercepted'
+          : e.pd !== undefined ? 'Hail mary batted down' : 'Hail mary incomplete';
+      }
     }
 
     /* What a turnover adds to the play. */
@@ -607,7 +613,8 @@ function build(league, game, kept) {
                lines: (by !== undefined ? [defLine(name(by), line(by))] : []).concat(ballLine(e.fum)),
                face: by !== undefined ? num(by) : undefined };
     }
-    if (e.downs) {
+    /* A hail mary that falls on fourth down ends the half, not a drive. */
+    if (e.downs && !e.hail) {
       text += ', turnover on downs';
       say = 'Turnover on downs';
       tag = 'downs';

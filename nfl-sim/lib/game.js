@@ -354,6 +354,10 @@ function runoff(g, mode) {
   } else if (g.qtr >= 4 && g.clock <= 180 && diffFor(g, d) < 0 && diffFor(g, d) >= -16 && g.sides[d].timeouts > 0) {
     g.sides[d].timeouts -= 1;
     r = 3;
+  } else if (mode === 'hurry' && late && r >= g.clock && g.clock > 7) {
+    /* No timeout left and the half running out: everybody to the line for
+       one more snap. */
+    r = g.clock - 4;
   }
   tick(g, r);
   g.restart = false;
@@ -658,25 +662,57 @@ function shouldKneel(g) {
   return g.clock <= burnable && g.clock <= 160;
 }
 
+/* How likely the call is a pass. The longer the distance, the surer the
+   throw: nobody means to run for 22 yards on third down. A yard or two
+   from the goal line it goes the other way, since a short run scores more
+   often than a short throw is caught (Sam, 2026-11-29). */
 function passRate(g, O, mode) {
   let p = O.offense.pass - 0.02;
   const shift = (O.offense.pass - 0.59) * 0.5;
+  const room = 100 - g.yl;
+  const long = g.down >= 3 && g.togo >= 10;
   if (g.down === 1) {
-    if (g.togo > 10) { p += 0.12; }
+    if (g.togo > 10) { p += g.togo >= 15 ? 0.17 : 0.12; }
   } else if (g.down === 2) {
-    p += g.togo >= 8 ? 0.1 : g.togo <= 3 ? -0.14 : 0;
+    p += g.togo >= 15 ? 0.17 : g.togo >= 8 ? 0.1 : g.togo <= 3 ? -0.14 : 0;
   } else {
-    p = (g.togo >= 7 ? 0.9 : g.togo >= 4 ? 0.76 : g.togo >= 2 ? 0.55 : 0.33) + shift;
+    p = (g.togo >= 15 ? 0.98 : g.togo >= 10 ? 0.94 : g.togo >= 7 ? 0.9 : g.togo >= 4 ? 0.76 : g.togo >= 2 ? 0.55 : 0.33) + shift;
   }
-  if (g.yl >= 98) { p -= 0.12; }
+  if (room <= 2) { p = Math.min(p, 0.3 + shift); } else if (room <= 4) { p -= 0.06; }
   const diff = diffFor(g, g.poss);
-  if (mode === 'hurry') { p = Math.max(p, 0.82); }
-  if (mode === 'milk') { p -= 0.3; }
+  if (mode === 'hurry') {
+    /* At the goal line with a timeout or the time to line up again, still
+       hand it off. */
+    const time = g.sides[g.poss].timeouts > 0 || g.clock > 45;
+    p = Math.max(p, room <= 4 && time ? 0.55 : 0.82);
+  }
+  /* Ahead late, run the clock, but not into a punt on third and long. */
+  if (mode === 'milk') { p -= long ? 0.1 : 0.3; }
   if (g.qtr >= 3 && mode === 'normal') {
     if (diff <= -14) { p += 0.12; }
-    if (diff >= 14) { p -= 0.14; }
+    if (diff >= 14) { p -= long ? 0.04 : 0.14; }
   }
-  return clamp(p, 0.08, 0.96);
+  return clamp(p, 0.08, 0.985);
+}
+
+/* The last snap of a half, too far out for the kick to do: throw it into
+   the end zone. Behind in the fourth quarter or overtime by a score or
+   less; level, only from midfield or closer, unless a tie ends the game. */
+function lastShot(g) {
+  if (g.clock > 10) { return false; }
+  const q2 = g.qtr === 2;
+  if (!q2 && g.qtr < 4) { return false; }
+  const room = 100 - g.yl;
+  /* Inside the 30 there is time for a real play; past 68 nobody can
+     throw it to the end zone. */
+  if (room < 30 || room > 68) { return false; }
+  const diff = diffFor(g, g.poss);
+  if (!q2 && (diff > 0 || diff < -8)) { return false; }
+  const inRange = room + 17 <= kickRange(g.sides[g.poss].day.k);
+  if (inRange && (q2 || diff >= -3)) { return false; }
+  const tieEnds = g.qtr >= 5 && !g.playoff;
+  if ((q2 || (diff === 0 && !tieEnds)) && room > 55) { return false; }
+  return true;
 }
 
 /* ------------------------------------------------------------- the play -- */
@@ -690,26 +726,29 @@ function snap(g) {
   if (kneeling) { kneel(g); return; }
   const o = g.poss;
   const O = g.sides[o].day;
-  if (g.down === 4) {
+  const shot = lastShot(g);
+  if (g.down === 4 && !shot) {
     const call = fourthDown(g);
     if (call === 'punt') { punt(g); return; }
     if (call === 'fg') { fieldGoal(g); return; }
-  } else if (endOfHalfKick(g)) {
+  } else if (!shot && endOfHalfKick(g)) {
     fieldGoal(g);
     return;
   }
 
   /* Pre-snap flags replay the down. */
-  const r = g.rng();
-  if (r < 0.03) { note(g, { k: 'flag', team: o, flag: 'False start' }); flag(g, o, -5, false); return; }
-  if (r < 0.045) { note(g, { k: 'flag', team: o, flag: 'Offside' }); flag(g, 1 - o, 5, false); return; }
+  if (!shot) {
+    const r = g.rng();
+    if (r < 0.03) { note(g, { k: 'flag', team: o, flag: 'False start' }); flag(g, o, -5, false); return; }
+    if (r < 0.045) { note(g, { k: 'flag', team: o, flag: 'Offside' }); flag(g, 1 - o, 5, false); return; }
+  }
 
   const st = g.stats[o];
   const startDown = g.down;
   if (startDown === 3) { st.third += 1; }
   if (startDown === 4) { st.fourth += 1; }
   g.converted = false;
-  if (g.rng() < passRate(g, O, mode)) { pass(g, mode); } else { run(g, mode); }
+  if (shot) { hailMary(g); } else if (g.rng() < passRate(g, O, mode)) { pass(g, mode); } else { run(g, mode); }
   if (g.converted) {
     if (startDown === 3) { st.thirdMade += 1; }
     if (startDown === 4) { st.fourthMade += 1; }
@@ -864,16 +903,22 @@ function pass(g, mode) {
 
   /* The call. */
   let kind;
-  if (rng() < off.screen * (g.down >= 3 && g.togo >= 8 ? 0.5 : 1) * (hurry ? 0.4 : 1)) {
+  if (rng() < off.screen * (g.down >= 3 && g.togo >= 8 ? (g.togo >= 15 ? 0.3 : 0.5) : 1) * (hurry ? 0.4 : 1)) {
     kind = 'screen';
   } else {
     let sh = off.short;
     let mi = off.mid;
     let de = off.deep;
+    /* Third and long: past the sticks. */
     if (g.down >= 3) {
-      if (g.togo >= 10) { sh *= 0.55; mi *= 1.5; de *= 1.3; } else if (g.togo <= 3) { sh *= 1.6; de *= 0.6; }
+      if (g.togo >= 15) { sh *= 0.3; mi *= 1.5; de *= 2; } else if (g.togo >= 10) { sh *= 0.55; mi *= 1.5; de *= 1.3; } else if (g.togo <= 3) { sh *= 1.6; de *= 0.6; }
     }
-    if (hurry) { de *= 1.3; mi *= 1.2; }
+    if (hurry) {
+      de *= 1.3;
+      mi *= 1.2;
+      /* The last half-minute of a half, far from the end zone: shots. */
+      if (g.clock <= 30 && (g.qtr === 2 || g.qtr >= 4) && room >= 40) { de *= 1.6; sh *= 0.6; }
+    }
     if (room <= 22) { mi += de; de = 0; }
     const x = rng() * (sh + mi + de);
     kind = x < sh ? 'short' : x < sh + mi ? 'mid' : 'deep';
@@ -1068,6 +1113,102 @@ function pass(g, mode) {
   advance(g, 0);
 }
 
+/* A hail mary (lastShot): everybody deep, the throw up for grabs in the
+   end zone. Seldom caught, less so the farther out (about one in twelve from
+   midfield), picked off more often than that, mostly batted down. The play
+   takes the rest of the half. */
+function hailMary(g) {
+  const rng = g.rng;
+  const o = g.poss;
+  const d = 1 - o;
+  const O = g.sides[o].day;
+  const D = g.sides[d].day;
+  const st = g.stats[o];
+  const qb = O.qb;
+  const room = 100 - g.yl;
+  note(g, { k: 'pass', team: o, qb: who(g, o, qb), kind: 'deep', hail: true });
+  st.dropbacks += 1;
+  st.plays += 1;
+  if (rng() < clamp(0.06 + 0.003 * (D.passRush - O.passBlock) - 0.002 * (skill(qb, 'mobility') - MID), 0.02, 0.14)) {
+    st.pressures += 1;
+    sack(g, false);
+    return;
+  }
+  st.attempts += 1;
+  st.deepAttempts += 1;
+  stat(g, o, qb, 'passAtt', 1);
+  const t = pickTarget(O, 'deep', rng, (p) => capped(g, p));
+  const target = t.p;
+  const { defender, cov } = coverage(D, t, 'deep', false, true, false);
+  note(g, { to: who(g, o, target) });
+  stat(g, o, target, 'targets', 1);
+  const arm = blend(qb, THROW.deep);
+  const rec = t.catch.deep;
+  const pTd = clamp((0.1 - 0.0035 * (room - 45)) * Math.exp((arm - MID) / 45) * Math.exp((rec - cov) / 45), 0.01, 0.2);
+  const pShort = 0.05;
+  const decision = 0.6 * skill(qb, 'poise') + 0.4 * skill(qb, 'accuracy');
+  const hands = 0.5 * skill(defender, defender.pos === 'LB' ? 'cover' : 'ball') + 0.5 * D.ballSkills;
+  const pInt = clamp(0.14 * Math.exp((hands - MID) / 40) * Math.exp(-(decision - MID) / 50), 0.06, 0.25);
+  const x = rng();
+  const depth = rng();
+  afterPlay(g, Math.max(8, Math.ceil(g.clock)), true);
+
+  if (x < pTd + pShort) {
+    /* Caught: in the end zone, or short of it and brought down. */
+    const td = x < pTd;
+    const air = td ? room : Math.max(1, room - 1 - Math.floor(depth * 6));
+    note(g, { air: td ? Math.min(room + 1 + Math.floor(depth * 8), room + 9, Math.max(room + 1, 70)) : air, res: 'c', yds: air });
+    st.completions += 1;
+    st.deepCompletions += 1;
+    if (air >= 20) { st.explosive += 1; st.explosivePass += 1; }
+    st.passYards += air;
+    st.yards += air;
+    stat(g, o, qb, 'passCmp', 1);
+    stat(g, o, qb, 'passYds', air);
+    stat(g, o, target, 'rec', 1);
+    stat(g, o, target, 'recYds', air);
+    stat(g, o, target, 'recYac', 0);
+    stat(g, o, qb, 'passYac', 0);
+    longest(g, o, target, 'recLong', air);
+    if (td) {
+      stat(g, o, qb, 'passTd', 1);
+      stat(g, o, target, 'recTd', 1);
+      st.passTds += 1;
+      scoring(g, o, 'pass', target, air, qb);
+      advance(g, air, target.name + ' ' + air + ' pass from ' + qb.name);
+      return;
+    }
+    tackler(g, d, [[defender, 1], [D.s[0], 1], [D.s[1], 1]]);
+    advance(g, air);
+    return;
+  }
+  note(g, { air: Math.min(room + 1 + Math.floor(depth * 8), room + 9, Math.max(room + 1, 70)) });
+
+  if (x < pTd + pShort + pInt) {
+    /* Picked off in the end zone: a touchback, or a short return. */
+    st.ints += 1;
+    stat(g, o, qb, 'passInt', 1);
+    const picker = rng.pick([[defender, 1.5], [D.s[0], 1], [D.s[1], 1], [D.cb[0], 0.5], [D.cb[1], 0.5]], (y) => y[1])[0];
+    stat(g, d, picker, 'ints', 1);
+    note(g, { res: 'i', by: who(g, d, picker) });
+    if (depth < 0.7) {
+      note(g, { tb: true });
+      turnover(g, 20);
+      return;
+    }
+    const newYl = clamp(Math.round(3 + rng.exp(12)), 1, 60);
+    note(g, { yds: newYl });
+    turnover(g, newYl);
+    return;
+  }
+
+  /* Knocked down in the crowd, or just out of reach. */
+  const broken = rng() < 0.65;
+  note(g, { res: 'x', pd: broken ? who(g, d, defender) : undefined });
+  if (broken) { stat(g, d, defender, 'passDef', 1); }
+  advance(g, 0);
+}
+
 function sack(g, blitz) {
   const rng = g.rng;
   const o = g.poss;
@@ -1219,7 +1360,10 @@ function run(g, mode) {
     gain = 10 + Math.round(rng.exp(5 * Math.exp((speed - D.range) / 40)));
     if (rng() < 0.12) { gain += Math.round(rng.exp(20)); }
   } else {
-    gain = clamp(Math.round(4.1 + 0.07 * adv + rng.gauss() * 2.2), 0, 9);
+    /* A yard or two out, everybody is packed in: the run is still the
+       surer score, but it is no gimme. */
+    const goalLine = room <= 2;
+    gain = clamp(Math.round((goalLine ? 1.6 : 4.1) + 0.07 * adv + rng.gauss() * (goalLine ? 1.6 : 2.2)), 0, 9);
   }
   if (room <= 2 && gain < room && rng() < clamp(0.12 + 0.004 * adv + (qbRun ? 0.05 : 0), 0.02, 0.3)) { gain = room; }
   gain = Math.min(gain, room);
