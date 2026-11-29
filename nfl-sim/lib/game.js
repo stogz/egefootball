@@ -833,10 +833,12 @@ function coverage(D, t, kind, man, twoHigh, blitz) {
   return { defender, cov };
 }
 
-function airYards(kind, rng, room) {
+/* How far a throw of this kind goes in the air, wherever the goal line
+   is: pass() keeps the ball out of the end zone for the play itself. */
+function airYards(kind, rng) {
   let air;
   if (kind === 'screen') { air = Math.round(-2 + rng.gauss() * 1.2); } else if (kind === 'short') { air = clamp(Math.round(3 + rng.gauss() * 2.6), -3, 9); } else if (kind === 'mid') { air = 10 + Math.floor(rng() * 10); } else { air = 20 + Math.round(rng.exp(8)); }
-  return Math.min(air, room);
+  return air;
 }
 
 function tackler(g, d, list) {
@@ -953,10 +955,12 @@ function pass(g, mode) {
   const pInt = clamp(PICKED[kind] * Math.exp(-(decision - MID) / 36) * Math.exp((hands - MID) / 32) *
                      Math.exp(-(rec - cov) / 55) * (pressured ? 1.6 : 1) * (1 - CHEMISTRY.picked * Math.min(1, t.chem)), 0.001, 0.15);
   const x = rng();
-  let air = airYards(kind, rng, room);
+  const reach = airYards(kind, rng);
+  const air = Math.min(reach, room);
   /* How far the throw went in the air, kept for Live Mode's field (Sam,
-     2026-11-29): the dotted line to the catch, or to where it fell. */
-  note(g, { air });
+     2026-11-29): the dotted line to the catch, or to where it fell, into
+     the end zone too, as far as its back line. */
+  note(g, { air: Math.min(reach, room + 9) });
 
   if (x < pComp) {
     /* Caught. */

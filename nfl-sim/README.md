@@ -407,10 +407,12 @@ A whole season and its playoffs take about half a second.
   kicks, turnovers and scores, each trip into the red zone (once a drive)
   and halftime; not the final, which the week's own post has once the
   week is out (Sam, 2026-11-09). A play the defense made shows the defender.
-  A throw keeps how far it went in the air (`air`, Sam 2026-11-29), which
-  the feed hands the live field as `air: { y, k, tb }` for its dotted arc,
-  catch dot and yards after the catch; older weeks' snaps still give it
-  for catches and picks, not for incompletions.
+  A throw keeps how far it went in the air (`air`, Sam 2026-11-29), into
+  the end zone as far as its back line, which the feed hands the live
+  field as `air: { y, k, tb }` for its dotted arc, catch dot and yards
+  after the catch; older weeks' snaps still give it for catches and
+  picks, and an incompletion's is put at about what the sim throws for
+  its kind (`guess` in lib/live.js).
   Each entry says when it comes up (`ms`, `live.TIMING`, Sam 2026-11-10):
   every snap, punts too, is two seconds of "Snap…" (a `wait` entry of its
   own), five of the call and nine of the whole play; halftime is two

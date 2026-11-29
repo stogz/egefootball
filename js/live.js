@@ -567,8 +567,17 @@ EGE.liveView = (function () {
 
   function spotPct(at, yards) { return fieldPct(at, Math.max(-9, Math.min(109, at.yl + yards))); }
 
-  /* How long a run's arrow takes, by how far it goes (in fieldPct). */
-  function runTime(pct) { return Math.min(1800, Math.max(500, 350 + 36 * pct)); }
+  /* How long a run's arrow takes, by how far it goes (in fieldPct), and a
+     throw's flight, by how far it goes (in yards): slowly enough to watch
+     the yards come (Sam, 2026-11-29). */
+  function runTime(pct) { return Math.min(2400, Math.max(900, 600 + 45 * pct)); }
+  function flyTime(yards) { return Math.min(2100, Math.max(900, 700 + 30 * Math.abs(yards))); }
+
+  /* A carry: the snap put a rush on somebody's line (a scramble too). */
+  function rushed(e) {
+    var d = e.d || {};
+    return Object.keys(d).some(function (n) { return Boolean(d[n].rushAtt); });
+  }
 
   /* How a snap is told in steps (Sam, 2026-11-29), or null for one shown
      all at once. A throw: its arc, then the catch dot, then the run after
@@ -589,7 +598,7 @@ EGE.liveView = (function () {
       var drop = air.y >= DROP.deepFrom ? DROP.deep : DROP.short;
       var land = spotPct(e.pre, air.y);
       var caught = air.k === 'c' || air.k === 'i';
-      var fly = Math.min(1500, Math.max(600, 450 + 22 * Math.abs(air.y))) / speed;
+      var fly = flyTime(air.y) / speed;
       plan.arc = { from: spotPct(e.pre, -drop), to: land, fly: fly, point: !caught };
       t = fly;
       if (caught) {
@@ -598,7 +607,9 @@ EGE.liveView = (function () {
         plan.dot = { at: land, color: team(by).color, time: fly };
         plan.at.dot = fly;
         t = fly + BEAT / speed;
-        var end = air.tb ? land : fieldPct(e.post, e.post.yl);
+        /* Nothing after a pick downed in the end zone, or a touchdown
+           caught there. */
+        var end = air.tb || (air.k === 'c' && air.y > 100 - e.pre.yl) ? land : fieldPct(e.post, e.post.yl);
         if (Math.abs(end - land) >= 0.4) {
           plan.run = { from: land, to: end, time: t, length: runTime(Math.abs(end - land)) / speed, fromDot: true };
           t += plan.run.length;
@@ -610,6 +621,14 @@ EGE.liveView = (function () {
       var start = fieldPct(e.pre, e.pre.yl);
       var stop = spotPct(e.pre, fl.run);
       plan.run = { from: start, to: stop, time: 0, length: runTime(Math.abs(stop - start)) / speed };
+      t = plan.run.length;
+    } else if (!fl && rushed(e)) {
+      /* A carry (Sam, 2026-11-29): its arrow picks up the yards slowly,
+         and then the play is told. */
+      var from = fieldPct(e.pre, e.pre.yl);
+      var to = fieldPct(e.post, e.post.yl);
+      if (Math.abs(to - from) < 0.4) { return null; }
+      plan.run = { from: from, to: to, time: 0, length: runTime(Math.abs(to - from)) / speed };
       t = plan.run.length;
     } else if (!fl) {
       return null;
@@ -628,7 +647,7 @@ EGE.liveView = (function () {
      play as it went, its penalty to come). */
   function told() {
     var e = game && game.entries[game.at];
-    if (!e || e.hidden || !e.call || !(e.air || e.flag) || !e.pre || !e.pre.o || !e.post || !e.post.o ||
+    if (!e || e.hidden || !e.call || !e.pre || !e.pre.o || !e.post || !e.post.o ||
         phaseNow() !== 'live') { return null; }
     var plan = stagePlan(e);
     var t = sinceReveal();
@@ -801,7 +820,7 @@ EGE.liveView = (function () {
     flight = null;
     if (played) { at = played.pre; }
     if (at && at.o && phaseNow() !== 'final') {
-      if (played && (played.air || played.flag)) {
+      if (played && stagePlan(played)) {
         stageMarks(field, played, sinceReveal());
       } else if (played) {
         var from = fieldPct(played.pre, played.pre.yl);
@@ -1009,7 +1028,12 @@ EGE.liveView = (function () {
     return EGE.leagueBoxScore({
       home: game.row.home, away: game.row.away, score: s.slice(),
       ot: Boolean(last && last.tag === 'end' && last.post && last.post.q > 4),
-      box: t.box, teams: t.teams, scoring: t.scoring, injuries: [], six: []
+      box: t.box, teams: t.teams, scoring: t.scoring, injuries: [], six: [],
+      /* Each player's face as the feed has it (Sam, 2026-11-29): on his
+         team's colour at 60%, in a circle. */
+      face: function (l) {
+        return face(0, l.team, { 0: { t: l.team, e: l.espn, g: l.ege, c: l.collegePhoto ? 1 : 0 } });
+      }
     }, game.row.season, game.row.week);
   }
 
