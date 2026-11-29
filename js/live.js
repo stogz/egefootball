@@ -1249,6 +1249,9 @@ EGE.liveView = (function () {
 
   function draw() {
     if (!view || !game || !game.row) { return; }
+    /* Where the window is: a redraw leaves it there (Sam, 2026-11-29:
+       each play put him back at the top of the page). */
+    var scrolled = window.pageYOffset;
     var keepFeed = view.querySelector('.ege-cast__list');
     var feedScroll = keepFeed ? keepFeed.scrollTop : 0;
     /* The player list open, or a pick being made: the bets box is left
@@ -1263,7 +1266,6 @@ EGE.liveView = (function () {
     put(drawControls());
     var field = drawField(at);
     put(field);
-    drawThrow(field);
     var cols = el('div', 'ege-cast__cols');
     var side = el('div', 'ege-cast__side');
     side.appendChild(drawPlay());
@@ -1276,8 +1278,13 @@ EGE.liveView = (function () {
       box.classList.add('ege-cast__box');
       view.appendChild(box);
     }
+    /* Measured only once the page is whole again: measuring the field
+       with the rest still out made the page short for a moment, and the
+       window was pulled up to fit it. */
+    drawThrow(field);
     var list = view.querySelector('.ege-cast__list');
     if (list && feedScroll) { list.scrollTop = feedScroll; }
+    if (Math.abs(window.pageYOffset - scrolled) > 1) { window.scrollTo(0, scrolled); }
     document.title = nick(game.row.away) + ' ' + scoreNow()[1] + ', ' + nick(game.row.home) + ' ' + scoreNow()[0];
     tellLater();
   }
