@@ -39,7 +39,9 @@
 
    On the page: the score and the clock, the field with the team that
    has the ball as its mark in a circle at the line of scrimmage and the
-   first-down line in orange, the snap being played, every snap so far
+   first-down line in orange (and once a snap is out, an arrow for what
+   it gained; a throw first draws its flight, Sam 2026-11-29), the snap
+   being played, every snap so far
    (newest first, each with the face of whoever it names) and the box
    score as it stands (js/app.js draws it,
    EGE.leagueBoxScore). The NFL Sim tab puts a game on
@@ -492,6 +494,105 @@ EGE.liveView = (function () {
 
   function fieldX(at, yl) { return 'calc(' + fieldPct(at, yl) + '%)'; }
 
+  /* How long ago, in real milliseconds, the snap's result came out: what
+     its marks on the field have drawn of themselves already, so a redraw
+     carries on from there instead of starting them over. */
+  function sinceReveal() {
+    var t = (clock() - entryMs(game.at) - (game.reveal || 0)) / (game.speed || 1);
+    return isFinite(t) ? Math.max(0, t) : 1e6;
+  }
+
+  /* The arrow under the ball for what a snap gained, `from` to `to` (as
+     fieldPct has them), its head (12px past the bar) right on the spot. */
+  function gainArrow(from, to, delay) {
+    var arrow = el('span', 'ege-cast__arrow' + (to < from ? ' is-back' : ''));
+    arrow.style.left = to < from ? 'calc(' + to + '% + 12px)' : from + '%';
+    arrow.style.width = 'max(0px, calc(' + Math.abs(to - from) + '% - 12px))';
+    arrow.style.animationDelay = delay + 'ms';
+    return arrow;
+  }
+
+  /* A throw, once it is out (Sam, 2026-11-29): a dotted arc as far as the
+     ball went in the air, then a dot where it was caught, in the colour
+     of the side that caught it, then the arrow for the yards after the
+     catch -- back the other way on an interception. A throw nobody
+     caught (dropped, out of bounds, incomplete, interference) is the arc
+     alone, ending in a point. Runs, sacks and scrambles keep the plain
+     arrow. In that order, in ms from the reveal: */
+  var THROW = { fly: 650, run: 800 };
+  var flight = null;        /* the arc drawThrow puts on the field: { at, from, to, caught } */
+
+  function passMarks(field, e, gone) {
+    var air = e.air;
+    var from = fieldPct(e.pre, e.pre.yl);
+    var land = fieldPct(e.pre, Math.max(-9, Math.min(109, e.pre.yl + air.y)));
+    var caught = air.k === 'c' || air.k === 'i';
+    flight = { at: game.at, from: from, to: land, caught: caught };
+    if (!caught) { return; }
+    var to = fieldPct(e.post, e.post.yl);
+    if (!air.tb && Math.abs(to - land) >= 0.4) { field.appendChild(gainArrow(land, to, THROW.run - gone)); }
+    var dot = el('span', 'ege-cast__catch');
+    dot.style.left = land + '%';
+    var off = e.pre.o;
+    dot.style.setProperty('--team', team(air.k === 'i' ? (off === game.row.home ? game.row.away : game.row.home) : off).color);
+    dot.style.animationDelay = (THROW.fly - gone) + 'ms';
+    field.appendChild(dot);
+  }
+
+  /* The arc itself, drawn once the field is on the page and has a size:
+     a curve from the line of scrimmage up and down to where the ball
+     came down, dotted, as high as a third of how far it went. */
+  function drawThrow(field) {
+    var old = field.querySelector('.ege-cast__throw');
+    if (old) { field.removeChild(old); }
+    var w = field.clientWidth;
+    if (!flight || flight.at !== game.at || !w) { return; }
+    var x0 = flight.from / 100 * w;
+    var x1 = flight.to / 100 * w;
+    var span = Math.abs(x1 - x0);
+    if (span < 2) { return; }
+    var PAD = 6;            /* room round it for the dots and the point (site.css .ege-cast__throw) */
+    var lift = Math.max(6, Math.min(span * 0.32, field.clientHeight * 0.5));
+    var stroke = w < 600 ? 3 : 4;
+    var bw = span + 2 * PAD;
+    var bh = lift + 2 * PAD;
+    var sx = x1 > x0 ? PAD : PAD + span;
+    var ex = x1 > x0 ? PAD + span : PAD;
+    var by = bh - PAD;
+    var cy = by - 2 * lift;
+    var ns = 'http://www.w3.org/2000/svg';
+    var box = el('span', 'ege-cast__throw' + (x1 < x0 ? ' is-back' : ''));
+    box.setAttribute('aria-hidden', 'true');
+    box.style.left = (Math.min(x0, x1) - PAD) + 'px';
+    box.style.width = bw + 'px';
+    box.style.height = bh + 'px';
+    box.style.animationDelay = -sinceReveal() + 'ms';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + bw + ' ' + bh);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M' + sx + ' ' + by + ' Q' + ((sx + ex) / 2) + ' ' + cy + ' ' + ex + ' ' + by);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#fff');
+    path.setAttribute('stroke-width', String(stroke));
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-dasharray', '0 ' + (stroke * 2.4));
+    svg.appendChild(path);
+    if (!flight.caught) {
+      /* The point, along the way the ball came down. */
+      var head = document.createElementNS(ns, 'path');
+      var len = stroke * 3.2;
+      var half = stroke * 2;
+      head.setAttribute('d', 'M0 0 L' + -len + ' ' + -half + ' L' + -len + ' ' + half + ' Z');
+      head.setAttribute('fill', '#fff');
+      head.setAttribute('transform', 'translate(' + ex + ' ' + by + ') rotate(' +
+        (Math.atan2(by - cy, ex - (sx + ex) / 2) * 180 / Math.PI) + ')');
+      svg.appendChild(head);
+    }
+    box.appendChild(svg);
+    field.appendChild(box);
+  }
+
   function drawField(at) {
     var row = game.row;
     var field = el('div', 'ege-cast__field');
@@ -522,22 +623,20 @@ EGE.liveView = (function () {
 
     /* Once a snap's result is out, the lines and the ball stay where it
        started, with an arrow to where it ended, until the next snap moves
-       them (Sam, 2026-11-03). */
+       them (Sam, 2026-11-03); a throw has its arc and catch first
+       (passMarks). */
     var cur = game.entries[game.at];
     var played = cur && !cur.hidden && cur.call && cur.pre && cur.pre.o && cur.post && cur.post.o &&
       phaseNow() === 'live' ? cur : null;
+    flight = null;
     if (played) { at = played.pre; }
     if (at && at.o && phaseNow() !== 'final') {
-      if (played) {
+      if (played && played.air) {
+        passMarks(field, played, sinceReveal());
+      } else if (played) {
         var from = fieldPct(played.pre, played.pre.yl);
         var to = fieldPct(played.post, played.post.yl);
-        if (Math.abs(to - from) >= 0.4) {
-          var arrow = el('span', 'ege-cast__arrow' + (to < from ? ' is-back' : ''));
-          /* Its head (12px past the bar) ends right on the spot. */
-          arrow.style.left = to < from ? 'calc(' + to + '% + 12px)' : from + '%';
-          arrow.style.width = 'max(0px, calc(' + Math.abs(to - from) + '% - 12px))';
-          field.appendChild(arrow);
-        }
+        if (Math.abs(to - from) >= 0.4) { field.appendChild(gainArrow(from, to, -sinceReveal())); }
       }
       var label = nick(at.o) + ' ball' + (at.dn ? ', ' + downText(at) : '');
       field.setAttribute('aria-label', label);
@@ -739,7 +838,9 @@ EGE.liveView = (function () {
     function put(node) { if (node) { view.insertBefore(node, keep); } }
     put(drawHead(at));
     put(drawControls());
-    put(drawField(at));
+    var field = drawField(at);
+    put(field);
+    drawThrow(field);
     var cols = el('div', 'ege-cast__cols');
     var side = el('div', 'ege-cast__side');
     side.appendChild(drawPlay());
@@ -1885,6 +1986,19 @@ EGE.liveView = (function () {
         tick();
       });
   }
+
+  /* A throw's arc is drawn to the field's size: again when that changes
+     (a phone turned on its side). */
+  var resizing = false;
+  window.addEventListener('resize', function () {
+    if (resizing || !flight) { return; }
+    resizing = true;
+    window.requestAnimationFrame(function () {
+      resizing = false;
+      var field = view && game && view.querySelector('.ege-cast__field');
+      if (field) { drawThrow(field); }
+    });
+  });
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && game && game.row && (game.paused || nextDue() !== null)) { tick(); }

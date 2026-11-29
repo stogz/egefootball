@@ -954,6 +954,9 @@ function pass(g, mode) {
                      Math.exp(-(rec - cov) / 55) * (pressured ? 1.6 : 1) * (1 - CHEMISTRY.picked * Math.min(1, t.chem)), 0.001, 0.15);
   const x = rng();
   let air = airYards(kind, rng, room);
+  /* How far the throw went in the air, kept for Live Mode's field (Sam,
+     2026-11-29): the dotted line to the catch, or to where it fell. */
+  note(g, { air });
 
   if (x < pComp) {
     /* Caught. */

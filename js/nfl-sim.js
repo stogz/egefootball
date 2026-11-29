@@ -3017,6 +3017,9 @@ function pass(g, mode) {
                      Math.exp(-(rec - cov) / 55) * (pressured ? 1.6 : 1) * (1 - CHEMISTRY.picked * Math.min(1, t.chem)), 0.001, 0.15);
   const x = rng();
   let air = airYards(kind, rng, room);
+  /* How far the throw went in the air, kept for Live Mode's field (Sam,
+     2026-11-29): the dotted line to the catch, or to where it fell. */
+  note(g, { air });
 
   if (x < pComp) {
     /* Caught. */
@@ -4296,9 +4299,13 @@ module.exports = { build, tdPrice, homePoints, draftBoost, draftPoints, MIN, SPR
      and `r` whose face the result shows instead (the receiver, or the
      defender on a sack, an interception or a fumble);
      `hl` a scoring play's words past the player's name, to show in the
-     colour of `ht`, the side that scored; and `ms` when the entry comes
-     up, in milliseconds from kickoff (TIMING). Who is on fire the page
-     works out from `d` (js/live-heat.js).
+     colour of `ht`, the side that scored; `air` a throw's flight for the
+     field (Sam, 2026-11-29): { y, k, tb }, `y` the yards it went past the
+     line of scrimmage (behind it on a screen), `k` 'c' caught, 'i'
+     picked off or 'x' not caught, `tb` a pick in the end zone downed for
+     a touchback; and `ms` when the entry comes up, in milliseconds from
+     kickoff (TIMING). Who is on fire the page works out from `d`
+     (js/live-heat.js).
      Halftime and the final whistle are entries of their own, and so is
      the wait before every snap (`tag` 'wait': "Snap…", where the ball is,
      and nothing about the play to come).
@@ -4426,6 +4433,49 @@ function topOf(lines, info, team) {
 }
 
 /* ---------------------------------------------------------------- feed -- */
+
+/* A throw's flight, for the live field to draw (Sam, 2026-11-29): a
+   dotted line as far as the ball went in the air, a dot where it was
+   caught (or picked off), then the yards after it. { y, k, tb } as the
+   feed's `air` (above), or null for anything nobody threw: a sack, a
+   scramble, a throwaway, a holding flag before the throw.
+
+   Plays the sim keeps `air` for (lib/game.js, from 2026-11-29) say so
+   themselves. Older ones still tell a catch's (its yards less the
+   receiver's yards after the catch) and a pick's (from where the return
+   ended); an older incompletion's is lost, and it draws no line. */
+function thrown(e) {
+  if (e.k !== 'pass' || e.sack !== undefined || e.scramble || e.away || e.res === undefined) { return null; }
+  const room = 100 - e.pre.yl;
+  const has = typeof e.air === 'number';
+  const yds = e.yds || 0;
+  if (e.res === 'c') {
+    const after = ((e.d || {})[e.to] || {}).recYac || 0;
+    /* Never past where he was brought down: a catch gains from there. */
+    return { y: Math.min(has ? e.air : yds - after, yds), k: 'c' };
+  }
+  if (e.res === 'i') {
+    /* Where it was picked off, from the passer's goal line: the sim's
+       spot, or where the return ended less the return (on a pick-six, the
+       whole field back). */
+    let spot;
+    if (has) {
+      spot = e.pre.yl + Math.max(1, e.air);
+    } else if (e.tb) {
+      spot = 100;
+    } else if (e.tdBy !== undefined) {
+      spot = yds;
+    } else {
+      spot = 100 - (e.post.yl - yds);
+    }
+    const out = { y: Math.max(1, Math.min(room, spot - e.pre.yl)), k: 'i' };
+    if (e.tb) { out.tb = 1; }
+    return out;
+  }
+  /* Interference: the ball goes to the spot of the foul. */
+  if (e.flag === 'Pass interference') { return { y: e.penalty, k: 'x' }; }
+  return has ? { y: e.air, k: 'x' } : null;
+}
 
 /* The feed and the posts for one game: `game` is { home, away } by key,
    `kept` the game's plays as its plays file has them, and `league` the
@@ -4755,6 +4805,8 @@ function build(league, game, kept) {
       entry.ht = keys[scored ? e.tdBy : e.safety !== undefined ? e.safety : off];
     }
     if (more.length) { entry.more = more; }
+    const flight = thrown(e);
+    if (flight) { entry.air = flight; }
     if (tag) { entry.tag = tag; }
     if (Object.keys(d).length) { entry.d = d; }
     if (Object.keys(t[0]).length || Object.keys(t[1]).length) { entry.t = t; }
