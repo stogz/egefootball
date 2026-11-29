@@ -551,10 +551,16 @@ EGE.liveView = (function () {
   var flight = null;        /* the arc drawThrow puts on the field: { at, from, to, caught, fly } */
   var telling = null;       /* the timer that draws the next step of a throw being told */
 
+  /* Where the quarterback throws from (Sam, 2026-11-29: "rarely ever
+     from that line"): yards behind the line of scrimmage, a deeper drop
+     for a deep ball. The sim has no drop of its own; these are mine. */
+  var DROP = { short: 5, deep: 7, deepFrom: 20 };
+
   function throwPlan(e) {
     var air = e.air;
     var speed = game.speed || 1;
-    var from = fieldPct(e.pre, e.pre.yl);
+    var drop = air.y >= DROP.deepFrom ? DROP.deep : DROP.short;
+    var from = fieldPct(e.pre, Math.max(-9, e.pre.yl - drop));
     var land = fieldPct(e.pre, Math.max(-9, Math.min(109, e.pre.yl + air.y)));
     var caught = air.k === 'c' || air.k === 'i';
     var to = caught && !air.tb ? fieldPct(e.post, e.post.yl) : land;
@@ -592,9 +598,9 @@ EGE.liveView = (function () {
 
   function passMarks(field, e, gone) {
     var plan = throwPlan(e);
-    flight = { at: game.at, from: plan.from, to: plan.land, caught: plan.caught, fly: plan.fly };
+    flight = { at: game.at, from: plan.from, to: plan.land, caught: plan.caught, fly: plan.fly,
+               end: plan.to, runs: plan.runs, run: plan.run, runFor: plan.runFor };
     if (!plan.caught) { return; }
-    if (plan.runs) { field.appendChild(gainArrow(plan.land, plan.to, plan.run - gone, plan.runFor)); }
     var dot = el('span', 'ege-cast__catch');
     dot.style.left = plan.land + '%';
     var off = e.pre.o;
@@ -604,20 +610,48 @@ EGE.liveView = (function () {
     field.appendChild(dot);
   }
 
+  /* The arrow for the yards after the catch, out from under the dot
+     (Sam, 2026-11-29: nothing poking out round it). Too short for the
+     whole arrow to clear the dot, it is just its point, from the dot's
+     edge to the spot; shorter still, none. */
+  function drawRun(field, w, dot) {
+    var gone = sinceReveal();
+    var x1 = flight.to / 100 * w;
+    var x2 = flight.end / 100 * w;
+    var back = x2 < x1;
+    var clear = Math.abs(x2 - x1) - dot / 2;
+    var HEAD = 14;          /* site.css .ege-cast__arrow::after */
+    if (clear >= HEAD + 2) {
+      field.appendChild(gainArrow(flight.to, flight.end, flight.run - gone, flight.runFor)).classList.add('is-run');
+      return;
+    }
+    if (clear < 5) { return; }
+    var tip = gainArrow(flight.to, flight.end, flight.run - gone, flight.runFor);
+    tip.classList.add('is-run', 'is-tip');
+    tip.style.left = (x1 + (back ? -dot / 2 : dot / 2)) + 'px';
+    tip.style.width = '0px';
+    tip.style.setProperty('--tip', Math.round(clear) + 'px');
+    field.appendChild(tip);
+  }
+
   /* The arc itself, drawn once the field is on the page and has a size:
-     a curve from the line of scrimmage up and down to where the ball
-     came down, dotted, as high as a third of how far it went. */
+     a curve from where the quarterback threw it up and down to where the
+     ball came down, dotted, as high as a third of how far it went; and
+     the run after the catch. */
   function drawThrow(field) {
-    var old = field.querySelector('.ege-cast__throw');
-    if (old) { field.removeChild(old); }
+    Array.prototype.forEach.call(field.querySelectorAll('.ege-cast__throw, .ege-cast__arrow.is-run'), function (n) {
+      field.removeChild(n);
+    });
     var w = field.clientWidth;
     if (!flight || flight.at !== game.at || !w) { return; }
+    var catchDot = field.querySelector('.ege-cast__catch');
+    var dot = catchDot ? catchDot.offsetWidth : 0;
+    if (flight.caught && flight.runs) { drawRun(field, w, dot); }
     var x0 = flight.from / 100 * w;
     var x1 = flight.to / 100 * w;
     var span = Math.abs(x1 - x0);
-    /* Too short to show past the catch dot (site.css .ege-cast__catch):
-       left to the dot alone, with nothing poking out round it. */
-    if (span < (flight.caught ? (w <= 600 ? 13 : 18) : 2)) { return; }
+    /* Too short to show past the catch dot: left to the dot alone. */
+    if (span < (flight.caught ? dot : 2)) { return; }
     var PAD = 6;            /* room round it for the dots and the point (site.css .ege-cast__throw) */
     var lift = Math.max(6, Math.min(span * 0.32, field.clientHeight * 0.5));
     var stroke = w < 600 ? 3 : 4;

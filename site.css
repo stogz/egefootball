@@ -12321,7 +12321,7 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-cast__first { background: #ff8a00; box-shadow: 0 0 6px rgba(255, 138, 0, .7); }
 .ege-cast__ball {
   position: absolute;
-  z-index: 3;
+  z-index: 1;
   top: 50%;
   width: clamp(34px, 7vw, 58px);
   height: clamp(34px, 7vw, 58px);
@@ -12346,6 +12346,7 @@ html.ege-noscroll body { overflow: hidden; }
   box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
   transform-origin: left center;
   animation: ege-cast-arrow .6s ease-out both;
+  z-index: 2;
 }
 .ege-cast__arrow::after {
   content: "";
@@ -12360,13 +12361,24 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-cast__arrow.is-back { transform-origin: right center; }
 .ege-cast__arrow.is-back::after { right: auto; left: -12px; border-left: 0; border-right: 14px solid #fff; }
 @keyframes ege-cast-arrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* A run after a catch too short to clear the catch dot: the point alone,
+   --tip long, from the dot's edge (js/live.js drawRun). */
+.ege-cast__arrow.is-tip { background: transparent; box-shadow: none; }
+.ege-cast__arrow.is-tip::after {
+  right: calc(-1 * var(--tip));
+  border-left-width: var(--tip);
+  border-top-width: calc(var(--tip) * .64);
+  border-bottom-width: calc(var(--tip) * .64);
+}
+.ege-cast__arrow.is-back.is-tip::after { right: auto; left: calc(-1 * var(--tip)); border-left-width: 0; border-right-width: var(--tip); }
 /* A throw (js/live.js passMarks): the dotted arc, drawn left to right (or
    back) as the ball flies, its foot on the arrow's line, then the dot
-   where it was caught, over the arc and the arrow (Sam, 2026-11-29). How
-   long each takes, js/live.js sets. */
+   where it was caught, over the arc and the arrow (Sam, 2026-11-29). The
+   play is drawn over the team's mark at the line, the dot on top of it
+   all. How long each takes, js/live.js sets. */
 .ege-cast__throw {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   bottom: calc(50% - clamp(26px, 5vw, 44px) - 6px);
   pointer-events: none;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55));
@@ -12384,7 +12396,7 @@ html.ege-noscroll body { overflow: hidden; }
 }
 .ege-cast__catch {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   top: calc(50% + clamp(26px, 5vw, 44px));
   width: 18px;
   height: 18px;
@@ -12392,7 +12404,6 @@ html.ege-noscroll body { overflow: hidden; }
   border: 3px solid #fff;
   border-radius: 50% !important;
   background: var(--team);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .55);
   animation: ege-cast-catch .25s ease-out both;
 }
 @keyframes ege-cast-catch { from { transform: scale(0); } 60% { transform: scale(1.3); } to { transform: scale(1); } }
