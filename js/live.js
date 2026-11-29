@@ -39,7 +39,9 @@
 
    On the page: the score and the clock, the field with the team that
    has the ball as its mark in a circle at the line of scrimmage and the
-   first-down line in orange, the snap being played, every snap so far
+   first-down line in orange (and once a snap is out, an arrow for what
+   it gained; a throw first draws its flight, Sam 2026-11-29), the snap
+   being played, every snap so far
    (newest first, each with the face of whoever it names) and the box
    score as it stands (js/app.js draws it,
    EGE.leagueBoxScore). The NFL Sim tab puts a game on
@@ -308,8 +310,9 @@ EGE.liveView = (function () {
     var teams = [{}, {}];
     var scoring = [];
     var before = [0, 0];
+    var held = told();
     game.entries.forEach(function (e) {
-      if (e.hidden) { return; }
+      if (e.hidden || (held && e === held.e)) { return; }
       Object.keys(e.p || {}).forEach(function (i) { info[i] = e.p[i]; });
       Object.keys(e.d || {}).forEach(function (i) {
         var l = lines[i] || (lines[i] = {});
@@ -395,6 +398,15 @@ EGE.liveView = (function () {
     return n === undefined ? 0 : (heat[i] || {})[n] || 0;
   }
 
+  /* A throw at the catch, before the yards (Sam, 2026-11-29): "Isaac
+     Vitel pass to Andrew Parr", or who picked it off. */
+  function caughtWords(e, info) {
+    var thrower = info[e.w] && info[e.w].n;
+    var by = e.r !== undefined && info[e.r] && info[e.r].n;
+    if (!thrower || !by) { return e.call; }
+    return thrower + (e.air.k === 'i' ? ' pass INTERCEPTED by ' : ' pass to ') + by;
+  }
+
   /* A hot player's box burns (Sam, 2026-11-10): fire stretched down the
      left border, its base out of frame, the flames reaching in; blue when
      he is absurdly hot. */
@@ -408,11 +420,12 @@ EGE.liveView = (function () {
     box.insertBefore(fire, box.firstChild);
   }
 
-  /* Where the ball is as far as anybody may know. */
+  /* Where the ball is as far as anybody may know: before the snap while
+     only its call is out, or while a throw is still being told. */
   function where() {
     var current = game.entries[game.at];
     if (!current) { return null; }
-    if (current.hidden) { return current.pre; }
+    if (current.hidden || told()) { return current.pre; }
     return current.post || current.pre;
   }
 
@@ -492,6 +505,264 @@ EGE.liveView = (function () {
 
   function fieldX(at, yl) { return 'calc(' + fieldPct(at, yl) + '%)'; }
 
+  /* How long ago, in real milliseconds, the snap's result came out: what
+     its marks on the field have drawn of themselves already, so a redraw
+     carries on from there instead of starting them over. */
+  function sinceReveal() {
+    var t = (clock() - entryMs(game.at) - (game.reveal || 0)) / (game.speed || 1);
+    return isFinite(t) ? Math.max(0, t) : 1e6;
+  }
+
+  /* The arrow under the ball for what a snap gained, `from` to `to` (as
+     fieldPct has them), its head (12px past the bar) right on the spot. */
+  function gainArrow(from, to, delay, length) {
+    var arrow = el('span', 'ege-cast__arrow' + (to < from ? ' is-back' : ''));
+    arrow.style.left = to < from ? 'calc(' + to + '% + 12px)' : from + '%';
+    arrow.style.width = 'max(0px, calc(' + Math.abs(to - from) + '% - 12px))';
+    arrow.style.animationDelay = delay + 'ms';
+    if (length) { arrow.style.animationDuration = length + 'ms'; }
+    still(arrow);
+    return arrow;
+  }
+
+  /* A paused game holds its marks where they are. */
+  function still(node) {
+    if (game.paused) { node.style.animationPlayState = 'paused'; }
+  }
+
+  /* A throw, once it is out (Sam, 2026-11-29): a dotted arc as far as the
+     ball went in the air, then a dot where it was caught, in the colour
+     of the side that caught it, then the arrow for the yards after the
+     catch -- back the other way on an interception. A throw nobody
+     caught (dropped, out of bounds, incomplete, interference) is the arc
+     alone, ending in a point. Runs, sacks and scrambles keep the plain
+     arrow.
+
+     And it is told in the same steps (Sam, 2026-11-29): while the ball is
+     in the air the card still has only the call; at the dot, the face of
+     whoever caught it and "Isaac Vitel pass to Andrew Parr…"; the whole
+     play, yards and all, only once the arrow has run out. Until then the
+     score, the down, the box score and who is on fire stay as they were
+     before the snap (telling()).
+
+     When each step comes, in real ms from the reveal: the ball in the air
+     longer the further it goes, a beat at the catch, and the run after it
+     longer the further he went.
+
+     A play with a flag on it is told the same way (Sam, 2026-11-29): the
+     whole play first, arrows and all, then a beat, then the card has the
+     whole snap, penalty and all. A flag thrown before there was a play (a
+     false start, holding before the throw) is told at once. Nothing marks
+     the flag on the field or the card. The play runs through the middle
+     of the field, the team's mark well below it. */
+  var flight = null;        /* what drawThrow draws once the field has a size: { at, plan } */
+  var telling = null;       /* the timer that draws the next step of a snap being told */
+
+  /* Where the quarterback throws from (Sam, 2026-11-29: "rarely ever
+     from that line"): yards behind the line of scrimmage, a deeper drop
+     for a deep ball. The sim has no drop of its own; these are mine. */
+  var DROP = { short: 5, deep: 7, deepFrom: 20 };
+  /* The beat at the catch before the run after it, and before a penalty's words. */
+  var BEAT = 700;
+
+  function spotPct(at, yards) { return fieldPct(at, Math.max(-9, Math.min(109, at.yl + yards))); }
+
+  /* How long a run's arrow takes, by how far it goes (in fieldPct). */
+  function runTime(pct) { return Math.min(1800, Math.max(500, 350 + 36 * pct)); }
+
+  /* How a snap is told in steps (Sam, 2026-11-29), or null for one shown
+     all at once. A throw: its arc, then the catch dot, then the run after
+     the catch. A play with a flag on it: the play first, then the
+     penalty (a run called back: the run and its words, then the whole
+     call; interference: the throw, then the call); a flag before there
+     was any play is told at once. No flag on the field and no tag (Sam,
+     2026-11-29). { arc, dot, run, at: { dot, play }, done }, each time in
+     real ms from the reveal; `play` is when the play's own words show,
+     before the penalty's. */
+  function stagePlan(e) {
+    var speed = game.speed || 1;
+    var air = e.air;
+    var fl = e.flag;
+    var plan = { arc: null, dot: null, run: null, at: {} };
+    var t = 0;
+    if (air) {
+      var drop = air.y >= DROP.deepFrom ? DROP.deep : DROP.short;
+      var land = spotPct(e.pre, air.y);
+      var caught = air.k === 'c' || air.k === 'i';
+      var fly = Math.min(1500, Math.max(600, 450 + 22 * Math.abs(air.y))) / speed;
+      plan.arc = { from: spotPct(e.pre, -drop), to: land, fly: fly, point: !caught };
+      t = fly;
+      if (caught) {
+        var off = e.pre.o;
+        var by = air.k === 'i' ? (off === game.row.home ? game.row.away : game.row.home) : off;
+        plan.dot = { at: land, color: team(by).color, time: fly };
+        plan.at.dot = fly;
+        t = fly + BEAT / speed;
+        var end = air.tb ? land : fieldPct(e.post, e.post.yl);
+        if (Math.abs(end - land) >= 0.4) {
+          plan.run = { from: land, to: end, time: t, length: runTime(Math.abs(end - land)) / speed, fromDot: true };
+          t += plan.run.length;
+        }
+      } else {
+        t = fly + 250 / speed;
+      }
+    } else if (fl && typeof fl.run === 'number') {
+      var start = fieldPct(e.pre, e.pre.yl);
+      var stop = spotPct(e.pre, fl.run);
+      plan.run = { from: start, to: stop, time: 0, length: runTime(Math.abs(stop - start)) / speed };
+      t = plan.run.length;
+    } else if (!fl) {
+      return null;
+    }
+    if (fl && fl.text) {
+      plan.at.play = t;
+      t += BEAT / speed;
+    }
+    plan.done = t;
+    return plan;
+  }
+
+  /* The snap being told right now, or null: it is out, it is told in
+     steps, and the last step has not come. { e, plan, t, step }, step
+     'air' (only the call so far), 'caught' (who caught it) or 'play' (the
+     play as it went, its penalty to come). */
+  function told() {
+    var e = game && game.entries[game.at];
+    if (!e || e.hidden || !e.call || !(e.air || e.flag) || !e.pre || !e.pre.o || !e.post || !e.post.o ||
+        phaseNow() !== 'live') { return null; }
+    var plan = stagePlan(e);
+    var t = sinceReveal();
+    if (!plan || t >= plan.done) { return null; }
+    var step = plan.at.play !== undefined && t >= plan.at.play ? 'play'
+      : plan.at.dot !== undefined && t >= plan.at.dot ? 'caught' : 'air';
+    return { e: e, plan: plan, t: t, step: step };
+  }
+
+  /* The next step of a snap being told, drawn when it comes. */
+  function tellLater() {
+    window.clearTimeout(telling);
+    telling = null;
+    var now = told();
+    if (!now || game.paused) { return; }
+    var next = [now.plan.at.dot, now.plan.at.play, now.plan.done].filter(function (x) {
+      return typeof x === 'number' && x > now.t;
+    }).sort(function (x, y) { return x - y; })[0];
+    if (next === undefined) { return; }
+    var mine = game;
+    telling = window.setTimeout(function () { if (game === mine) { draw(); } }, next - now.t + 30);
+  }
+
+  /* The mark a snap told in steps puts on the field before it has a
+     size: the catch dot. drawThrow does the rest. */
+  function stageMarks(field, e, gone) {
+    var plan = stagePlan(e);
+    flight = { at: game.at, plan: plan };
+    if (plan.dot) {
+      var dot = el('span', 'ege-cast__catch');
+      dot.style.left = plan.dot.at + '%';
+      dot.style.setProperty('--team', plan.dot.color);
+      dot.style.animationDelay = (plan.dot.time - gone) + 'ms';
+      still(dot);
+      field.appendChild(dot);
+    }
+  }
+
+  /* A run's arrow on a snap told in steps. After a catch it comes out
+     from under the dot (Sam, 2026-11-29: nothing poking out round it):
+     too short for the whole arrow to clear the dot, it is just its
+     point, from the dot's edge to the spot; shorter still, none. */
+  function drawRun(field, w, dot, run) {
+    var gone = sinceReveal();
+    if (!run.fromDot) {
+      if (Math.abs(run.to - run.from) >= 0.4) {
+        field.appendChild(gainArrow(run.from, run.to, run.time - gone, run.length)).classList.add('is-run');
+      }
+      return;
+    }
+    var x1 = run.from / 100 * w;
+    var x2 = run.to / 100 * w;
+    var back = x2 < x1;
+    var clear = Math.abs(x2 - x1) - dot / 2;
+    var HEAD = 14;          /* site.css .ege-cast__arrow::after */
+    if (clear >= HEAD + 2) {
+      field.appendChild(gainArrow(run.from, run.to, run.time - gone, run.length)).classList.add('is-run');
+      return;
+    }
+    if (clear < 5) { return; }
+    var tip = gainArrow(run.from, run.to, run.time - gone, run.length);
+    tip.classList.add('is-run', 'is-tip');
+    tip.style.left = (x1 + (back ? -dot / 2 : dot / 2)) + 'px';
+    tip.style.width = '0px';
+    tip.style.setProperty('--tip', Math.round(clear) + 'px');
+    field.appendChild(tip);
+  }
+
+  /* What needs the field's size, drawn once it is on the page: a run's
+     arrow, and a throw's arc, a curve from where the quarterback threw
+     it up and down to where the ball came down, dotted, as high as a
+     third of how far it went. */
+  function drawThrow(field) {
+    Array.prototype.forEach.call(field.querySelectorAll('.ege-cast__throw, .ege-cast__arrow.is-run'), function (n) {
+      field.removeChild(n);
+    });
+    var w = field.clientWidth;
+    if (!flight || flight.at !== game.at || !w) { return; }
+    var plan = flight.plan;
+    var catchDot = field.querySelector('.ege-cast__catch');
+    var dot = catchDot ? catchDot.offsetWidth : 0;
+    if (plan.run) { drawRun(field, w, dot, plan.run); }
+    var arc = plan.arc;
+    if (!arc) { return; }
+    var x0 = arc.from / 100 * w;
+    var x1 = arc.to / 100 * w;
+    var span = Math.abs(x1 - x0);
+    /* Too short to show past the catch dot: left to the dot alone. */
+    if (span < (plan.dot ? dot : 2)) { return; }
+    var PAD = 6;            /* room round it for the dots and the point (site.css .ege-cast__throw) */
+    var lift = Math.max(6, Math.min(span * 0.32, field.clientHeight * 0.44));
+    var stroke = w < 600 ? 3 : 4;
+    var bw = span + 2 * PAD;
+    var bh = lift + 2 * PAD;
+    var sx = x1 > x0 ? PAD : PAD + span;
+    var ex = x1 > x0 ? PAD + span : PAD;
+    var by = bh - PAD;
+    var cy = by - 2 * lift;
+    var ns = 'http://www.w3.org/2000/svg';
+    var box = el('span', 'ege-cast__throw' + (x1 < x0 ? ' is-back' : ''));
+    box.setAttribute('aria-hidden', 'true');
+    box.style.left = (Math.min(x0, x1) - PAD) + 'px';
+    box.style.width = bw + 'px';
+    box.style.height = bh + 'px';
+    box.style.animationDelay = -sinceReveal() + 'ms';
+    box.style.animationDuration = arc.fly + 'ms';
+    still(box);
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + bw + ' ' + bh);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M' + sx + ' ' + by + ' Q' + ((sx + ex) / 2) + ' ' + cy + ' ' + ex + ' ' + by);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#fff');
+    path.setAttribute('stroke-width', String(stroke));
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-dasharray', '0 ' + (stroke * 2.4));
+    svg.appendChild(path);
+    if (arc.point) {
+      /* The point, along the way the ball came down. */
+      var head = document.createElementNS(ns, 'path');
+      var len = stroke * 3.2;
+      var half = stroke * 2;
+      head.setAttribute('d', 'M0 0 L' + -len + ' ' + -half + ' L' + -len + ' ' + half + ' Z');
+      head.setAttribute('fill', '#fff');
+      head.setAttribute('transform', 'translate(' + ex + ' ' + by + ') rotate(' +
+        (Math.atan2(by - cy, ex - (sx + ex) / 2) * 180 / Math.PI) + ')');
+      svg.appendChild(head);
+    }
+    box.appendChild(svg);
+    /* Under the run, so a return drawn back over the throw covers it. */
+    field.insertBefore(box, field.querySelector('.ege-cast__arrow.is-run'));
+  }
+
   function drawField(at) {
     var row = game.row;
     var field = el('div', 'ege-cast__field');
@@ -522,22 +793,20 @@ EGE.liveView = (function () {
 
     /* Once a snap's result is out, the lines and the ball stay where it
        started, with an arrow to where it ended, until the next snap moves
-       them (Sam, 2026-11-03). */
+       them (Sam, 2026-11-03); a throw or a flag is told in steps
+       (stagePlan). */
     var cur = game.entries[game.at];
     var played = cur && !cur.hidden && cur.call && cur.pre && cur.pre.o && cur.post && cur.post.o &&
       phaseNow() === 'live' ? cur : null;
+    flight = null;
     if (played) { at = played.pre; }
     if (at && at.o && phaseNow() !== 'final') {
-      if (played) {
+      if (played && (played.air || played.flag)) {
+        stageMarks(field, played, sinceReveal());
+      } else if (played) {
         var from = fieldPct(played.pre, played.pre.yl);
         var to = fieldPct(played.post, played.post.yl);
-        if (Math.abs(to - from) >= 0.4) {
-          var arrow = el('span', 'ege-cast__arrow' + (to < from ? ' is-back' : ''));
-          /* Its head (12px past the bar) ends right on the spot. */
-          arrow.style.left = to < from ? 'calc(' + to + '% + 12px)' : from + '%';
-          arrow.style.width = 'max(0px, calc(' + Math.abs(to - from) + '% - 12px))';
-          field.appendChild(arrow);
-        }
+        if (Math.abs(to - from) >= 0.4) { field.appendChild(gainArrow(from, to, -sinceReveal())); }
       }
       var label = nick(at.o) + ' ball' + (at.dn ? ', ' + downText(at) : '');
       field.setAttribute('aria-label', label);
@@ -601,14 +870,23 @@ EGE.liveView = (function () {
         : 'Tied ' + s[0] + '-' + s[1]));
       return card;
     }
-    if (e.tag && TAGS[e.tag] && !e.hidden) {
-      card.classList.add('is-' + e.tag);
-      card.appendChild(el('span', 'ege-cast__tag', TAGS[e.tag]));
+    /* A throw being told: the call while the ball is in the air, then
+       who caught it, with nothing about the play's end until it is told
+       (and the fire as it was before the snap). */
+    var held = told();
+    var inAir = held && held.step === 'air';
+    var tag = e.tag && TAGS[e.tag] ? e.tag : null;
+    if (tag && !e.hidden && !held) {
+      card.classList.add('is-' + tag);
+      card.appendChild(el('span', 'ege-cast__tag', TAGS[tag]));
     }
     var who = el('div', 'ege-cast__who');
     var words = el('div', 'ege-cast__words');
-    if (e.call) { who.appendChild(face(e.hidden || e.r === undefined ? e.w : e.r, e.pre && e.pre.o, people())); }
-    burn(card, heatOf(e, game.at, EGE.liveHeat.map(game.entries)));
+    var info = people();
+    var shows = e.hidden || e.r === undefined || inAir ? e.w : e.r;
+    if (e.call) { who.appendChild(face(shows, e.pre && e.pre.o, info)); }
+    var heat = EGE.liveHeat.map(game.entries);
+    burn(card, held ? (shows === undefined ? 0 : (heat[game.at - 1] || {})[shows] || 0) : heatOf(e, game.at, heat));
     if (e.tag === 'wait') {
       /* Before the snap: "Snap…" and nothing about it (Sam, 2026-11-10). */
       card.classList.add('is-wait');
@@ -617,11 +895,21 @@ EGE.liveView = (function () {
       hush.appendChild(document.createTextNode('Snap'));
       hush.appendChild(el('span', 'ege-cast__dots', '…'));
       words.appendChild(hush);
-    } else if (e.hidden) {
+    } else if (e.hidden || inAir) {
       var call = el('p', 'ege-cast__call');
       call.appendChild(document.createTextNode(e.call));
       call.appendChild(el('span', 'ege-cast__dots', '…'));
       words.appendChild(call);
+    } else if (held && held.step === 'play') {
+      /* The play as it went, its penalty still to come. */
+      words.appendChild(el('p', 'ege-cast__called', e.call));
+      words.appendChild(el('p', 'ege-cast__text', e.flag.text));
+    } else if (held) {
+      words.appendChild(el('p', 'ege-cast__called', e.call));
+      var got = el('p', 'ege-cast__call');
+      got.appendChild(document.createTextNode(caughtWords(e, info)));
+      got.appendChild(el('span', 'ege-cast__dots', '…'));
+      words.appendChild(got);
     } else {
       if (e.call) { words.appendChild(el('p', 'ege-cast__called', e.call)); }
       words.appendChild(said(e, 'ege-cast__text'));
@@ -739,7 +1027,9 @@ EGE.liveView = (function () {
     function put(node) { if (node) { view.insertBefore(node, keep); } }
     put(drawHead(at));
     put(drawControls());
-    put(drawField(at));
+    var field = drawField(at);
+    put(field);
+    drawThrow(field);
     var cols = el('div', 'ege-cast__cols');
     var side = el('div', 'ege-cast__side');
     side.appendChild(drawPlay());
@@ -755,6 +1045,7 @@ EGE.liveView = (function () {
     var list = view.querySelector('.ege-cast__list');
     if (list && feedScroll) { list.scrollTop = feedScroll; }
     document.title = nick(game.row.away) + ' ' + scoreNow()[1] + ', ' + nick(game.row.home) + ' ' + scoreNow()[0];
+    tellLater();
   }
 
   /* --- bets -------------------------------------------------------------------
@@ -1839,8 +2130,10 @@ EGE.liveView = (function () {
   function stop() {
     window.clearTimeout(timer);
     window.clearInterval(ticker);
+    window.clearTimeout(telling);
     timer = null;
     ticker = null;
+    telling = null;
     closeSlip();
     picker = null;
     if (draft) { draft.reset(); }
@@ -1885,6 +2178,19 @@ EGE.liveView = (function () {
         tick();
       });
   }
+
+  /* A throw's arc is drawn to the field's size: again when that changes
+     (a phone turned on its side). */
+  var resizing = false;
+  window.addEventListener('resize', function () {
+    if (resizing || !flight) { return; }
+    resizing = true;
+    window.requestAnimationFrame(function () {
+      resizing = false;
+      var field = view && game && view.querySelector('.ege-cast__field');
+      if (field) { drawThrow(field); }
+    });
+  });
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && game && game.row && (game.paused || nextDue() !== null)) { tick(); }

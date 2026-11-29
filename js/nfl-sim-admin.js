@@ -1267,6 +1267,57 @@ EGE.nflSimAdmin = (function () {
     });
   }
 
+  /* Update plays: a game put on before its kickoff picks up what Live
+     Mode has learned to draw since (Sam, 2026-11-29: a pass's flight and
+     catch, a flag), without being cancelled and put on again. Its snaps
+     are built again from the week's kept plays and only the new marks
+     (`air`, `flag`) are copied onto the ones it has, so its words, times,
+     bets and posts all stand. A game whose snaps no longer match is left
+     alone. */
+  function updateLivePlays(r) {
+    if (state.busy) { return; }
+    var c = client();
+    if (!c) { state.error = 'Not connected to Supabase.'; draw(); return; }
+    state.busy = true;
+    state.error = null;
+    draw();
+    var g = { home: r.home, away: r.away };
+    Promise.all([
+      fetchPlays(r.season, r.week),
+      c.from('live_feeds').select('entries').eq('game_id', r.id).maybeSingle()
+    ]).then(function (got) {
+      var kept = got[0].games[sim().season.gameKey(g)];
+      if (!kept) { throw new Error('That game has no snaps kept.'); }
+      if (got[1].error || !got[1].data) { throw new Error('Its snaps could not be read.'); }
+      var old = got[1].data.entries;
+      var fresh = sim().liveGame.build(openLeague(), g, kept).entries;
+      var same = old.length === fresh.length && old.every(function (e, i) {
+        return e.ms === fresh[i].ms && e.call === fresh[i].call && e.text === fresh[i].text;
+      });
+      if (!same) { throw new Error('Its snaps have changed since it was put on. Cancel it and PLAY LIVE again.'); }
+      var entries = old.map(function (e, i) {
+        var n = Object.assign({}, e);
+        delete n.air;
+        delete n.flag;
+        if (fresh[i].air) { n.air = fresh[i].air; }
+        if (fresh[i].flag) { n.flag = fresh[i].flag; }
+        return n;
+      });
+      return c.from('live_feeds').update({ entries: entries }).eq('game_id', r.id).select('game_id').then(function (res) {
+        if (res.error) { throw new Error(res.error.message); }
+        if (!res.data || !res.data.length) { throw new Error('Its snaps could not be saved.'); }
+        state.last = { title: r.title + ' has its plays updated',
+                       lines: [entries.filter(function (e) { return e.air; }).length + ' throws drawn, ' +
+                               entries.filter(function (e) { return e.flag; }).length + ' flags.'] };
+      });
+    }).catch(function (err) {
+      state.error = err && err.message ? err.message : String(err);
+    }).then(function () {
+      state.busy = false;
+      draw();
+    });
+  }
+
   /* Pause, resume, end, restart or cancel a game on (live_control). */
   function controlLive(id, action) {
     if (state.busy) { return; }
@@ -1346,7 +1397,10 @@ EGE.nflSimAdmin = (function () {
       }
       /* Waiting, it is kicked off from its own page, now or at a time set
          there (Sam, 2026-11-14). */
-      if (!r.starts_at || Date.parse(r.starts_at) > Date.now()) { on = false; }
+      if (!r.starts_at || Date.parse(r.starts_at) > Date.now()) {
+        on = false;
+        l.acts.appendChild(button('Update plays', false, function () { updateLivePlays(r); }));
+      }
       if (on) { act(r.paused_at ? 'Resume' : 'Pause', r.paused_at ? 'resume' : 'pause'); }
       if (on) {
         act('Restart', 'restart', 'Restart from kickoff');
