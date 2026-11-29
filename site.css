@@ -12415,8 +12415,143 @@ html.ege-noscroll body { overflow: hidden; }
 @media (max-width: 600px) {
   .ege-cast__catch { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-width: 2px; }
 }
+/* A flag's yards (js/live.js stageMarks, Sam 2026-11-29): a straight line
+   of yellow squares through the middle of the field, from the line of
+   scrimmage to the new spot, drawn the way it goes, with a yellow point
+   on the spot like the white arrows'. */
+.ege-cast__pen {
+  --pen: 6px;
+  --head: 14px;
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  height: 18px;
+  margin-top: -9px;
+  background: repeating-linear-gradient(90deg, #ffd21f 0 var(--pen), transparent var(--pen) calc(var(--pen) * 2))
+    left center / max(0px, calc(100% - var(--head) + 2px)) var(--pen) no-repeat;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5));
+  pointer-events: none;
+  animation: ege-cast-fly 1s linear both;
+}
+.ege-cast__pen::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  border-left: var(--head) solid #ffd21f;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+}
+.ege-cast__pen.is-back {
+  background-image: repeating-linear-gradient(270deg, #ffd21f 0 var(--pen), transparent var(--pen) calc(var(--pen) * 2));
+  background-position: right center;
+  animation-name: ege-cast-fly-back;
+}
+.ege-cast__pen.is-back::after { right: auto; left: 0; border-left: 0; border-right: var(--head) solid #ffd21f; }
+@media (max-width: 600px) {
+  .ege-cast__pen { --pen: 4px; --head: 10px; height: 14px; margin-top: -7px; }
+  .ege-cast__pen::after { border-top-width: 7px; border-bottom-width: 7px; }
+}
+
+/* A touchdown (js/live.js drawParty, Sam 2026-11-29: "make those moments
+   more special"): the end zone flashes in the team's second colour,
+   TOUCHDOWN slams across the field in its lettering, and squares of its
+   colours burst out of the end zone and fall. About two seconds, within
+   the snap. */
+.ege-cast__party { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.ege-cast__flash {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8.333%;
+  background: var(--glow);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: ege-cast-flash 1.6s ease-out both;
+}
+.ege-cast__flash.is-left { left: 0; }
+.ege-cast__flash.is-right { right: 0; }
+@keyframes ege-cast-flash {
+  0% { opacity: 0; }
+  10% { opacity: .9; }
+  25% { opacity: .15; }
+  40% { opacity: .75; }
+  55% { opacity: .1; }
+  70% { opacity: .55; }
+  100% { opacity: 0; }
+}
+.ege-cast__boom {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-family: var(--fb-font-display);
+  font-size: clamp(26px, 8.4vw, 86px);
+  line-height: 1;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  -webkit-text-stroke: clamp(1px, .25vw, 3px) var(--team);
+  text-shadow: clamp(2px, .5vw, 5px) clamp(2px, .5vw, 5px) 0 var(--team);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  animation: ege-cast-boom 2s cubic-bezier(.2, .7, .3, 1) both;
+}
+@keyframes ege-cast-boom {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.8); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(.9); }
+  18% { transform: translate(-50%, -50%) scale(1.06); }
+  24% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, -50%) scale(1.02); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.12); }
+}
+.ege-cast__bit {
+  position: absolute;
+  left: var(--x0);
+  top: 50%;
+  width: calc(var(--s) * 1px);
+  height: calc(var(--s) * 1px);
+  opacity: 0;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .25);
+  animation: ege-cast-bit 1.6s cubic-bezier(.25, .6, .4, 1) both;
+}
+@media (max-width: 600px) {
+  .ege-cast__bit { width: calc(var(--s) * .55px); height: calc(var(--s) * .55px); }
+}
+@keyframes ege-cast-bit {
+  0% { left: var(--x0); top: 50%; opacity: 1; transform: rotate(0deg) scale(.4); }
+  35% { left: var(--x1); top: var(--y1); opacity: 1; transform: rotate(calc(var(--r) * .5)) scale(1); }
+  100% { left: var(--x2); top: var(--y2); opacity: 0; transform: rotate(var(--r)) scale(.9); }
+}
+/* And the card: its tag thrown in, a shine across it; the score pops. */
+.ege-cast__play.is-party .ege-cast__tag { animation: ege-cast-tag .7s cubic-bezier(.2, .8, .3, 1.3) both; }
+@keyframes ege-cast-tag {
+  0% { transform: scale(2.2) rotate(-6deg); opacity: 0; }
+  60% { transform: scale(.94) rotate(1deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.ege-cast__shine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  animation: ege-cast-shine 1.1s ease-in-out both;
+}
+@keyframes ege-cast-shine { from { left: -40%; } to { left: 120%; } }
+.ege-cast__pts.is-pop { display: inline-block; animation: ege-cast-pop .9s cubic-bezier(.2, .8, .3, 1.4) both; }
+@keyframes ege-cast-pop {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.45); }
+  100% { transform: scale(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ege-cast__arrow, .ege-cast__throw, .ege-cast__catch { animation: none; }
+  .ege-cast__arrow, .ege-cast__throw, .ege-cast__catch, .ege-cast__pen { animation: none; }
+  .ege-cast__party, .ege-cast__shine { display: none; }
+  .ege-cast__play.is-party .ege-cast__tag, .ege-cast__pts.is-pop { animation: none; }
 }
 
 .ege-cast__cols { display: grid; gap: 22px; width: var(--ege-cast-w); justify-self: center; }
@@ -12461,6 +12596,14 @@ html.ege-noscroll body { overflow: hidden; }
   border-radius: 50% !important;   /* the kit squares every corner */
 }
 .ege-cast__face::before { content: ""; position: absolute; inset: 0; background: var(--team); opacity: .6; }
+/* Clicked, his pop-up (Sam, 2026-11-29). */
+button.ege-cast__face { margin: 0; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+button.ege-cast__face:focus-visible { outline: 3px solid var(--fb-accent); outline-offset: 2px; }
+/* Whoever drew a flag: a hazard sign at the foot of his face, where the
+   bets put the team's mark (.ege-cast__mugteam). */
+.ege-cast__fouled { position: relative; display: block; width: max-content; }
+.ege-cast__hazard { position: absolute; right: -5px; bottom: -3px; width: 45%; pointer-events: none; }
+.ege-cast__hazard svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
 /* Head and a little of the shoulders (Sam, 2026-11-03). */
 .ege-cast__headshot {
   position: relative;
@@ -12479,7 +12622,6 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-cast__meta { display: flex; align-items: center; gap: 7px; font-size: .75rem; font-weight: 700; color: var(--fb-muted); }
 .ege-cast__meta .ege-cast__logo { width: 18px; height: 18px; }
 .ege-cast__line { margin: 0; font-weight: 600; }
-.ege-cast__hl { font-weight: 800; }
 
 /* A player getting hot (Sam, 2026-11-10): fire stretched down the left
    border of his box, its base out of frame and the flames reaching in,

@@ -4332,6 +4332,7 @@ module.exports = { build, tdPrice, homePoints, draftBoost, draftPoints, MIN, SPR
 'use strict';
 
 const { TEAMS } = require('./teams');
+const { depthChart } = require('./lineup');
 
 /* A run or a catch this long is a post of its own. */
 const BIG_PLAY = 60;
@@ -4449,8 +4450,8 @@ function topOf(lines, info, team) {
    scramble, a throwaway, a holding flag before the throw.
 
    Plays the sim keeps `air` for (lib/game.js, from 2026-11-29) say so
-   themselves, into the end zone too (Sam, 2026-11-29) from the second
-   time it was kept. Older ones still tell a catch's (its yards less the
+   themselves, a throw past the goal line as far into the end zone as it
+   went (Sam, 2026-11-29). Older ones still tell a catch's (its yards less the
    receiver's yards after the catch) and a pick's (from where the return
    ended). Where an older one has nothing to tell, an incompletion or a
    catch or a pick in the end zone, the line goes about as far as the
@@ -4504,6 +4505,35 @@ function guess(e) {
   return g[0] + Math.round((n / 50 - 1) * g[1]);
 }
 
+/* A snap in a few words, its player left to his face on the page (Sam,
+   2026-11-29): "8-yd rush", "32-yd dot". The feed's `say`; `text`, with
+   the names, stays for the posts and for checking a feed against a
+   rebuild. */
+function ydsText(n) { return n === 1 ? '1 yd' : n + ' yds'; }
+/* A carry: 45 to 59 yards is beast mode, 60 and more a marathon. */
+function runSay(yds, word) {
+  if (yds >= 60) { return yds + '-yd marathon'; }
+  if (yds >= 45) { return yds + '-yd beast mode'; }
+  if (yds > 0) { return yds + '-yd ' + word; }
+  return yds === 0 ? 'No gain' : -yds + '-yd loss';
+}
+/* A catch: 30 to 44 yards is a dot, 45 and more a bomb. */
+function catchSay(yds) {
+  if (yds >= 45) { return yds + '-yd bomb'; }
+  if (yds >= 30) { return yds + '-yd dot'; }
+  if (yds > 0) { return yds + '-yd catch'; }
+  return yds === 0 ? 'Catch, no gain' : 'Catch, ' + -yds + '-yd loss';
+}
+
+/* Who a flag was on, which the sim does not keep (Sam, 2026-11-29: the
+   flag shows his face): one of that side's players at the positions that
+   draw it, from those the game names, or else its starters there (the
+   game never names a lineman). The same one every time the snap is
+   built. */
+const FOUL_POS = { 'False start': ['OT', 'IOL'], Holding: ['OT', 'IOL'], Offside: ['EDGE', 'DI'],
+                   'Defensive holding': ['CB', 'S', 'LB'], 'Pass interference': ['CB', 'S'] };
+const STARTERS = { OT: 2, IOL: 3, EDGE: 2, DI: 2, CB: 3, S: 2, LB: 2 };
+
 /* The feed and the posts for one game: `game` is { home, away } by key,
    `kept` the game's plays as its plays file has them, and `league` the
    world, for each player's ESPN id and which of the six he is. */
@@ -4539,6 +4569,33 @@ function build(league, game, kept) {
     const p = people[id];
     if (!p) { return 'Someone'; }
     return /^standin:/.test(id) ? nick(keys[p.side]) + ' backup ' + p.pos : p.name;
+  }
+  /* Who drew the flag on play `n` (FOUL_POS), as a player's row is kept
+     ({ n, pos, t, e, g, c }), but outside the numbers so that nobody
+     after him moves; null where nobody fits. */
+  function fouler(e, n) {
+    const pos = FOUL_POS[e.flag];
+    if (!pos || e.on === undefined) { return null; }
+    const key = keys[e.on];
+    const sim = (id) => (league && league.byId ? league.byId.get(id) : null) || null;
+    const pool = Object.keys(people)
+      .filter((id) => people[id].side === e.on && pos.indexOf(people[id].pos) !== -1 && !/^standin:/.test(id))
+      .map((id) => ({ id, name: people[id].name, pos: people[id].pos, sim: sim(id) }));
+    const team = league && league.teams ? league.teams.find((t) => t.key === key) : null;
+    const roster = team && league.byTeam ? league.byTeam.get(key) : null;
+    if (pool.length < 2 && roster) {
+      const chart = depthChart(team, roster);
+      pos.forEach((at) => (chart[at] || []).slice(0, STARTERS[at]).forEach((p) => {
+        if (!pool.some((x) => x.id === p.id)) { pool.push({ id: p.id, name: p.name, pos: p.pos, sim: p }); }
+      }));
+    }
+    if (!pool.length) { return null; }
+    const pick = pool[(n * 7919 + e.pre.yl * 31 + (e.pre.c || 0) * 7) % pool.length];
+    const row = { n: pick.name, pos: pick.pos, t: key };
+    if (pick.sim && pick.sim.espn) { row.e = String(pick.sim.espn); }
+    if (pick.sim && pick.sim.ege) { row.g = pick.sim.ege; }
+    if (pick.sim && pick.sim.collegePhoto) { row.c = true; }
+    return row;
   }
   function line(id) { return lines[number[id]] || {}; }
   /* The line of whoever had the ball, or none for a stand-in, whom the sim
@@ -4602,6 +4659,12 @@ function build(league, game, kept) {
     const more = [];
     let tag = null;
     let post = null;
+    /* The snap in a few words (runSay), and a kick's flight: { y, from,
+       tb, c }, yards from the spot it was kicked from, `from` where the
+       kicker stood (behind it), `tb` for one that died in the end zone,
+       `c` for one somebody caught (Sam, 2026-11-29: its dot). */
+    let say = null;
+    let flew = null;
     const yds = e.yds || 0;
     const pre = kick ? { o: keys[off], yl: e.k === 'free' ? 20 : 35, dn: 0, tg: 0, s: e.pre.s.slice(), q: e.pre.q, c: e.pre.c }
       : state(e.pre);
@@ -4614,14 +4677,27 @@ function build(league, game, kept) {
       call = K + (e.onside ? ' onside kick' : e.k === 'free' ? ' free kick' : ' kickoff');
       if (e.onside) {
         text = K + ' onside kick, recovered by the ' + (e.kept ? O : D);
+        say = e.kept ? 'Onside kick recovered' : 'Onside kick, ' + D + ' ball';
+        flew = { y: 10 };
       } else if (e.tb) {
         text = K + ' kickoff, touchback';
+        say = 'Touchback';
+        flew = { y: 70, tb: 1 };
       } else if (scored) {
         hl = yds + '-yd kickoff return touchdown';
         text = R + ' ' + hl;
+        say = yds + '-yd touchdown kick return';
+        flew = { y: 65, c: 1 };
       } else {
         text = call + ', ' + R + ' ' + yds + '-yd return';
+        /* A kickoff's yards are where the return ended, from the goal
+           line it came down on; a free kick's, the return itself, from
+           where it came down (lib/game.js). */
+        say = yds > 0 ? yds + '-yd kick return' : 'Kick return, no gain';
+        flew = { y: e.k === 'free' ? Math.max(20, 100 - (e.post.yl - yds) - 20) : 65, c: 1 };
       }
+      /* The face is whoever ran it back. */
+      if (!e.onside && !e.tb && e.ret !== undefined) { r = num(e.ret); }
       tag = scored ? 'td' : 'kick';
       if (scored) {
         post = { kind: 'td', team: keys[def], title: text, lines: [R + ' ' + yds + '-yd return'], face: num(e.ret) };
@@ -4636,6 +4712,7 @@ function build(league, game, kept) {
       call = P + ' punt';
       if (e.blocked) {
         text = P + ' punt BLOCKED, ' + D + ' ball';
+        say = 'Blocked punt';
         post = { kind: 'punt', team: keys[def], title: P + ' punt blocked', lines: [P + ' punt blocked'], face: num(e.kicker) };
       } else {
         let after;
@@ -4651,6 +4728,13 @@ function build(league, game, kept) {
         if (after && /fair catch|return/.test(after)) { num(e.ret); }
         if (scored) { hl = yds + '-yd punt return touchdown'; }
         text = scored ? R + ' ' + hl : P + ' ' + e.gross + '-yd punt, ' + after;
+        const g = e.gross + '-yd punt';
+        say = scored ? yds + '-yd touchdown punt return' : e.tb ? g + '; touchback'
+          : e.yds === undefined ? (e.fair ? g + '; fair catch' : g) : yds > 0 ? g + '; ' + yds + '-yd return' : g;
+        flew = { y: e.gross, from: -13 };
+        if (e.tb) { flew.tb = 1; }
+        if (!e.tb && (scored || e.fair || e.yds !== undefined)) { flew.c = 1; }
+        if (scored) { r = num(e.ret); }
         if (scored) {
           num(e.ret);
           post = { kind: 'td', team: keys[def], title: text, lines: [P + ' ' + e.gross + '-yd punt', R + ' ' + yds + '-yd return'],
@@ -4667,6 +4751,7 @@ function build(league, game, kept) {
       w = num(e.kicker);
       call = K + ' ' + e.dist + '-yd field goal attempt';
       text = K + ' ' + e.dist + '-yd field goal is ' + (e.made ? 'GOOD' : 'NO GOOD');
+      say = (e.made ? '' : 'Missed ') + e.dist + '-yd field-goal';
       if (e.made) { hl = e.dist + '-yd field goal is GOOD'; }
       tag = 'fg';
       post = { kind: 'fg', team: keys[off], title: K + ' ' + e.dist + '-yd field goal' + (e.made ? '' : ' missed'),
@@ -4675,23 +4760,28 @@ function build(league, game, kept) {
       w = num(e.qb);
       call = name(e.qb) + ' kneel';
       text = name(e.qb) + ' kneels';
+      say = 'Kneel';
     } else if (e.k === 'flag') {
       call = 'Flag on the play';
       text = e.flag + ' on the ' + nick(keys[e.on]) + ', ' + e.penalty + ' yds';
+      say = e.flag + ', ' + ydsText(e.penalty);
     } else if (e.k === 'run') {
       const B = name(e.ball);
       w = num(e.ball);
       call = B + ' rush';
       if (e.flag) {
         text = B + ' ' + yds + '-yd rush, called back for holding on the ' + O + ', ' + e.penalty + ' yds';
+        say = e.flag + ', ' + ydsText(e.penalty);
       } else if (scored) {
         hl = yds + '-yd rushing touchdown';
         text = B + ' ' + hl;
+        say = yds + '-yd touchdown rush';
       } else if (e.safety !== undefined) {
         hl = 'tackled in the end zone, SAFETY';
         text = B + ' ' + hl;
       } else {
         text = yds > 0 ? B + ' ' + yds + '-yd rush' : yds === 0 ? B + ' rush for no gain' : B + ' rush for a ' + -yds + '-yd loss';
+        say = runSay(yds, 'rush');
       }
       if (!e.flag) {
         if (scored) {
@@ -4719,10 +4809,12 @@ function build(league, game, kept) {
         if (e.safety !== undefined) { hl = 'in the end zone, SAFETY'; }
         text = e.safety !== undefined ? Q + ' sacked by ' + S + ' ' + hl
           : Q + ' sacked by ' + S + ' for a ' + -yds + '-yd loss';
+        say = yds < 0 ? -yds + '-yd sack' : 'Sack';
       } else if (e.scramble) {
         if (scored) { hl = yds + '-yd rushing touchdown'; }
         text = scored ? Q + ' ' + hl
           : yds > 0 ? Q + ' ' + yds + '-yd scramble' : Q + ' scrambles for no gain';
+        say = scored ? yds + '-yd touchdown rush' : runSay(yds, 'scramble');
         if (scored) {
           tag = 'td';
           post = { kind: 'td', team: keys[off], title: text, lines: [rushLine(Q, line(e.qb))], face: num(e.qb) };
@@ -4732,15 +4824,19 @@ function build(league, game, kept) {
         }
       } else if (e.flag === 'Holding') {
         text = 'Holding on the ' + O + ', ' + e.penalty + ' yds, no play';
+        say = 'Holding, ' + ydsText(e.penalty);
       } else if (e.flag === 'Defensive holding') {
         text = 'Defensive holding on the ' + D + ', ' + e.penalty + ' yds, automatic first down';
+        say = 'Defensive holding, ' + ydsText(e.penalty);
       } else if (e.away) {
         text = Q + ' throws it out-of-bounds';
+        say = 'Thrown away';
       } else if (e.res === 'c') {
         if (scored) { hl = yds + '-yd touchdown pass'; }
         text = scored ? Q + ' ' + hl + ' to ' + R
           : yds > 0 ? Q + ' ' + yds + '-yd pass to ' + R
           : Q + ' pass to ' + R + (yds === 0 ? ' for no gain' : ' for a ' + -yds + '-yd loss');
+        say = scored ? yds + '-yd touchdown catch' : catchSay(yds);
         if (scored) {
           tag = 'td';
           post = { kind: 'td', team: keys[off], title: R + ' ' + yds + '-yd touchdown catch',
@@ -4754,6 +4850,8 @@ function build(league, game, kept) {
         const X = name(e.by);
         if (scored) { hl = yds + '-yd return for a touchdown'; }
         text = Q + ' pass INTERCEPTED by ' + X + (scored ? ', ' + hl : e.tb ? ', touchback' : ', ' + yds + '-yd return');
+        say = scored ? yds + '-yd touchdown pick six' : e.tb ? 'Interception; touchback'
+          : yds > 0 ? 'Intercepted, ' + yds + '-yd return' : 'Interception';
         tag = scored ? 'td' : 'int';
         /* The passer's line, unless he is a stand-in with none. */
         const thrower = ballLine(e.qb, 'pass');
@@ -4764,18 +4862,24 @@ function build(league, game, kept) {
               lines: [X + ' (' + plural(line(e.by).ints || 1, 'INT') + ')'].concat(thrower), face: num(e.by) };
       } else if (e.flag === 'Pass interference') {
         text = Q + ' pass incomplete to ' + R + ', pass interference on the ' + D + ', ' + e.penalty + ' yds';
+        say = 'Pass interference, ' + ydsText(e.penalty);
       } else if (e.miss === 'drop') {
         text = Q + ' pass to ' + R + ', dropped pass';
+        say = 'Dropped pass';
       } else if (e.miss === 'oob') {
         text = Q + ' pass to ' + R + ', out-of-bounds';
+        say = 'Out of bounds';
       } else {
         text = Q + ' pass incomplete' + (e.to !== undefined ? ' to ' + R : '') + (e.pd !== undefined ? ', broken up by ' + name(e.pd) : '');
+        say = e.pd !== undefined ? 'Broken up' : 'Incomplete';
       }
     }
 
     /* What a turnover adds to the play. */
     if (e.fum !== undefined) {
       text += ', FUMBLE' + (e.ff !== undefined ? ' forced by ' + name(e.ff) : '') + ', recovered by the ' + D;
+      /* The sim's fumbles are all the defense's, where they fell. */
+      say = 'Fumble recovered';
       tag = 'fum';
       const B = name(e.fum);
       /* Whoever forced it, or else made the tackle. */
@@ -4787,6 +4891,7 @@ function build(league, game, kept) {
     }
     if (e.downs) {
       text += ', turnover on downs';
+      say = 'Turnover on downs';
       tag = 'downs';
       const B = e.ball !== undefined ? e.ball : e.to !== undefined && e.res === 'c' ? e.to : e.qb;
       const stop = e.sack !== undefined ? e.sack : e.tk !== undefined ? e.tk : e.pd;
@@ -4798,6 +4903,7 @@ function build(league, game, kept) {
     }
     if (e.safety !== undefined && tag !== 'td') {
       tag = 'safety';
+      say = 'Safety';
       const by = e.sack !== undefined ? e.sack : e.tk;
       const B = e.sack !== undefined ? e.qb : e.ball !== undefined ? e.ball : e.qb;
       post = { kind: 'safety', team: keys[e.safety],
@@ -4825,6 +4931,7 @@ function build(league, game, kept) {
     if (e.k === 'fg' && e.made) { post2.dn = 0; }
 
     const entry = { call, text, pre, post: post2 };
+    if (say) { entry.say = say; }
     if (w !== undefined) { entry.w = w; }
     if (r !== undefined && r !== w) { entry.r = r; }
     if (hl && text.indexOf(hl) !== -1) {
@@ -4839,13 +4946,17 @@ function build(league, game, kept) {
       const fl = { y: 0 };
       if (e.k === 'run') {
         fl.run = yds;
-        fl.text = name(e.ball) + ' ' + yds + '-yd rush';
+        fl.text = runSay(yds, 'rush');
       } else if (e.k === 'pass' && e.flag === 'Pass interference') {
         fl.y = e.penalty;
-        fl.text = name(e.qb) + ' pass incomplete to ' + name(e.to);
+        fl.text = 'Incomplete';
       }
       entry.flag = fl;
+      /* And whoever drew it (fouler). */
+      const by = fouler(e, n);
+      if (by) { entry.foul = by; }
     }
+    if (flew) { entry.kick = flew; }
     if (tag) { entry.tag = tag; }
     if (Object.keys(d).length) { entry.d = d; }
     if (Object.keys(t[0]).length || Object.keys(t[1]).length) { entry.t = t; }

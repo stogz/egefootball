@@ -1269,11 +1269,11 @@ EGE.nflSimAdmin = (function () {
 
   /* Update plays: a game put on before its kickoff picks up what Live
      Mode has learned to draw since (Sam, 2026-11-29: a pass's flight and
-     catch, a flag), without being cancelled and put on again. Its snaps
-     are built again from the week's kept plays and only the new marks
-     (`air`, `flag`) are copied onto the ones it has, so its words, times,
-     bets and posts all stand. A game whose snaps no longer match is left
-     alone. */
+     catch, a flag, a kick's flight, who drew a flag, the short words),
+     without being cancelled and put on again. Its snaps are built again
+     from the week's kept plays and only those (MARKS) are copied onto
+     the ones it has, so its times, bets and posts all stand. A game whose
+     snaps no longer match is left alone. */
   function updateLivePlays(r) {
     if (state.busy) { return; }
     var c = client();
@@ -1295,19 +1295,24 @@ EGE.nflSimAdmin = (function () {
         return e.ms === fresh[i].ms && e.call === fresh[i].call && e.text === fresh[i].text;
       });
       if (!same) { throw new Error('Its snaps have changed since it was put on. Cancel it and PLAY LIVE again.'); }
+      /* Only the marks the page draws a snap with, and its short words,
+         from the rebuild: every other field as it was put on. */
+      var MARKS = ['air', 'flag', 'say', 'kick', 'foul', 'r'];
       var entries = old.map(function (e, i) {
         var n = Object.assign({}, e);
-        delete n.air;
-        delete n.flag;
-        if (fresh[i].air) { n.air = fresh[i].air; }
-        if (fresh[i].flag) { n.flag = fresh[i].flag; }
+        MARKS.forEach(function (k) {
+          delete n[k];
+          if (fresh[i][k] !== undefined) { n[k] = fresh[i][k]; }
+        });
         return n;
       });
       return c.from('live_feeds').update({ entries: entries }).eq('game_id', r.id).select('game_id').then(function (res) {
         if (res.error) { throw new Error(res.error.message); }
         if (!res.data || !res.data.length) { throw new Error('Its snaps could not be saved.'); }
         state.last = { title: r.title + ' has its plays updated',
-                       lines: [entries.filter(function (e) { return e.air; }).length + ' throws drawn, ' +
+                       lines: [entries.filter(function (e) { return e.say; }).length + ' plays reworded, ' +
+                               entries.filter(function (e) { return e.air; }).length + ' throws and ' +
+                               entries.filter(function (e) { return e.kick; }).length + ' kicks drawn, ' +
                                entries.filter(function (e) { return e.flag; }).length + ' flags.'] };
       });
     }).catch(function (err) {
