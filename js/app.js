@@ -7545,6 +7545,10 @@
 
   function teamBox(game, key, season) {
     var side = el('div', 'ege-boxscore__team');
+    /* The team's colour, for a page that dresses its box in it (the live
+       game's, js/live.js), and `game.face` there for each player's
+       picture. */
+    side.style.setProperty('--team', EGE.nfl.teams[key].color);
     var head = el('h4', 'ege-boxscore__teamhead');
     head.appendChild(leagueTeamLink(key, season, EGE.nfl.teams[key].name));
     side.appendChild(head);
@@ -7555,7 +7559,7 @@
         var tr = el('tr', player ? 'is-six' : null);
         var cell = el('td');
         var who = el('div', 'ege-boxscore__player');
-        who.appendChild(boxFace(l, player));
+        who.appendChild(game.face ? game.face(l) : boxFace(l, player));
         who.appendChild(boxName(l));
         who.appendChild(el('span', 'ege-boxscore__pos', l.pos));
         cell.appendChild(who);

@@ -2896,10 +2896,12 @@ function coverage(D, t, kind, man, twoHigh, blitz) {
   return { defender, cov };
 }
 
-function airYards(kind, rng, room) {
+/* How far a throw of this kind goes in the air, wherever the goal line
+   is: pass() keeps the ball out of the end zone for the play itself. */
+function airYards(kind, rng) {
   let air;
   if (kind === 'screen') { air = Math.round(-2 + rng.gauss() * 1.2); } else if (kind === 'short') { air = clamp(Math.round(3 + rng.gauss() * 2.6), -3, 9); } else if (kind === 'mid') { air = 10 + Math.floor(rng() * 10); } else { air = 20 + Math.round(rng.exp(8)); }
-  return Math.min(air, room);
+  return air;
 }
 
 function tackler(g, d, list) {
@@ -3016,10 +3018,12 @@ function pass(g, mode) {
   const pInt = clamp(PICKED[kind] * Math.exp(-(decision - MID) / 36) * Math.exp((hands - MID) / 32) *
                      Math.exp(-(rec - cov) / 55) * (pressured ? 1.6 : 1) * (1 - CHEMISTRY.picked * Math.min(1, t.chem)), 0.001, 0.15);
   const x = rng();
-  let air = airYards(kind, rng, room);
+  const reach = airYards(kind, rng);
+  const air = Math.min(reach, room);
   /* How far the throw went in the air, kept for Live Mode's field (Sam,
-     2026-11-29): the dotted line to the catch, or to where it fell. */
-  note(g, { air });
+     2026-11-29): the dotted line to the catch, or to where it fell, into
+     the end zone too, as far as its back line. */
+  note(g, { air: Math.min(reach, room + 9) });
 
   if (x < pComp) {
     /* Caught. */
@@ -4445,18 +4449,26 @@ function topOf(lines, info, team) {
    scramble, a throwaway, a holding flag before the throw.
 
    Plays the sim keeps `air` for (lib/game.js, from 2026-11-29) say so
-   themselves. Older ones still tell a catch's (its yards less the
+   themselves, into the end zone too (Sam, 2026-11-29) from the second
+   time it was kept. Older ones still tell a catch's (its yards less the
    receiver's yards after the catch) and a pick's (from where the return
-   ended); an older incompletion's is lost, and it draws no line. */
+   ended). Where an older one has nothing to tell, an incompletion or a
+   catch or a pick in the end zone, the line goes about as far as the
+   sim throws that kind of pass (`guess`). */
 function thrown(e) {
   if (e.k !== 'pass' || e.sack !== undefined || e.scramble || e.away || e.res === undefined) { return null; }
   const room = 100 - e.pre.yl;
   const has = typeof e.air === 'number';
   const yds = e.yds || 0;
+  /* Somewhere in the end zone, short of its back line. */
+  const deep = (y) => Math.max(room + 1, Math.min(room + 9, y));
   if (e.res === 'c') {
     const after = ((e.d || {})[e.to] || {}).recYac || 0;
-    /* Never past where he was brought down: a catch gains from there. */
-    return { y: Math.min(has ? e.air : yds - after, yds), k: 'c' };
+    const td = yds >= room;
+    /* A touchdown caught in the end zone; otherwise never past where he
+       was brought down: a catch gains from there. */
+    if (has) { return { y: td && e.air > room ? e.air : Math.min(e.air, yds), k: 'c' }; }
+    return { y: td && !after ? deep(guess(e)) : Math.min(yds - after, yds), k: 'c' };
   }
   if (e.res === 'i') {
     /* Where it was picked off, from the passer's goal line: the sim's
@@ -4466,19 +4478,30 @@ function thrown(e) {
     if (has) {
       spot = e.pre.yl + Math.max(1, e.air);
     } else if (e.tb) {
-      spot = 100;
+      spot = e.pre.yl + deep(guess(e));
     } else if (e.tdBy !== undefined) {
       spot = yds;
     } else {
       spot = 100 - (e.post.yl - yds);
     }
-    const out = { y: Math.max(1, Math.min(room, spot - e.pre.yl)), k: 'i' };
+    const out = { y: Math.max(1, Math.min(room + 9, spot - e.pre.yl)), k: 'i' };
     if (e.tb) { out.tb = 1; }
     return out;
   }
   /* Interference: the ball goes to the spot of the foul. */
   if (e.flag === 'Pass interference') { return { y: e.penalty, k: 'x' }; }
-  return has ? { y: e.air, k: 'x' } : null;
+  return { y: has ? e.air : Math.min(room + 9, guess(e)), k: 'x' };
+}
+
+/* How far an older throw went, which its play did not keep: about what
+   the sim throws for its kind (lib/game.js airYards), a little more or
+   less from snap to snap, the same every time the snap is built. */
+const GUESS = { screen: [-2, 1], short: [5, 2], mid: [14, 4], deep: [27, 6] };
+function guess(e) {
+  const g = GUESS[e.kind] || GUESS.short;
+  const p = e.pre;
+  const n = ((p.q || 0) * 9001 + (p.c || 0) * 31 + p.yl * 17 + (p.dn || 0) * 7 + (p.tg || 0)) % 101;
+  return g[0] + Math.round((n / 50 - 1) * g[1]);
 }
 
 /* The feed and the posts for one game: `game` is { home, away } by key,

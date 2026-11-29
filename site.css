@@ -12333,7 +12333,6 @@ html.ege-noscroll body { overflow: hidden; }
   border: 3px solid #fff;
   border-radius: 50% !important;
   background: var(--team);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, .45);
   transition: left .9s ease;
 }
 .ege-cast__ball .ege-cast__logo { width: 72%; height: 72%; }
@@ -12363,6 +12362,9 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-cast__arrow.is-back { transform-origin: right center; }
 .ege-cast__arrow.is-back::after { right: auto; left: -12px; border-left: 0; border-right: 14px solid #fff; }
 @keyframes ege-cast-arrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* A run told in steps (js/live.js stagePlan) starts slowly picking up
+   its yards (Sam, 2026-11-29). */
+.ege-cast__arrow.is-run { animation-timing-function: cubic-bezier(.5, 0, .35, 1); }
 /* A run after a catch too short to clear the catch dot: the point alone,
    --tip long, from the dot's edge (js/live.js drawRun). */
 .ege-cast__arrow.is-tip { background: transparent; box-shadow: none; }
@@ -12435,7 +12437,6 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-cast__play.is-td .ege-cast__tag { background: var(--fb-grass); }
 .ege-cast__play.is-int .ege-cast__tag, .ege-cast__play.is-fum .ege-cast__tag { background: var(--fb-accent-deep); }
 .ege-cast__call, .ege-cast__text { margin: 0; font-family: var(--fb-font-display); font-size: clamp(1.25rem, 3.2vw, 1.75rem); line-height: 1.2; }
-.ege-cast__called { margin: 0; font-size: .8125rem; font-weight: 700; color: var(--fb-muted); }
 .ege-cast__dots { display: inline-block; margin-left: 4px; animation: ege-cast-pulse 1s ease-in-out infinite; }
 .ege-cast__more { margin: 0; font-size: .875rem; font-weight: 600; color: var(--fb-muted); }
 .ege-cast__when { margin: 0; }
@@ -12523,6 +12524,36 @@ html.ege-noscroll body { overflow: hidden; }
 }
 .ege-cast__empty { padding: 14px 16px; color: var(--fb-muted); }
 .ege-cast__box { width: var(--ege-cast-w); justify-self: center; }
+/* The live game's stat sheet (Sam, 2026-11-29): each team's side in its
+   colour, a band with its name over tables headed in it, and every player
+   with his face as the feed has it. */
+.ege-cast__box .ege-boxscore__teamhead {
+  padding: 10px 14px;
+  background: var(--team);
+  color: #fff;
+}
+.ege-cast__box .ege-boxscore__teamlink { color: #fff; gap: 12px; }
+@media (hover: hover) { .ege-cast__box .ege-boxscore__teamlink:hover { color: #fff; text-decoration: underline; } }
+.ege-cast__box .ege-boxscore__teamlink .ege-game__logo {
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  background: #fff;
+  border-radius: 50% !important;
+  object-fit: contain;
+}
+.ege-cast__box .ege-boxscore__team .ege-boxscore__table thead tr { background: var(--team); }
+.ege-cast__box .ege-boxscore__team .ege-boxscore__table th { color: rgba(255, 255, 255, .78); }
+.ege-cast__box .ege-boxscore__team .ege-boxscore__table th:first-child { color: #fff; }
+.ege-cast__box .ege-boxscore__lines td { padding-top: 7px; padding-bottom: 7px; }
+.ege-cast__box .ege-boxscore__player { gap: 10px; }
+.ege-cast__box .ege-boxscore__player .ege-cast__face { flex: none; width: 34px; height: 34px; }
+.ege-cast__box .ege-boxscore__player .ege-cast__face .ege-cast__logo { width: 60%; height: 60%; }
+@media (max-width: 600px) {
+  .ege-cast__box .ege-boxscore__player { gap: 7px; }
+  .ege-cast__box .ege-boxscore__player .ege-cast__face { width: 26px; height: 26px; }
+  .ege-cast__box .ege-boxscore__lines td { padding-left: 6px; padding-right: 6px; }
+}
 
 /* Bets (Sam, 2026-11-04): under the play by play and over the box score,
    as wide as both, after Sam's template -- each bet a block of its own,

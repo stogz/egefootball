@@ -83,6 +83,80 @@ EGE.liveView = (function () {
 
   function nick(key) { return team(key).name.split(' ').slice(-1)[0]; }
 
+  /* Each end zone's name in lettering like the team's own (Sam,
+     2026-11-29). The teams' own fonts are theirs alone, so these are
+     free Google Fonts in the same spirit: [family, weight, italic, size
+     against the others' where its letters run small]. */
+  var ZONE_FONTS = {
+    ARI: ['Kanit', 800, 1], ATL: ['Exo 2', 900, 1], BAL: ['Cinzel', 900], BUF: ['Saira', 900, 1],
+    CAR: ['Russo One'], CHI: ['Alfa Slab One'], CIN: ['Bungee'], CLE: ['Rokkitt', 900],
+    DAL: ['Lexend Peta', 800], DEN: ['Teko', 700, 0, 1.25], DET: ['Barlow Condensed', 800, 0, 1.2], GB: ['Bevan'],
+    HOU: ['Bowlby One SC'], IND: ['Roboto Slab', 800], JAX: ['Oxanium', 800], KC: ['Zilla Slab', 700, 1, 1.15],
+    LAC: ['Montserrat', 900, 1], LA: ['Outfit', 900], LV: ['Holtwood One SC'], MIA: ['Nunito', 900],
+    MIN: ['Cinzel Decorative', 900], NE: ['Archivo', 900, 1], NO: ['Playfair Display SC', 900], NYG: ['Oswald', 700],
+    NYJ: ['Racing Sans One'], PHI: ['Audiowide'], PIT: ['Bebas Neue', 400, 0, 1.2], SF: ['Arvo', 700, 1],
+    SEA: ['Chakra Petch', 700], TB: ['Grenze', 800], TEN: ['Orbitron', 900], WAS: ['Black Ops One']
+  };
+
+  /* The two teams' fonts, cut to the letters of their names, asked for
+     once a game is on the page. */
+  function zoneFonts() {
+    var fams = [];
+    var letters = {};
+    [game.row.away, game.row.home].forEach(function (key) {
+      var z = ZONE_FONTS[key];
+      if (!z) { return; }
+      nick(key).toUpperCase().split('').forEach(function (c) { letters[c] = true; });
+      fams.push('family=' + z[0].replace(/ /g, '+') +
+        (z[2] ? ':ital,wght@1,' + (z[1] || 400) : z[1] && z[1] !== 400 ? ':wght@' + z[1] : ''));
+    });
+    if (!fams.length) { return; }
+    var href = 'https://fonts.googleapis.com/css2?' + fams.join('&') +
+      '&text=' + encodeURIComponent(Object.keys(letters).sort().join('')) + '&display=swap';
+    var link = document.getElementById('egeZoneFonts');
+    if (link && link.getAttribute('href') === href) { return; }
+    if (!link) {
+      link = document.createElement('link');
+      link.id = 'egeZoneFonts';
+      link.rel = 'stylesheet';
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', href);
+  }
+
+  /* The end zone's name in its own colour (Sam, 2026-11-29): a little
+     darker than the end zone, or a little brighter where the team's
+     colour is about black already (the Saints, Steelers, Raiders, Bears
+     and the darkest navies), so it still shows. */
+  function zoneInk(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) { return null; }
+    var rgb = [0, 2, 4].map(function (i) { return parseInt(m[1].slice(i, i + 2), 16); });
+    var lum = rgb.map(function (c) {
+      c /= 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    var dark = 0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2] < 0.02;
+    return 'rgb(' + rgb.map(function (c) {
+      return Math.round(dark ? c + (255 - c) * ZONE_INK.lift : c * ZONE_INK.dim);
+    }).join(', ') + ')';
+  }
+  var ZONE_INK = { dim: 0.62, lift: 0.2 };
+
+  function zoneName(key) {
+    var name = el('span', 'ege-cast__zonename', nick(key).toUpperCase());
+    var ink = zoneInk(team(key).color);
+    if (ink) { name.style.color = ink; }
+    var z = ZONE_FONTS[key];
+    if (z) {
+      name.style.fontFamily = '"' + z[0] + '", var(--fb-font-display)';
+      name.style.fontWeight = String(z[1] || 400);
+      if (z[2]) { name.style.fontStyle = 'italic'; }
+      if (z[3]) { name.style.fontSize = 'calc(clamp(11px, 2.4vw, 22px) * ' + z[3] + ')'; }
+    }
+    return name;
+  }
+
   function logo(key, size, own) {
     var t = team(key);
     var src = own ? EGE.nfl.logo(key) : (EGE.logoFor ? EGE.logoFor(t.name) : null);
@@ -535,8 +609,8 @@ EGE.liveView = (function () {
      of the side that caught it, then the arrow for the yards after the
      catch -- back the other way on an interception. A throw nobody
      caught (dropped, out of bounds, incomplete, interference) is the arc
-     alone, ending in a point. Runs, sacks and scrambles keep the plain
-     arrow.
+     alone, with no point at its end (Sam, 2026-11-29). A carry is told
+     in steps too (stagePlan); sacks and kicks keep the plain arrow.
 
      And it is told in the same steps (Sam, 2026-11-29): while the ball is
      in the air the card still has only the call; at the dot, the face of
@@ -567,8 +641,17 @@ EGE.liveView = (function () {
 
   function spotPct(at, yards) { return fieldPct(at, Math.max(-9, Math.min(109, at.yl + yards))); }
 
-  /* How long a run's arrow takes, by how far it goes (in fieldPct). */
-  function runTime(pct) { return Math.min(1800, Math.max(500, 350 + 36 * pct)); }
+  /* How long a run's arrow takes, by how far it goes (in fieldPct), and a
+     throw's flight, by how far it goes (in yards): slowly enough to watch
+     the yards come (Sam, 2026-11-29). */
+  function runTime(pct) { return Math.min(2400, Math.max(900, 600 + 45 * pct)); }
+  function flyTime(yards) { return Math.min(2100, Math.max(900, 700 + 30 * Math.abs(yards))); }
+
+  /* A carry: the snap put a rush on somebody's line (a scramble too). */
+  function rushed(e) {
+    var d = e.d || {};
+    return Object.keys(d).some(function (n) { return Boolean(d[n].rushAtt); });
+  }
 
   /* How a snap is told in steps (Sam, 2026-11-29), or null for one shown
      all at once. A throw: its arc, then the catch dot, then the run after
@@ -589,8 +672,8 @@ EGE.liveView = (function () {
       var drop = air.y >= DROP.deepFrom ? DROP.deep : DROP.short;
       var land = spotPct(e.pre, air.y);
       var caught = air.k === 'c' || air.k === 'i';
-      var fly = Math.min(1500, Math.max(600, 450 + 22 * Math.abs(air.y))) / speed;
-      plan.arc = { from: spotPct(e.pre, -drop), to: land, fly: fly, point: !caught };
+      var fly = flyTime(air.y) / speed;
+      plan.arc = { from: spotPct(e.pre, -drop), to: land, fly: fly };
       t = fly;
       if (caught) {
         var off = e.pre.o;
@@ -598,7 +681,9 @@ EGE.liveView = (function () {
         plan.dot = { at: land, color: team(by).color, time: fly };
         plan.at.dot = fly;
         t = fly + BEAT / speed;
-        var end = air.tb ? land : fieldPct(e.post, e.post.yl);
+        /* Nothing after a pick downed in the end zone, or a touchdown
+           caught there. */
+        var end = air.tb || (air.k === 'c' && air.y > 100 - e.pre.yl) ? land : fieldPct(e.post, e.post.yl);
         if (Math.abs(end - land) >= 0.4) {
           plan.run = { from: land, to: end, time: t, length: runTime(Math.abs(end - land)) / speed, fromDot: true };
           t += plan.run.length;
@@ -610,6 +695,14 @@ EGE.liveView = (function () {
       var start = fieldPct(e.pre, e.pre.yl);
       var stop = spotPct(e.pre, fl.run);
       plan.run = { from: start, to: stop, time: 0, length: runTime(Math.abs(stop - start)) / speed };
+      t = plan.run.length;
+    } else if (!fl && rushed(e)) {
+      /* A carry (Sam, 2026-11-29): its arrow picks up the yards slowly,
+         and then the play is told. */
+      var from = fieldPct(e.pre, e.pre.yl);
+      var to = fieldPct(e.post, e.post.yl);
+      if (Math.abs(to - from) < 0.4) { return null; }
+      plan.run = { from: from, to: to, time: 0, length: runTime(Math.abs(to - from)) / speed };
       t = plan.run.length;
     } else if (!fl) {
       return null;
@@ -628,7 +721,7 @@ EGE.liveView = (function () {
      play as it went, its penalty to come). */
   function told() {
     var e = game && game.entries[game.at];
-    if (!e || e.hidden || !e.call || !(e.air || e.flag) || !e.pre || !e.pre.o || !e.post || !e.post.o ||
+    if (!e || e.hidden || !e.call || !e.pre || !e.pre.o || !e.post || !e.post.o ||
         phaseNow() !== 'live') { return null; }
     var plan = stagePlan(e);
     var t = sinceReveal();
@@ -718,7 +811,7 @@ EGE.liveView = (function () {
     var span = Math.abs(x1 - x0);
     /* Too short to show past the catch dot: left to the dot alone. */
     if (span < (plan.dot ? dot : 2)) { return; }
-    var PAD = 6;            /* room round it for the dots and the point (site.css .ege-cast__throw) */
+    var PAD = 6;            /* room round it for the dots (site.css .ege-cast__throw) */
     var lift = Math.max(6, Math.min(span * 0.32, field.clientHeight * 0.44));
     var stroke = w < 600 ? 3 : 4;
     var bw = span + 2 * PAD;
@@ -747,17 +840,6 @@ EGE.liveView = (function () {
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('stroke-dasharray', '0 ' + (stroke * 2.4));
     svg.appendChild(path);
-    if (arc.point) {
-      /* The point, along the way the ball came down. */
-      var head = document.createElementNS(ns, 'path');
-      var len = stroke * 3.2;
-      var half = stroke * 2;
-      head.setAttribute('d', 'M0 0 L' + -len + ' ' + -half + ' L' + -len + ' ' + half + ' Z');
-      head.setAttribute('fill', '#fff');
-      head.setAttribute('transform', 'translate(' + ex + ' ' + by + ') rotate(' +
-        (Math.atan2(by - cy, ex - (sx + ex) / 2) * 180 / Math.PI) + ')');
-      svg.appendChild(head);
-    }
     box.appendChild(svg);
     /* Under the run, so a return drawn back over the throw covers it. */
     field.insertBefore(box, field.querySelector('.ege-cast__arrow.is-run'));
@@ -767,11 +849,12 @@ EGE.liveView = (function () {
     var row = game.row;
     var field = el('div', 'ege-cast__field');
     field.setAttribute('role', 'img');
+    zoneFonts();
     var zones = [[row.away, 'left'], [row.home, 'right']];
     zones.forEach(function (z) {
       var zone = el('div', 'ege-cast__zone ege-cast__zone--' + z[1]);
       zone.style.background = team(z[0]).color;
-      zone.appendChild(el('span', 'ege-cast__zonename', nick(z[0]).toUpperCase()));
+      zone.appendChild(zoneName(z[0]));
       field.appendChild(zone);
     });
     for (var y = 5; y < 100; y += 5) {
@@ -801,7 +884,7 @@ EGE.liveView = (function () {
     flight = null;
     if (played) { at = played.pre; }
     if (at && at.o && phaseNow() !== 'final') {
-      if (played && (played.air || played.flag)) {
+      if (played && stagePlan(played)) {
         stageMarks(field, played, sinceReveal());
       } else if (played) {
         var from = fieldPct(played.pre, played.pre.yl);
@@ -901,17 +984,16 @@ EGE.liveView = (function () {
       call.appendChild(el('span', 'ege-cast__dots', '…'));
       words.appendChild(call);
     } else if (held && held.step === 'play') {
-      /* The play as it went, its penalty still to come. */
-      words.appendChild(el('p', 'ege-cast__called', e.call));
+      /* The play as it went, its penalty still to come. Once there is
+         more than the call to say, the card says only the play (Sam,
+         2026-11-29). */
       words.appendChild(el('p', 'ege-cast__text', e.flag.text));
     } else if (held) {
-      words.appendChild(el('p', 'ege-cast__called', e.call));
       var got = el('p', 'ege-cast__call');
       got.appendChild(document.createTextNode(caughtWords(e, info)));
       got.appendChild(el('span', 'ege-cast__dots', '…'));
       words.appendChild(got);
     } else {
-      if (e.call) { words.appendChild(el('p', 'ege-cast__called', e.call)); }
       words.appendChild(said(e, 'ege-cast__text'));
       (e.more || []).forEach(function (m) { words.appendChild(el('p', 'ege-cast__more', m)); });
     }
@@ -1009,7 +1091,12 @@ EGE.liveView = (function () {
     return EGE.leagueBoxScore({
       home: game.row.home, away: game.row.away, score: s.slice(),
       ot: Boolean(last && last.tag === 'end' && last.post && last.post.q > 4),
-      box: t.box, teams: t.teams, scoring: t.scoring, injuries: [], six: []
+      box: t.box, teams: t.teams, scoring: t.scoring, injuries: [], six: [],
+      /* Each player's face as the feed has it (Sam, 2026-11-29): on his
+         team's colour at 60%, in a circle. */
+      face: function (l) {
+        return face(0, l.team, { 0: { t: l.team, e: l.espn, g: l.ege, c: l.collegePhoto ? 1 : 0 } });
+      }
     }, game.row.season, game.row.week);
   }
 
