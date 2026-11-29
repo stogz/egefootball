@@ -83,6 +83,59 @@ EGE.liveView = (function () {
 
   function nick(key) { return team(key).name.split(' ').slice(-1)[0]; }
 
+  /* Each end zone's name in lettering like the team's own (Sam,
+     2026-11-29). The teams' own fonts are theirs alone, so these are
+     free Google Fonts in the same spirit: [family, weight, italic, size
+     against the others' where its letters run small]. */
+  var ZONE_FONTS = {
+    ARI: ['Kanit', 800, 1], ATL: ['Exo 2', 900, 1], BAL: ['Cinzel', 900], BUF: ['Saira', 900, 1],
+    CAR: ['Russo One'], CHI: ['Alfa Slab One'], CIN: ['Bungee'], CLE: ['Rokkitt', 900],
+    DAL: ['Lexend Peta', 800], DEN: ['Teko', 700, 0, 1.25], DET: ['Barlow Condensed', 800, 0, 1.2], GB: ['Bevan'],
+    HOU: ['Bowlby One SC'], IND: ['Roboto Slab', 800], JAX: ['Oxanium', 800], KC: ['Zilla Slab', 700, 1, 1.15],
+    LAC: ['Montserrat', 900, 1], LA: ['Outfit', 900], LV: ['Holtwood One SC'], MIA: ['Nunito', 900],
+    MIN: ['Cinzel Decorative', 900], NE: ['Archivo', 900, 1], NO: ['Playfair Display SC', 900], NYG: ['Oswald', 700],
+    NYJ: ['Racing Sans One'], PHI: ['Audiowide'], PIT: ['Bebas Neue', 400, 0, 1.2], SF: ['Arvo', 700, 1],
+    SEA: ['Chakra Petch', 700], TB: ['Grenze', 800], TEN: ['Orbitron', 900], WAS: ['Black Ops One']
+  };
+
+  /* The two teams' fonts, cut to the letters of their names, asked for
+     once a game is on the page. */
+  function zoneFonts() {
+    var fams = [];
+    var letters = {};
+    [game.row.away, game.row.home].forEach(function (key) {
+      var z = ZONE_FONTS[key];
+      if (!z) { return; }
+      nick(key).toUpperCase().split('').forEach(function (c) { letters[c] = true; });
+      fams.push('family=' + z[0].replace(/ /g, '+') +
+        (z[2] ? ':ital,wght@1,' + (z[1] || 400) : z[1] && z[1] !== 400 ? ':wght@' + z[1] : ''));
+    });
+    if (!fams.length) { return; }
+    var href = 'https://fonts.googleapis.com/css2?' + fams.join('&') +
+      '&text=' + encodeURIComponent(Object.keys(letters).sort().join('')) + '&display=swap';
+    var link = document.getElementById('egeZoneFonts');
+    if (link && link.getAttribute('href') === href) { return; }
+    if (!link) {
+      link = document.createElement('link');
+      link.id = 'egeZoneFonts';
+      link.rel = 'stylesheet';
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', href);
+  }
+
+  function zoneName(key) {
+    var name = el('span', 'ege-cast__zonename', nick(key).toUpperCase());
+    var z = ZONE_FONTS[key];
+    if (z) {
+      name.style.fontFamily = '"' + z[0] + '", var(--fb-font-display)';
+      name.style.fontWeight = String(z[1] || 400);
+      if (z[2]) { name.style.fontStyle = 'italic'; }
+      if (z[3]) { name.style.fontSize = 'calc(clamp(11px, 2.4vw, 22px) * ' + z[3] + ')'; }
+    }
+    return name;
+  }
+
   function logo(key, size, own) {
     var t = team(key);
     var src = own ? EGE.nfl.logo(key) : (EGE.logoFor ? EGE.logoFor(t.name) : null);
@@ -535,8 +588,8 @@ EGE.liveView = (function () {
      of the side that caught it, then the arrow for the yards after the
      catch -- back the other way on an interception. A throw nobody
      caught (dropped, out of bounds, incomplete, interference) is the arc
-     alone, ending in a point. Runs, sacks and scrambles keep the plain
-     arrow.
+     alone, with no point at its end (Sam, 2026-11-29). A carry is told
+     in steps too (stagePlan); sacks and kicks keep the plain arrow.
 
      And it is told in the same steps (Sam, 2026-11-29): while the ball is
      in the air the card still has only the call; at the dot, the face of
@@ -599,7 +652,7 @@ EGE.liveView = (function () {
       var land = spotPct(e.pre, air.y);
       var caught = air.k === 'c' || air.k === 'i';
       var fly = flyTime(air.y) / speed;
-      plan.arc = { from: spotPct(e.pre, -drop), to: land, fly: fly, point: !caught };
+      plan.arc = { from: spotPct(e.pre, -drop), to: land, fly: fly };
       t = fly;
       if (caught) {
         var off = e.pre.o;
@@ -737,7 +790,7 @@ EGE.liveView = (function () {
     var span = Math.abs(x1 - x0);
     /* Too short to show past the catch dot: left to the dot alone. */
     if (span < (plan.dot ? dot : 2)) { return; }
-    var PAD = 6;            /* room round it for the dots and the point (site.css .ege-cast__throw) */
+    var PAD = 6;            /* room round it for the dots (site.css .ege-cast__throw) */
     var lift = Math.max(6, Math.min(span * 0.32, field.clientHeight * 0.44));
     var stroke = w < 600 ? 3 : 4;
     var bw = span + 2 * PAD;
@@ -766,17 +819,6 @@ EGE.liveView = (function () {
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('stroke-dasharray', '0 ' + (stroke * 2.4));
     svg.appendChild(path);
-    if (arc.point) {
-      /* The point, along the way the ball came down. */
-      var head = document.createElementNS(ns, 'path');
-      var len = stroke * 3.2;
-      var half = stroke * 2;
-      head.setAttribute('d', 'M0 0 L' + -len + ' ' + -half + ' L' + -len + ' ' + half + ' Z');
-      head.setAttribute('fill', '#fff');
-      head.setAttribute('transform', 'translate(' + ex + ' ' + by + ') rotate(' +
-        (Math.atan2(by - cy, ex - (sx + ex) / 2) * 180 / Math.PI) + ')');
-      svg.appendChild(head);
-    }
     box.appendChild(svg);
     /* Under the run, so a return drawn back over the throw covers it. */
     field.insertBefore(box, field.querySelector('.ege-cast__arrow.is-run'));
@@ -786,11 +828,12 @@ EGE.liveView = (function () {
     var row = game.row;
     var field = el('div', 'ege-cast__field');
     field.setAttribute('role', 'img');
+    zoneFonts();
     var zones = [[row.away, 'left'], [row.home, 'right']];
     zones.forEach(function (z) {
       var zone = el('div', 'ege-cast__zone ege-cast__zone--' + z[1]);
       zone.style.background = team(z[0]).color;
-      zone.appendChild(el('span', 'ege-cast__zonename', nick(z[0]).toUpperCase()));
+      zone.appendChild(zoneName(z[0]));
       field.appendChild(zone);
     });
     for (var y = 5; y < 100; y += 5) {
@@ -920,17 +963,16 @@ EGE.liveView = (function () {
       call.appendChild(el('span', 'ege-cast__dots', '…'));
       words.appendChild(call);
     } else if (held && held.step === 'play') {
-      /* The play as it went, its penalty still to come. */
-      words.appendChild(el('p', 'ege-cast__called', e.call));
+      /* The play as it went, its penalty still to come. Once there is
+         more than the call to say, the card says only the play (Sam,
+         2026-11-29). */
       words.appendChild(el('p', 'ege-cast__text', e.flag.text));
     } else if (held) {
-      words.appendChild(el('p', 'ege-cast__called', e.call));
       var got = el('p', 'ege-cast__call');
       got.appendChild(document.createTextNode(caughtWords(e, info)));
       got.appendChild(el('span', 'ege-cast__dots', '…'));
       words.appendChild(got);
     } else {
-      if (e.call) { words.appendChild(el('p', 'ege-cast__called', e.call)); }
       words.appendChild(said(e, 'ege-cast__text'));
       (e.more || []).forEach(function (m) { words.appendChild(el('p', 'ege-cast__more', m)); });
     }

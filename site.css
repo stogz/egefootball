@@ -12333,7 +12333,6 @@ html.ege-noscroll body { overflow: hidden; }
   border: 3px solid #fff;
   border-radius: 50% !important;
   background: var(--team);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, .45);
   transition: left .9s ease;
 }
 .ege-cast__ball .ege-cast__logo { width: 72%; height: 72%; }
@@ -12438,7 +12437,6 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-cast__play.is-td .ege-cast__tag { background: var(--fb-grass); }
 .ege-cast__play.is-int .ege-cast__tag, .ege-cast__play.is-fum .ege-cast__tag { background: var(--fb-accent-deep); }
 .ege-cast__call, .ege-cast__text { margin: 0; font-family: var(--fb-font-display); font-size: clamp(1.25rem, 3.2vw, 1.75rem); line-height: 1.2; }
-.ege-cast__called { margin: 0; font-size: .8125rem; font-weight: 700; color: var(--fb-muted); }
 .ege-cast__dots { display: inline-block; margin-left: 4px; animation: ege-cast-pulse 1s ease-in-out infinite; }
 .ege-cast__more { margin: 0; font-size: .875rem; font-weight: 600; color: var(--fb-muted); }
 .ege-cast__when { margin: 0; }
