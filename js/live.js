@@ -124,8 +124,29 @@ EGE.liveView = (function () {
     link.setAttribute('href', href);
   }
 
+  /* The end zone's name in its own colour (Sam, 2026-11-29): a little
+     darker than the end zone, or a little brighter where the team's
+     colour is about black already (the Saints, Steelers, Raiders, Bears
+     and the darkest navies), so it still shows. */
+  function zoneInk(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) { return null; }
+    var rgb = [0, 2, 4].map(function (i) { return parseInt(m[1].slice(i, i + 2), 16); });
+    var lum = rgb.map(function (c) {
+      c /= 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    var dark = 0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2] < 0.02;
+    return 'rgb(' + rgb.map(function (c) {
+      return Math.round(dark ? c + (255 - c) * ZONE_INK.lift : c * ZONE_INK.dim);
+    }).join(', ') + ')';
+  }
+  var ZONE_INK = { dim: 0.62, lift: 0.2 };
+
   function zoneName(key) {
     var name = el('span', 'ege-cast__zonename', nick(key).toUpperCase());
+    var ink = zoneInk(team(key).color);
+    if (ink) { name.style.color = ink; }
     var z = ZONE_FONTS[key];
     if (z) {
       name.style.fontFamily = '"' + z[0] + '", var(--fb-font-display)';
