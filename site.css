@@ -12417,25 +12417,41 @@ html.ege-noscroll body { overflow: hidden; }
 }
 /* A flag's yards (js/live.js stageMarks, Sam 2026-11-29): a straight line
    of yellow squares through the middle of the field, from the line of
-   scrimmage to the new spot, drawn the way it goes. */
+   scrimmage to the new spot, drawn the way it goes, with a yellow point
+   on the spot like the white arrows'. */
 .ege-cast__pen {
+  --pen: 6px;
+  --head: 14px;
   position: absolute;
   z-index: 2;
   top: 50%;
-  height: 6px;
-  margin-top: -3px;
-  background: repeating-linear-gradient(90deg, #ffd21f 0 6px, transparent 6px 12px);
+  height: 18px;
+  margin-top: -9px;
+  background: repeating-linear-gradient(90deg, #ffd21f 0 var(--pen), transparent var(--pen) calc(var(--pen) * 2))
+    left center / max(0px, calc(100% - var(--head) + 2px)) var(--pen) no-repeat;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5));
   pointer-events: none;
   animation: ege-cast-fly 1s linear both;
 }
+.ege-cast__pen::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  border-left: var(--head) solid #ffd21f;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+}
 .ege-cast__pen.is-back {
-  background: repeating-linear-gradient(270deg, #ffd21f 0 6px, transparent 6px 12px);
+  background-image: repeating-linear-gradient(270deg, #ffd21f 0 var(--pen), transparent var(--pen) calc(var(--pen) * 2));
+  background-position: right center;
   animation-name: ege-cast-fly-back;
 }
+.ege-cast__pen.is-back::after { right: auto; left: 0; border-left: 0; border-right: var(--head) solid #ffd21f; }
 @media (max-width: 600px) {
-  .ege-cast__pen { height: 4px; margin-top: -2px; background-image: repeating-linear-gradient(90deg, #ffd21f 0 4px, transparent 4px 8px); }
-  .ege-cast__pen.is-back { background-image: repeating-linear-gradient(270deg, #ffd21f 0 4px, transparent 4px 8px); }
+  .ege-cast__pen { --pen: 4px; --head: 10px; height: 14px; margin-top: -7px; }
+  .ege-cast__pen::after { border-top-width: 7px; border-bottom-width: 7px; }
 }
 
 /* A touchdown (js/live.js drawParty, Sam 2026-11-29: "make those moments

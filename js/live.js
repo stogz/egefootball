@@ -664,8 +664,10 @@ EGE.liveView = (function () {
   function flyTime(yards) { return Math.min(2800, Math.max(1300, 1000 + 45 * Math.abs(yards))); }
   function hangTime(yards) { return Math.min(3000, Math.max(1500, 1100 + 30 * Math.abs(yards))); }
   function penTime(pct) { return Math.min(1600, Math.max(900, 700 + 40 * pct)); }
-  /* How high a kick's arc goes against a throw's, for its span. */
-  var LOFT = { throw: 0.32, kick: 0.5 };
+  /* How high an arc goes for its span, a throw's or a kick's, and never
+     more than 30% of the field's height (Sam, 2026-11-29: not so
+     extreme, punts most of all). */
+  var LOFT = { throw: 0.22, kick: 0.22, most: 0.3 };
 
   /* A carry or a sack: the snap put a rush, or a sack, on somebody's
      line (a scramble too). */
@@ -722,10 +724,15 @@ EGE.liveView = (function () {
       var hang = hangTime(kick.y) / speed;
       plan.arc = { from: foot, to: down, fly: hang, loft: LOFT.kick };
       t = hang;
+      /* Caught: a dot where it came down, in the colour of the side that
+         caught it (Sam, 2026-11-29), and the return comes out from under it. */
+      if (kick.c) {
+        plan.dot = { at: down, color: team(e.pre.o === game.row.home ? game.row.away : game.row.home).color, time: hang };
+      }
       var back = fieldPct(e.post, e.post.yl);
       if (!kick.tb && Math.abs(back - down) >= 0.4) {
         t += BEAT / 2 / speed;
-        plan.run = { from: down, to: back, time: t, length: runTime(Math.abs(back - down)) / speed };
+        plan.run = { from: down, to: back, time: t, length: runTime(Math.abs(back - down)) / speed, fromDot: Boolean(kick.c) };
         t += plan.run.length;
       } else {
         t += 250 / speed;
@@ -864,8 +871,8 @@ EGE.liveView = (function () {
 
   /* What needs the field's size, drawn once it is on the page: a run's
      arrow, and a throw's arc, a curve from where the quarterback threw
-     it up and down to where the ball came down, dotted, as high as a
-     third of how far it went. */
+     it up and down to where the ball came down, dotted, as high as about
+     a fifth of how far it went (LOFT); a kick's likewise. */
   function drawThrow(field) {
     Array.prototype.forEach.call(field.querySelectorAll('.ege-cast__throw, .ege-cast__arrow.is-run'), function (n) {
       field.removeChild(n);
@@ -884,7 +891,7 @@ EGE.liveView = (function () {
     /* Too short to show past the catch dot: left to the dot alone. */
     if (span < (plan.dot ? dot : 2)) { return; }
     var PAD = 6;            /* room round it for the dots (site.css .ege-cast__throw) */
-    var lift = Math.max(6, Math.min(span * (arc.loft || LOFT.throw), field.clientHeight * 0.44));
+    var lift = Math.max(6, Math.min(span * (arc.loft || LOFT.throw), field.clientHeight * LOFT.most));
     var stroke = w < 600 ? 3 : 4;
     var bw = span + 2 * PAD;
     var bh = lift + 2 * PAD;

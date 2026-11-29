@@ -378,8 +378,9 @@ function build(league, game, kept) {
     let tag = null;
     let post = null;
     /* The snap in a few words (runSay), and a kick's flight: { y, from,
-       tb }, yards from the spot it was kicked from, `from` where the
-       kicker stood (behind it), `tb` for one that died in the end zone. */
+       tb, c }, yards from the spot it was kicked from, `from` where the
+       kicker stood (behind it), `tb` for one that died in the end zone,
+       `c` for one somebody caught (Sam, 2026-11-29: its dot). */
     let say = null;
     let flew = null;
     const yds = e.yds || 0;
@@ -404,14 +405,14 @@ function build(league, game, kept) {
         hl = yds + '-yd kickoff return touchdown';
         text = R + ' ' + hl;
         say = yds + '-yd touchdown kick return';
-        flew = { y: 65 };
+        flew = { y: 65, c: 1 };
       } else {
         text = call + ', ' + R + ' ' + yds + '-yd return';
         /* A kickoff's yards are where the return ended, from the goal
            line it came down on; a free kick's, the return itself, from
            where it came down (lib/game.js). */
         say = yds > 0 ? yds + '-yd kick return' : 'Kick return, no gain';
-        flew = { y: e.k === 'free' ? Math.max(20, 100 - (e.post.yl - yds) - 20) : 65 };
+        flew = { y: e.k === 'free' ? Math.max(20, 100 - (e.post.yl - yds) - 20) : 65, c: 1 };
       }
       /* The face is whoever ran it back. */
       if (!e.onside && !e.tb && e.ret !== undefined) { r = num(e.ret); }
@@ -450,6 +451,7 @@ function build(league, game, kept) {
           : e.yds === undefined ? (e.fair ? g + '; fair catch' : g) : yds > 0 ? g + '; ' + yds + '-yd return' : g;
         flew = { y: e.gross, from: -13 };
         if (e.tb) { flew.tb = 1; }
+        if (!e.tb && (scored || e.fair || e.yds !== undefined)) { flew.c = 1; }
         if (scored) { r = num(e.ret); }
         if (scored) {
           num(e.ret);
