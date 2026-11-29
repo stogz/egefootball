@@ -25,8 +25,12 @@
      field (Sam, 2026-11-29): { y, k, tb }, `y` the yards it went past the
      line of scrimmage (behind it on a screen), `k` 'c' caught, 'i'
      picked off or 'x' not caught, `tb` a pick in the end zone downed for
-     a touchback; and `ms` when the entry comes up, in milliseconds from
-     kickoff (TIMING). Who is on fire the page works out from `d`
+     a touchback; `flag` a snap with a flag on it (Sam, 2026-11-29):
+     { y, text, run }, `y` where the flag lands in yards past the line of
+     scrimmage, and where there was a play before it (a run called back,
+     pass interference) `text` what it read without the flag and a run's
+     yards in `run`; and `ms` when the entry comes up, in milliseconds
+     from kickoff (TIMING). Who is on fire the page works out from `d`
      (js/live-heat.js).
      Halftime and the final whistle are entries of their own, and so is
      the wait before every snap (`tag` 'wait': "Snap…", where the ball is,
@@ -529,6 +533,18 @@ function build(league, game, kept) {
     if (more.length) { entry.more = more; }
     const flight = thrown(e);
     if (flight) { entry.air = flight; }
+    /* A flag (Sam, 2026-11-29): the field shows the play, then the flag. */
+    if (e.flag) {
+      const fl = { y: 0 };
+      if (e.k === 'run') {
+        fl.run = yds;
+        fl.text = name(e.ball) + ' ' + yds + '-yd rush';
+      } else if (e.k === 'pass' && e.flag === 'Pass interference') {
+        fl.y = e.penalty;
+        fl.text = name(e.qb) + ' pass incomplete to ' + name(e.to);
+      }
+      entry.flag = fl;
+    }
     if (tag) { entry.tag = tag; }
     if (Object.keys(d).length) { entry.d = d; }
     if (Object.keys(t[0]).length || Object.keys(t[1]).length) { entry.t = t; }
