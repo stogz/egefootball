@@ -18,8 +18,9 @@
    (build/class-2029.js); the 2030 class is made up from top to bottom,
    level with 2029, each prospect with his own skills (build/class-2030.js);
    the 2031 class is made the same way, but every prospect goes by a real
-   college player's name, with his headshot (build/class-2031.js). After
-   2031 the sim makes its own classes.
+   college player's name, with his headshot (build/class-2031.js), and the
+   2032 class is made the 2031 class's way with other players
+   (build/class-2032.js). After 2032 the sim makes its own classes.
 
    Each team's board is the prospect's grade, his position's worth, how
    badly the team needs the position and how well he fits its schemes, with
@@ -114,7 +115,7 @@ const FIXED_ROOM = 3;
 function fixedGrade(pr) { return typeof pr.ovr === 'number' ? Math.min(pr.grade, gradeFor(pr.ovr, pr.pos)) : pr.grade; }
 
 /* How a prospect's skills lean: the lean he was made with (`style`, the
-   made-up 2030 and 2031 classes), or else from his id alone. */
+   made-up 2030, 2031 and 2032 classes), or else from his id alone. */
 function styleOf(pr) {
   const own = seeded('style:' + pr.id);
   const z = {};
