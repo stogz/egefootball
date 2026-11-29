@@ -7620,6 +7620,22 @@
   /* A box score drawn for a game as it is being played (js/live.js). */
   EGE.leagueBoxScore = function (game, season, week) { return boxScore(game, season, week); };
 
+  /* A player's pop-up from a live game's face (js/live.js, Sam
+     2026-11-29), by his line there ({ name, pos, espn, ege }), once the
+     live season's rosters are in; one of the six they have no word of
+     goes to his page. */
+  EGE.openNflLine = function (line) {
+    var live = searchSeason();
+    function go() {
+      var row = boxPerson(line);
+      if (row) { openNflPlayer(row); return; }
+      var player = line.ege ? EGE.playerBySlug(line.ege) : null;
+      if (player) { window.location.hash = '#' + player.slug; }
+    }
+    if (!live) { go(); return; }
+    EGE.nflRosters.load(live).then(go, go);
+  };
+
   function boxScore(game, season, week) {
     var id = gameId(game, season, week);
     var box = el('section', 'fb-panel ege-boxscore');
