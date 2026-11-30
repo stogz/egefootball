@@ -2132,11 +2132,12 @@
 
   /* Rosters published before the Mock Draft (2026-11-02) have no
      draftClass at all; once they do, it is null only when there is no
-     class to show. */
+     class to show. Those before the League Leaders' playoff toggle
+     (2026-11-30) have no playoff games in their lines (`linesPost`). */
   function catchUp(all, season, redraw) {
     var behind = !(all.systems && all.picks) ||
       (season === EGE.currentSeason && !(all.freeAgents && all.playoffs && all.schedule !== undefined && all.trades && priced(all) &&
-        all.draftClass !== undefined)) ||
+        all.draftClass !== undefined && all.linesPost)) ||
       linesBehind(all, season);
     if (caughtUp || !behind || !all.savedAt || !EGE.nflSimAdmin || !EGE.wallet.realAdmin()) { return; }
     caughtUp = true;
@@ -6234,14 +6235,20 @@
      third a bronze. The bar over them goes back a season and on. The lines
      are the rosters' seasons (`seasons`, 2025 on), as the pop-up's are, so
      they count only the weeks out on the site; a share or an average
-     needs its tries, as for the pop-up's italic leaders (`qualify`). */
+     needs its tries, as for the pop-up's italic leaders (`qualify`).
+     The Playoffs toggle beside the arrows (Sam, 2026-11-30) has the
+     playoffs' numbers on their own, #league/leaders/{year}/playoffs;
+     off, it is the regular season's, each line less its playoff games
+     (`post`, nfl-sim/lib/site.js linesOut). */
 
   var leadersGrid = document.getElementById('leadersGrid');
   var leadersYearPick = document.getElementById('leadersYear');
   var leadersPrev = document.getElementById('leadersPrev');
   var leadersNext = document.getElementById('leadersNext');
+  var leadersPostToggle = document.getElementById('leadersPost');
   var leadersYear = '';
   var leadersYears = [];
+  var leadersPost = false;
   var LEADERS_SHOWN = 10;
 
   var LEADER_STATS = [
@@ -6368,6 +6375,27 @@
     return out;
   }
 
+  /* A season's lines for the regular season (a line less its playoff
+     games) or for the playoffs alone: [{ hit, entry: { season, team,
+     line } }], only those who played. */
+  function leaderSplit(list, post) {
+    return (list || []).map(function (x) {
+      var line = post ? x.entry.post : x.entry.line;
+      if (!post && x.entry.post) {
+        line = {};
+        Object.keys(x.entry.line).forEach(function (key) {
+          var n = (x.entry.line[key] || 0) - (x.entry.post[key] || 0);
+          if (n) { line[key] = n; }
+        });
+      }
+      return line && line.games ? { hit: x.hit, entry: { season: x.entry.season, team: x.entry.team, line: line } } : null;
+    }).filter(Boolean);
+  }
+
+  function leadersHash(year, post) {
+    return 'league/leaders/' + year + (post ? '/playoffs' : '');
+  }
+
   /* A stat's top ten in a season: the most first, and of two alike the
      one who did it in fewer games, then by name, so there is always one
      leader, one second and one third for the trophies. */
@@ -6416,28 +6444,39 @@
     return line;
   }
 
-  /* #league/leaders/{year}: a season with no lines is the newest one. */
+  /* #league/leaders/{year}: a season with no lines is the newest one.
+     With the playoffs on, the years are those with playoff games out, and
+     the toggle shows only once there are some. */
   function renderLeaders() {
     var live = searchSeason();
     var all = live ? EGE.nflRosters.get(live) : null;
     var lines = all && all.teams ? leaderLines(live) : {};
-    var years = Object.keys(lines).map(Number).sort(function (a, b) { return b - a; });
+    var playoffs = Object.keys(lines).filter(function (y) {
+      return lines[y].some(function (x) { return x.entry.post; });
+    });
+    /* Rosters with no playoff games in their lines: the regular season's,
+       as they were. Until the rosters are in, none at all. */
+    if (leadersPost && !playoffs.length && Object.keys(lines).length) { leadersPost = false; }
+    var years = Object.keys(lines).filter(function (y) { return !leadersPost || playoffs.indexOf(y) !== -1; })
+      .map(Number).sort(function (a, b) { return b - a; });
     leadersGrid.innerHTML = '';
     leadersYearPick.parentNode.hidden = !years.length;
+    leadersPostToggle.hidden = !playoffs.length;
+    leadersPostToggle.setAttribute('aria-pressed', leadersPost ? 'true' : 'false');
     if (!years.length) {
       leadersGrid.appendChild(el('p', 'ege-note ege-league__note', all === undefined ? 'Getting the numbers…' : 'No numbers yet.'));
       return;
     }
-    if (years.indexOf(Number(leadersYear)) === -1) {
-      leadersYear = String(years[0]);
-      window.history.replaceState(null, '', '#league/leaders/' + leadersYear);
-      routed = 'league/leaders/' + leadersYear;
+    if (years.indexOf(Number(leadersYear)) === -1) { leadersYear = String(years[0]); }
+    if (routed !== leadersHash(leadersYear, leadersPost)) {
+      routed = leadersHash(leadersYear, leadersPost);
+      window.history.replaceState(null, '', '#' + routed);
     }
     leadersYears = years;
     leadersYear = fillPick(leadersYearPick, years.map(function (y) { return [String(y), String(y)]; }), leadersYear);
     leadersPrev.disabled = years.indexOf(Number(leadersYear)) >= years.length - 1;
     leadersNext.disabled = years.indexOf(Number(leadersYear)) <= 0;
-    var season = lines[leadersYear];
+    var season = leaderSplit(lines[leadersYear], leadersPost);
     LEADER_STATS.forEach(function (column, n) {
       var top = topTen(column, season);
       if (!top.length) { return; }
@@ -6453,8 +6492,12 @@
   }
 
   function goLeaders(year) {
-    if (year) { window.location.hash = '#league/leaders/' + year; }
+    if (year) { window.location.hash = '#' + leadersHash(year, leadersPost); }
   }
+
+  leadersPostToggle.addEventListener('click', function () {
+    window.location.hash = '#' + leadersHash(leadersYear, !leadersPost);
+  });
 
   leadersYearPick.addEventListener('change', function () { goLeaders(leadersYearPick.value); });
   /* The newest season is first in the list, so the one before is next in it. */
@@ -6534,6 +6577,7 @@
     } else if (parts[0] === 'leaders') {
       page = 'leaders';
       if (parts[1]) { leadersYear = parts[1]; }
+      leadersPost = parts[2] === 'playoffs';
     } else if (parts[0] === 'search') {
       page = 'search';
       words = parts.slice(1).join('/');

@@ -792,7 +792,8 @@ the bottom of every one of them.
   page, `#league/draft/{year}` (the Draft History below).
 - **Player Movement** (`#league/movement`): the trades and contract
   signings, below.
-- **League Leaders** (`#league/leaders`, `#league/leaders/{year}`): below.
+- **League Leaders** (`#league/leaders`, `#league/leaders/{year}`,
+  `#league/leaders/{year}/playoffs`): below.
 - **Search** (`#league/search`, Sam 2026-11-01: moved off the League page
   into the catalog): the search below.
 
@@ -824,6 +825,18 @@ from 2025, the first season the sim kept everybody's, counting only the
 weeks out on the site; Passer Rating, Yards per Carry and Punting Average
 need the tries the pop-up's italic leaders need (`LEADER_STATS` in
 js/app.js).
+
+A Playoffs toggle sits at the end of that bar (Sam, 2026-11-30), in the
+arrows' cream outline, a trophy and the word, filled in cream while it is
+on. Off, the boxes are the regular season's; on, the playoffs' alone,
+`#league/leaders/{year}/playoffs`, with only the seasons that have
+playoff games out in the year list (one without them goes to the newest
+that has them) and the arrows keeping to the playoffs. The sim gives
+each season line its playoff games as `post` (nfl-sim/lib/site.js
+`linesOut`: the published playoff games' box lines added up), and the
+regular season is the line less them. The pop-up's season lines still
+count both. Rosters published before it (no `linesPost`) have no
+toggle until an admin's visit publishes them again.
 
 The standings and the Injury Report stay on the League page itself (Sam,
 2026-11-01).
