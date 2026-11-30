@@ -688,7 +688,14 @@ free agency has signed:
    class build reads only the classes before it, so rebuilding one deals
    the same players (but would undo any hand edit made to its class in
    prospects.json since). `lift` puts the class level with 2030.
-   After 2031 the sim makes its own classes. Every prospect's ceiling is drawn for his
+   **The 2032 class** (Sam, 2026-11-29: "create another one identically
+   with different players") is made exactly the 2031 class's way
+   (`build/class-2032.js`, `build/class-2032-sources.json`), with nobody
+   from an earlier class. The pictures are the offense on the Georgia
+   State, Southern Miss, Louisiana Tech, Middle Tennessee, FIU, UAB and New
+   Mexico State rosters, and seven of the Ohio pictures the 2031 class
+   left. `lift` puts the class level with 2031.
+   After 2032 the sim makes its own classes. Every prospect's ceiling is drawn for his
    draft slot from what the players taken there in 2019–2022 became (a top-ten
    pick is an 88 on average, a seventh-rounder a 71, about 6.5 either way),
    leaning on how good he really became for the 2024 and 2025 classes. Teams
@@ -1171,6 +1178,8 @@ nfl-sim/
                          class-2030-sources.json
     class-2031.js        the 2031 class: real players' names and headshots (class-
                          2031-sources.json), made-up positions, skills and schools
+    class-2032.js        the 2032 class, made the 2031 class's way with other players
+                         (class-2032-sources.json)
     benchmarks.js        real 2023 league averages and games
     evidence.js          each player's seasons
     ratings.js           season scores and the overall curve
