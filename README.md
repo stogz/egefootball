@@ -1662,7 +1662,13 @@ get the same numbers with nothing stored:
   more of them and deeper as he ages, the athletic ones and the ones his
   position counts likeliest. Each **Hyperbaric Chamber** owned takes 7.5% off
   it (`EGE.aging.chamberCut`); a chamber only ever takes points off the end,
-  so it never moves a drop somewhere else.
+  so it never moves a drop somewhere else. From the 2030 offseason (29) it
+  is set in overall instead (`EGE.aging.overall`): with no chambers a back
+  loses 5, a receiver or tight end 4 and a quarterback 3, one more each year
+  after, and a back, receiver or tight end loses anything above 99 first.
+  The 2032 offseason (31) is a severe one, two more than that
+  (`EGE.aging.overall.extra`): 9, 8 and 7 with no chambers. 2033 goes back
+  to the curve.
 - **Injuries** cost attributes on what was hurt: a hand on catching (a
   quarterback's on his throwing), an ankle on speed and jumping, a knee on
   agility and change of direction, a torn muscle on strength, a concussion
