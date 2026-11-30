@@ -12,7 +12,8 @@
    2030 offseason) it is set in overall instead: a back loses 5 at 29, a
    receiver or tight end 4 and a quarterback 3, one more every year after,
    off the athletic stats his overall counts, and a back, receiver or tight
-   end loses whatever he has above 99 first. Each Hyperbaric Chamber he owns
+   end loses whatever he has above 99 first. The 2032 offseason, at 31, is a
+   severe one: two overall more than that. Each Hyperbaric Chamber he owns
    takes 7.5% off the age part.
 
    Injuries. An injury costs points on what was hurt -- a hand on catching
@@ -64,7 +65,14 @@ EGE.aging = {
     /* Whose overall above 99 goes before the age drop. Not a quarterback's:
        most of his is accuracy, which never ages, so taking Jaykeb's 104 to
        a 97 would cost 15 throw power and 18 speed in one offseason. */
-    above99: ['RB', 'WR', 'TE']
+    above99: ['RB', 'WR', 'TE'],
+    /* Offseasons that hit harder than the curve, by this much more overall
+       for that one offseason. 2032, at 31 (Sam, 2026-11-30: "a severe dip
+       this next season. ~6 overalls or more for a non-hyperbaric"): with no
+       chambers a back loses 9, a receiver or tight end 8 and a quarterback
+       7, instead of 7, 6 and 5. Chambers still take 7.5% each off it, and
+       2033 goes back to the curve (8, 7 and 6). */
+    extra: { 2032: 2 }
   },
 
   /* What each Hyperbaric Chamber owned takes off the regression. */
@@ -331,7 +339,7 @@ EGE.trainingPriceFactor = function (season) {
       return { key: key, weight: A.physical[key] };
     });
     var base = (O.points[player.position] !== undefined ? O.points[player.position] : O.points.DEFAULT);
-    var target = Math.max(0, base + O.step * (age - O.age));
+    var target = Math.max(0, base + O.step * (age - O.age) + ((O.extra || {})[year] || 0));
     var keep = Math.max(0, 1 - A.chamberCut * owned);
     var above = (O.above99 || []).indexOf(player.position) === -1 ? 0 :
       Math.max(0, rawOverall(startOf(player, year), player.position) - 99);
