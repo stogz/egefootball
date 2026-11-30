@@ -617,25 +617,35 @@ const LINE_KEYS = ['games', 'passCmp', 'passAtt', 'passYds', 'passTd', 'passInt'
 /* A season's totals (stats-{season}.json, or the season being played) as
    far as the website has put it out: every week not out yet is taken off,
    line by line from the game log's box scores, so a pop-up never gives a
-   game away before it is published. { lines: by player id, through: the
-   last week counted, 0 for none }. A box line from before the lines had
-   ids is matched by name and position. */
+   game away before it is published. { lines: by player id, post: the
+   playoff games in them, by player id, through: the last week counted, 0
+   for none }. The playoffs are the published playoff games' box lines
+   added up, for the League Leaders' playoff toggle (Sam, 2026-11-30); the
+   regular season is the line less them. A box line from before the lines
+   had ids is matched by name and position. */
 function linesOut(league, season, totals, site) {
   const name = 'games-' + season + '.json';
   const log = io.has(league.world, name) ? io.read(league.world, name) : [];
   const isOut = (week) => Boolean(site && site.isPublished && site.isPublished(season, week));
   const held = {};
+  const played = {};
+  const add = (into, l) => {
+    const key = l.id || l.name + '|' + l.pos;
+    const h = into[key] || (into[key] = { games: 0 });
+    h.games += 1;
+    LINE_KEYS.forEach((k) => { if (k !== 'games' && l[k]) { h[k] = (h[k] || 0) + l[k]; } });
+  };
   let through = 0;
   log.forEach((g) => {
-    if (isOut(g.week)) { through = Math.max(through, g.week); return; }
-    (g.box || []).forEach((l) => {
-      const key = l.id || l.name + '|' + l.pos;
-      const h = held[key] || (held[key] = { games: 0 });
-      h.games += 1;
-      LINE_KEYS.forEach((k) => { if (k !== 'games' && l[k]) { h[k] = (h[k] || 0) + l[k]; } });
-    });
+    if (isOut(g.week)) {
+      through = Math.max(through, g.week);
+      if (g.playoff) { (g.box || []).forEach((l) => add(played, l)); }
+      return;
+    }
+    (g.box || []).forEach((l) => add(held, l));
   });
   const lines = {};
+  const post = {};
   Object.keys(totals || {}).forEach((id) => {
     const t = totals[id];
     const h = held[id] || held[t.name + '|' + t.pos] || {};
@@ -644,22 +654,30 @@ function linesOut(league, season, totals, site) {
       const n = (t[k] || 0) - (h[k] || 0);
       if (n) { line[k] = n; }
     });
-    if (line.games) { lines[id] = line; }
+    if (!line.games) { return; }
+    lines[id] = line;
+    const p = played[id] || played[t.name + '|' + t.pos];
+    if (p) { post[id] = p; }
   });
-  return { lines, through };
+  return { lines, post, through };
 }
 
 /* Every player's seasons for his pop-up, 2025 on, by id: the season, the
    team he finished it with, how old he was, and his line (none for a
    season he was on a roster and never got one: a lineman, a backup who
-   never played). A season over takes the team and age from that season's
+   never played), with `post` the playoff games in it when he played in
+   any (linesOut). A season over takes the team and age from that season's
    final rosters (rosters-{season}.json), or the team he last played for;
    the season being played, his team now, or the last he played for if
    nobody has him (a free agent the search finds). A season with no week
    out on the site is left off. */
 function seasonLines(league, site) {
   const out = new Map();
-  const add = (id, entry) => { if (!out.has(id)) { out.set(id, []); } out.get(id).push(entry); };
+  const add = (id, entry, post) => {
+    if (!out.has(id)) { out.set(id, []); }
+    if (entry.line && post) { entry.post = post; }
+    out.get(id).push(entry);
+  };
   const through = {};
   for (let season = LINES_FROM; season <= league.season; season += 1) {
     const now = season === league.season;
@@ -675,7 +693,7 @@ function seasonLines(league, site) {
         const line = got.lines[p.id] || null;
         const on = p.status === 'active' && TEAMS[p.team] ? p.team : null;
         const team = on || (line && totals[p.id] ? totals[p.id].team : null);
-        if (team) { add(p.id, { season, team, age: ageThen(p), line }); }
+        if (team) { add(p.id, { season, team, age: ageThen(p), line }, got.post[p.id]); }
       });
       continue;
     }
@@ -690,7 +708,7 @@ function seasonLines(league, site) {
       const team = ended[id] ? ended[id].team : totals[id] ? totals[id].team : null;
       if (!team) { return; }
       const age = ended[id] && typeof ended[id].age === 'number' ? ended[id].age : p ? ageThen(p) : null;
-      add(id, { season, team, age, line: got.lines[id] || null });
+      add(id, { season, team, age, line: got.lines[id] || null }, got.post[id]);
     });
   }
   return { byId: out, through };
@@ -712,7 +730,9 @@ const CAP_YEARS = 4;
    stars, and its status (Sam, 2026-10-21: for everybody to see). Each
    player carries his seasons from 2025 on, for his pop-up (seasonLines),
    and `linesThrough` says how far into this season they count, so the
-   site can have them published again once another week is out. Every
+   site can have them published again once another week is out;
+   `linesPost` says the lines carry their playoff games (`post`), so
+   rosters published before them are published again. Every
    season's playoff draw comes too, as far as it is out (playoffsOut), and
    the season's schedule (scheduleOut). A player whose contract runs out
    this season carries what the market would pay him next season, $M a
@@ -783,7 +803,7 @@ function publicRosters(league) {
     });
   });
   return { season: league.season, phase: league.phase, week: league.week || null, savedAt: new Date().toISOString(), caps, systems,
-           picks, linesThrough: lines.through[league.season] || 0, teams, freeAgents: freeAgents(league, site, lines),
+           picks, linesThrough: lines.through[league.season] || 0, linesPost: true, teams, freeAgents: freeAgents(league, site, lines),
            retired: retiredPlayers(league, site, lines), playoffs: playoffsOut(league, site), schedule: scheduleOut(league),
            trades: tradesOut(league), signings: signingsOut(league), draftClass: mockDraft(league) };
 }
