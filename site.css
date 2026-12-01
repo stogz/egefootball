@@ -11708,10 +11708,203 @@ html.ege-noscroll body { overflow: hidden; }
 
 /* --- the diamonds page ----------------------------------------------------------
 
-   Where an account's diamonds came from (js/diamonds-view.js). A white box a
-   week, the way Recent Pulls are, two across while there is room, each a
-   heading with the week's total and a row per game: the face, who and the
-   score, why it paid, and what. */
+   Where an account's diamonds came from (js/diamonds-view.js; laid out again
+   2026-12-01). A white box a week, the way Recent Pulls are, two across
+   while there is room: each of the six who played it, his face on the
+   League page's way, his name, his line and what he paid; then a row for
+   each other kind of card that paid, opening a pop-up of what made it up.
+   The bets are boxes a game the same way, under a line of their running
+   total. */
+
+/* The League page's face (a circle on the team's colour at 60%, the
+   team's mark at its foot): 48px for one of the six in a week, 40px on a
+   bet or in a pop-up. */
+.ege-topperf__face.ege-dsix__face { flex: none; width: 48px; height: 48px; }
+.ege-topperf__face.ege-dsix__face.is-small { width: 40px; height: 40px; }
+.ege-dsix__face .ege-topperf__logo.ege-game__logo { right: -4px; bottom: -2px; width: 20px; height: 20px; }
+.ege-dsix__face.is-small .ege-topperf__logo.ege-game__logo { width: 17px; height: 17px; }
+.ege-dsix__line {
+  font-size: .8125rem;
+  font-weight: 700;
+  color: var(--fb-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ege-dgame__paid.is-none { color: var(--fb-muted); opacity: .6; }
+
+/* A kind of card in a week, a row like the six's on the same white (Sam,
+   2026-12-01): up to three circles the six's size, overlapping, the best
+   paid in front, each ringed in white; a button, for its pop-up. */
+.ege-dcard {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.ege-dcard:focus-visible { outline: 3px solid var(--fb-accent); outline-offset: -3px; }
+.ege-dstack { display: flex; align-items: center; }
+.ege-dstack > * { position: relative; flex: none; }
+.ege-dstack > * + * { margin-left: -16px; }
+.ege-dstack .ege-teamchip__photo,
+.ege-dstack__coin { box-shadow: 0 0 0 2px #fff; }
+.ege-dstack__coin {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 50% !important;
+  background: var(--fb-sand);
+}
+.ege-dstack__coin img { width: 70%; height: 70%; object-fit: contain; }
+.ege-dstack__coin.is-shield { background: #013369; }
+.ege-dstack__coin.is-shield img { width: 60%; height: 60%; }
+
+/* The pop-up behind a week's card row: the head in ink with what and when
+   and the total, then the payments, scrolling inside. */
+html.ege-dpop-open,
+html.ege-dpop-open body { overflow: hidden; }
+.ege-dpop-back {
+  z-index: 80;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.ege-dpop {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(86vh, 900px);
+  max-height: min(86dvh, 900px);
+  background: var(--fb-cream);
+  outline: 0;
+}
+.ege-dpop__head { flex: none; }
+.ege-dpop__words { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.ege-dpop__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ege-dpop__when {
+  font-size: var(--fb-label);
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--fb-diamond);
+}
+.ege-dpop__total {
+  font-family: var(--fb-font-display);
+  font-size: 1.25rem;
+  color: var(--fb-diamond);
+  white-space: nowrap;
+}
+.ege-dpop__total .ege-gem { --coin-height: .62em; }
+.ege-dpop__head .fb-modal__close { flex: none; }
+
+
+.ege-dpop__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+}
+
+
+/* A face that is a mark (a team's, the NFL shield) rather than a person. */
+.ege-dgame__face--mark,
+.ege-dgame__face--shield {
+  object-fit: contain;
+  object-position: center;
+  padding: 4px;
+}
+.ege-dgame__face--shield { background: #013369; }
+
+/* Bets: up in green, down in red, a push in the muted ink. */
+.ege-dnet.is-up { color: #1f6b3f; }
+.ege-dnet.is-down { color: #a3301e; }
+.ege-dnet.is-push { color: var(--fb-muted); font-family: var(--fb-font-body); font-size: .875rem; font-weight: 800; }
+.ege-dweek__head .ege-dnet.is-up { color: #7fe0a4; }
+.ege-dweek__head .ege-dnet.is-down { color: #ff9c86; }
+.ege-dnethead .ege-ovr__label { color: var(--fb-diamond); }
+.ege-dnethead.is-up .ege-ovr__value { color: #7fe0a4; }
+.ege-dnethead.is-down .ege-ovr__value { color: #ff9c86; }
+.ege-dnethead .ege-gem { --coin-height: .62em; }
+
+/* The running total: a 2px line over a wash of it, the zero a hairline. */
+.ege-dchart {
+  position: relative;
+  height: 150px;
+  margin-left: 48px;
+  border: var(--fb-border-thin) solid var(--fb-ink);
+  background: #fff;
+  touch-action: pan-y;
+}
+.ege-dchart__plot { position: absolute; inset: 14px 14px; }
+.ege-dchart__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ege-dchart__zero { stroke: rgba(29, 36, 22, .28); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ege-dchart__area { fill: var(--fb-diamond-deep); fill-opacity: .1; stroke: none; }
+.ege-dchart__line {
+  fill: none;
+  stroke: var(--fb-diamond-deep);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.ege-dchart__cross { stroke: rgba(29, 36, 22, .4); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ege-dchart__dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid #fff;
+  border-radius: 50% !important;
+  background: var(--fb-diamond-deep);
+  pointer-events: none;
+}
+.ege-dchart__dot[hidden] { display: none; }
+.ege-dchart__axis {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc(100% + 22px);
+  width: 44px;
+  pointer-events: none;
+}
+.ege-dchart__tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  font-size: var(--fb-label);
+  font-weight: 700;
+  color: var(--fb-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ege-dchart__tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  background: var(--fb-ink);
+  color: var(--fb-cream);
+  font-size: var(--fb-small);
+  white-space: nowrap;
+  transform: translateX(-12px);
+  pointer-events: none;
+}
+.ege-dchart__tip.is-left { transform: translateX(calc(-100% + 12px)); }
+.ege-dchart__tip[hidden] { display: none; }
+.ege-dchart__tiphead { font-weight: 800; }
+.ege-dchart__tipline .ege-gem { --coin-height: .7em; }
 
 .ege-dgames {
   display: grid;
@@ -11803,6 +11996,18 @@ html.ege-noscroll body { overflow: hidden; }
   .ege-dother { gap: 10px; padding: 9px 11px; }
   .ege-dgame__face { width: 34px; height: 34px; }
   .ege-dother__pip { width: 34px; }
+  .ege-topperf__face.ege-dsix__face { width: 42px; height: 42px; }
+  .ege-topperf__face.ege-dsix__face.is-small { width: 34px; height: 34px; }
+  .ege-dsix__face .ege-topperf__logo.ege-game__logo { width: 18px; height: 18px; }
+  .ege-dsix__face.is-small .ege-topperf__logo.ege-game__logo { width: 15px; height: 15px; }
+  .ege-dstack__coin { width: 42px; height: 42px; }
+  .ege-dstack > * + * { margin-left: -14px; }
+  .ege-dpop-back { align-items: end; padding: max(40px, env(safe-area-inset-top)) 0 0; }
+  .ege-dpop { width: 100%; max-height: 88vh; max-height: 88dvh; border-width: 4px 0 0; box-shadow: none; }
+  .ege-dpop__body { padding-bottom: env(safe-area-inset-bottom); }
+  .ege-dchart { height: 120px; margin-left: 40px; }
+  .ege-dchart__plot { inset: 12px 10px; }
+  .ege-dchart__axis { right: calc(100% + 18px); width: 38px; }
 }
 
 /* --- on a phone ----------------------------------------------------------- */
