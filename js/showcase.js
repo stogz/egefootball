@@ -135,7 +135,7 @@ EGE.showcase = (function () {
         ? 'Put your favourite cards here for everybody to see on your page.'
         : 'Loading\u2026'));
       if (loaded) {
-        var start = el('button', 'fb-btn fb-btn--primary', 'Pick your cards');
+        var start = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Pick your cards'), 'cards');
         start.type = 'button';
         start.addEventListener('click', startEditing);
         empty.appendChild(start);
@@ -175,7 +175,9 @@ EGE.showcase = (function () {
     var slot = el('div', 'ege-showcase__slot');
 
     if (!card && !pc) {
-      var add = el('button', 'ege-showcase__add', '+ Add a card');
+      var add = el('button', 'ege-showcase__add');
+      add.appendChild(EGE.icon('add'));
+      add.appendChild(el('span', null, 'Add a card'));
       add.type = 'button';
       add.addEventListener('click', function () { pick(at); });
       slot.appendChild(add);
@@ -184,10 +186,11 @@ EGE.showcase = (function () {
 
     slot.appendChild(pc ? playerCardNode(pc) : EGE.cardsView.cardEl(card, {}));
     var row = el('div', 'ege-showcase__slotactions');
-    var swap = el('button', 'fb-btn fb-btn--sm', 'Replace');
+    /* Two icons under the card: another card in its place, or none. */
+    var swap = EGE.icon.label(el('button', 'fb-btn fb-btn--sm'), 'refresh', '', 'Replace');
     swap.type = 'button';
     swap.addEventListener('click', function () { pick(at); });
-    var drop = el('button', 'fb-btn fb-btn--sm', 'Remove');
+    var drop = EGE.icon.label(el('button', 'fb-btn fb-btn--sm'), 'delete', '', 'Remove');
     drop.type = 'button';
     drop.addEventListener('click', function () {
       editing.splice(at, 1);
@@ -201,7 +204,7 @@ EGE.showcase = (function () {
 
   function editActions() {
     var row = el('div', 'fb-row fb-row--wrap ege-showcase__actions');
-    var save = el('button', 'fb-btn fb-btn--primary', 'Save the showcase');
+    var save = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Save'), 'save');
     save.type = 'button';
     save.addEventListener('click', function () {
       save.disabled = true;

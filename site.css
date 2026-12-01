@@ -98,6 +98,22 @@ h4 { font-size: 1.25rem; }                        /* 20 */
 .fb-eyebrow { font-size: .625rem; }               /* 10 */
 .fb-meta { font-size: var(--fb-small); }          /* 12, floored */
 
+/* Every drop-down ends in the same chevron (Sam, 2026-12-01): the shape of
+   the site's Streamline arrows, in place of each browser's own. Here, ahead
+   of every other select rule, so it reads as the kit's own and a select
+   that sets its own colour or padding still can (a `background:` shorthand
+   on one would take the chevron off, so they set `background-color`). */
+.fb-select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--fb-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231d2416' transform='rotate(180 12 12)' d='M23.467 16.685L12.71 4.491a1.037 1.037 0 0 0-1.506 0L.487 16.685a.98.98 0 0 0-.245.714a.98.98 0 0 0 .352.675l1.81 1.516a.98.98 0 0 0 .772.234a.98.98 0 0 0 .674-.342l7.99-9.24a.264.264 0 0 1 .371 0l7.99 9.24c.17.2.412.324.674.342a.98.98 0 0 0 .724-.225l1.809-1.525a.98.98 0 0 0 .352-.675a.98.98 0 0 0-.293-.714'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 11px 11px;
+  padding: 11px 32px 11px 10px;
+}
+
 /* One size for every panel head, rather than the kit's 25px in some of them
    and an inline 21 in the rest. */
 .fb-panel__head h3 { font-size: 1.3125rem; }      /* 21 */
@@ -1338,7 +1354,7 @@ html[data-nav='autohide'] .fb-nav.is-tucked {
   text-transform: uppercase;
   line-height: 1;
 }
-.ege-sortbar .fb-select { padding-right: 10px; }
+.ege-sortbar .fb-select { padding-right: 32px; }
 .ege-upgrade__moved { font-weight: 800; color: var(--fb-accent-deep); }
 .ege-upgrade__per { font-weight: 800; color: var(--fb-muted); font-variant-numeric: tabular-nums; }
 /* The button says what it buys and what it costs. The coin is what tells the
@@ -2510,6 +2526,10 @@ html[data-nav='autohide'] .fb-nav.is-tucked {
 .ege-admintabs::-webkit-scrollbar { display: none; }
 .ege-admintabs__tab {
   flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 11px 16px;
   font-size: var(--fb-label);
   font-weight: 800;
@@ -2718,7 +2738,7 @@ html[data-nav='autohide'] .fb-nav.is-tucked {
   min-width: 0;
   padding: 2px 26px 2px 0;
   border: 0;
-  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat right 4px center;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffffff' transform='rotate(180 12 12)' d='M23.467 16.685L12.71 4.491a1.037 1.037 0 0 0-1.506 0L.487 16.685a.98.98 0 0 0-.245.714a.98.98 0 0 0 .352.675l1.81 1.516a.98.98 0 0 0 .772.234a.98.98 0 0 0 .674-.342l7.99-9.24a.264.264 0 0 1 .371 0l7.99 9.24c.17.2.412.324.674.342a.98.98 0 0 0 .724-.225l1.809-1.525a.98.98 0 0 0 .352-.675a.98.98 0 0 0-.293-.714'/%3E%3C/svg%3E") no-repeat right 4px center / 13px 13px;
   color: #fff;
   font-family: var(--fb-font-display);
   font-size: 1.375rem;
@@ -2934,7 +2954,7 @@ html[data-nav='autohide'] .fb-nav.is-tucked {
 .ege-tb__paythru { font-size: .6875rem; color: var(--fb-muted); }
 /* Sort, at the end of the position buttons. */
 .ege-tb__sortpick { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: var(--fb-label); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--fb-muted); }
-.ege-tb__sortpick .fb-select { padding: 4px 6px; font-size: .6875rem; }
+.ege-tb__sortpick .fb-select { padding: 4px 20px 4px 6px; background-position: right 6px center; background-size: 8px 8px; font-size: .6875rem; }
 .ege-tb__out { font-weight: 800; color: #b3261e; }
 .ege-tb__ovr {
   justify-self: center;
@@ -3176,9 +3196,9 @@ html[data-nav='autohide'] .fb-nav.is-tucked {
 .ege-sim__dirrec { font-weight: 700; text-align: right; white-space: nowrap; }
 .ege-sim__dirrec.is-last { font-style: italic; color: var(--fb-muted); }
 .ege-sim__dirage { color: var(--fb-muted); text-align: right; }
-.ege-sim__mode { width: 100%; padding: 6px 6px; font-size: .6875rem; }
+.ege-sim__mode { width: 100%; padding: 6px 22px 6px 6px; background-position: right 6px center; background-size: 9px 9px; font-size: .6875rem; }
 .ege-sim__mode.is-set,
-.ege-nflsys__pick.is-set { border-color: var(--fb-accent); background: var(--fb-tint-clay); }
+.ege-nflsys__pick.is-set { border-color: var(--fb-accent); background-color: var(--fb-tint-clay); }
 /* Rosters by season. */
 .ege-sim__part .ege-weekbar .ege-field { min-width: min(240px, 100%); }
 .ege-sim__moves { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 20px; margin: 4px 0 10px; }
@@ -3225,9 +3245,9 @@ html[data-nav='autohide'] .fb-nav.is-tucked {
    says how many games there are, above a list of that many games, is the
    table saying itself twice.
 
-   A chevron drawn in two borders rather than set as a glyph, so it is the
-   same weight as every other line on the page and turns over cleanly. Up
-   while the panel is open (press it to fold), down once it is folded.
+   The site's chevron icon, the one on the season arrows, so it is the same
+   weight as every other arrow on the page and turns over cleanly. Up while
+   the panel is open (press it to fold), down once it is folded.
 
    No box around it. Every other hard-edged rectangle on this site is a panel
    or a button you are meant to read; a third one drawn around a single arrow
@@ -3248,18 +3268,14 @@ html[data-nav='autohide'] .fb-nav.is-tucked {
 @media (hover: hover) { .ege-collapse:hover { color: var(--fb-accent-deep); } }
 .ege-collapse:active { transform: translateY(1px); }
 
-.ege-collapse::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(2px) rotate(-135deg);
+/* The arrow is the site's chevron icon (Sam, 2026-12-01), the same one the
+   season arrows use: up while open, turned over once folded. */
+.ege-collapse > .ege-i {
+  width: 16px;
+  height: 16px;
   transition: transform .15s ease;
 }
-.ege-collapse[aria-expanded='false']::before {
-  transform: translateY(-2px) rotate(45deg);
-}
+.ege-collapse[aria-expanded='false'] > .ege-i { transform: rotate(180deg); }
 
 /* --- games, or the tournament --------------------------------------------
 
@@ -4734,10 +4750,10 @@ html.is-loading, html.is-loading body { overflow: hidden; }
   border: var(--fb-border) solid var(--fb-cream);
   background-color: transparent;
   /* A cream chevron in place of the one the browser draws. */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23f5ead8' stroke-width='2'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fbf4e6' transform='rotate(180 12 12)' d='M23.467 16.685L12.71 4.491a1.037 1.037 0 0 0-1.506 0L.487 16.685a.98.98 0 0 0-.245.714a.98.98 0 0 0 .352.675l1.81 1.516a.98.98 0 0 0 .772.234a.98.98 0 0 0 .674-.342l7.99-9.24a.264.264 0 0 1 .371 0l7.99 9.24c.17.2.412.324.674.342a.98.98 0 0 0 .724-.225l1.809-1.525a.98.98 0 0 0 .352-.675a.98.98 0 0 0-.293-.714'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 12px 8px;
+  background-position: right 13px center;
+  background-size: 12px 12px;
   color: var(--fb-cream);
   font-size: 12px;
   font-weight: 800;
@@ -4751,7 +4767,7 @@ html.is-loading, html.is-loading body { overflow: hidden; }
 @media (hover: hover) {
   .ege-seasonbar__pick:hover {
     background-color: var(--fb-cream);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2320261a' stroke-width='2'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231d2416' transform='rotate(180 12 12)' d='M23.467 16.685L12.71 4.491a1.037 1.037 0 0 0-1.506 0L.487 16.685a.98.98 0 0 0-.245.714a.98.98 0 0 0 .352.675l1.81 1.516a.98.98 0 0 0 .772.234a.98.98 0 0 0 .674-.342l7.99-9.24a.264.264 0 0 1 .371 0l7.99 9.24c.17.2.412.324.674.342a.98.98 0 0 0 .724-.225l1.809-1.525a.98.98 0 0 0 .352-.675a.98.98 0 0 0-.293-.714'/%3E%3C/svg%3E");
     color: var(--fb-ink);
   }
 }
@@ -4799,15 +4815,11 @@ html.is-loading, html.is-loading body { overflow: hidden; }
        round thing on the site, after the ball in the logo. */
     border-radius: 50% !important;
     /* The words stay in the link for anybody reading it aloud; they just
-       take no room. The arrow is drawn on its own, at a size for a thumb. */
+       take no room. The arrow is the icon alone, at a size for a thumb. */
     font-size: 0;
     letter-spacing: 0;
   }
-  .ege-back::before {
-    content: "\2190";
-    font-size: 20px;
-    line-height: 1;
-  }
+  .ege-back > .ege-i { width: 20px; height: 20px; }
 
   .ege-seasonbar { flex: 1 1 0; }
   .ege-seasonbar__step,
@@ -5574,18 +5586,19 @@ body:has(#view-league:not([hidden]) .ege-newsbar:not([hidden])) { padding-bottom
   line-height: 1.05;
 }
 .ege-catalog__go {
+  display: inline-flex;
   flex: none;
-  width: 10px;
-  height: 10px;
-  margin: 0 6px 0 auto;
-  border-top: 3px solid var(--fb-ink);
-  border-right: 3px solid var(--fb-ink);
-  transform: rotate(45deg);
+  margin: 0 2px 0 auto;
+  color: var(--fb-ink);
+  transition: transform .12s ease;
 }
+.ege-catalog__go > .ege-i { width: 16px; height: 16px; }
+.ege-catalog__icon > .ege-i { width: 24px; height: 24px; }
+@media (max-width: 760px) { .ege-catalog__icon > .ege-i { width: 22px; height: 22px; } }
 @media (hover: hover) {
   .ege-catalog__item:hover { background: var(--fb-tint-wash); }
   .ege-catalog__item:hover .ege-catalog__name { color: var(--fb-accent-deep); }
-  .ege-catalog__item:hover .ege-catalog__go { border-color: var(--fb-accent); }
+  .ege-catalog__item:hover .ege-catalog__go { color: var(--fb-accent); transform: translateX(3px); }
 }
 .ege-catalog__item:focus-visible { outline: 3px solid var(--fb-accent); outline-offset: 3px; }
 @media (max-width: 760px) {
@@ -5615,11 +5628,7 @@ body:has(#view-league:not([hidden]) .ege-newsbar:not([hidden])) { padding-bottom
   font-size: 0;
   letter-spacing: 0;
 }
-.ege-back--round::before {
-  content: "\2190";
-  font-size: 20px;
-  line-height: 1;
-}
+.ege-back--round > .ege-i { width: 20px; height: 20px; }
 .ege-back--round[hidden] { display: none; }
 @media (max-width: 620px) { .ege-league__return { top: 12px; } }
 
@@ -6153,10 +6162,10 @@ a.ege-boxscore__name { cursor: pointer; }
   padding: 11px 40px 11px 14px;
   border: var(--fb-border) solid var(--fb-ink);
   background-color: #fff;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231d2416' stroke-width='2.2'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231d2416' transform='rotate(180 12 12)' d='M23.467 16.685L12.71 4.491a1.037 1.037 0 0 0-1.506 0L.487 16.685a.98.98 0 0 0-.245.714a.98.98 0 0 0 .352.675l1.81 1.516a.98.98 0 0 0 .772.234a.98.98 0 0 0 .674-.342l7.99-9.24a.264.264 0 0 1 .371 0l7.99 9.24c.17.2.412.324.674.342a.98.98 0 0 0 .724-.225l1.809-1.525a.98.98 0 0 0 .352-.675a.98.98 0 0 0-.293-.714'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
-  background-size: 12px 8px;
+  background-size: 12px 12px;
   box-shadow: 4px 4px 0 var(--fb-ink);
   color: var(--fb-ink);
   font-size: 1rem;
@@ -6347,7 +6356,7 @@ a.ege-boxscore__name { cursor: pointer; }
 .ege-payroll__table td.is-over { color: #c62828; }
 .ege-payroll__table td.ege-payroll__ovr { font-weight: 800; }
 /* The team's schemes, a dropdown each for an admin. */
-.ege-nflsys__pick { padding: 4px 8px; font-size: var(--fb-small); }
+.ege-nflsys__pick { padding: 4px 24px 4px 8px; background-position: right 7px center; background-size: 9px 9px; font-size: var(--fb-small); }
 .ege-nflsys dd { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; }
 /* The ratings under the rooms, as the scouting report rings its defense. */
 .ege-teamrings { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
@@ -6798,11 +6807,11 @@ button.ege-pick:focus-visible { transform: translate(-1px, -1px); box-shadow: 2p
 /* Under the pointer it stays white, underlined, with an arrow after it
    (Sam, 2026-11-14). */
 a.ege-person__team span { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; text-decoration-thickness: 2px; }
-a.ege-person__team::after { content: "\2192"; flex: none; opacity: 0; transition: opacity .12s; }
+a.ege-person__team > .ege-i { width: 13px; height: 13px; opacity: 0; transition: opacity .12s; }
 @media (hover: hover) {
   a.ege-person__team:hover { color: #fff; }
   a.ege-person__team:hover span { text-decoration-color: currentColor; }
-  a.ege-person__team:hover::after { opacity: 1; }
+  a.ege-person__team:hover > .ege-i { opacity: 1; }
 }
 a.ege-person__team:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 /* The mark behind it a see-through black on every team, never a lighter
@@ -7031,7 +7040,7 @@ a.ege-person__team:focus-visible { outline: 2px solid #fff; outline-offset: 3px;
 .ege-person__years { flex: 1 1 auto; }
 /* One season: no arrows, the year across their room (Sam, 2026-11-14). */
 .ege-person__years.is-one .ege-seasonbar__step { display: none; }
-.ege-person__close { font-size: 1.5rem; }
+.ege-person__close > .ege-i { width: 18px; height: 18px; }
 /* The headshot stands on the band's bottom edge, and the top of his head
    just clears the box: about 5% of the picture above its top border. A
    headshot's crown sits about 4.5% down its own picture (ESPN's and the
@@ -10962,7 +10971,7 @@ html.ege-noscroll body { overflow: hidden; }
 }
 @media (max-width: 620px) {
   .ege-pcards__whopick { gap: 8px; width: 100%; }
-  .ege-pcards__who { padding-left: 8px; padding-right: 6px; letter-spacing: .01em; }
+  .ege-pcards__who { padding-left: 8px; padding-right: 28px; background-position: right 9px center; letter-spacing: .01em; }
   .ege-pcards__whoface { position: static; width: 38px; height: 38px; }
 }
 .ege-pcards__whoface[hidden] { display: none; }
@@ -12105,7 +12114,7 @@ html.ege-dpop-open body { overflow: hidden; }
   .ege-finder__menu .ege-filterselect { padding-left: 10px; font-size: .8125rem; letter-spacing: .02em; }
 
   .ege-showcase__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .ege-showcase__slotactions { flex-direction: column; gap: 4px; }
+  .ege-showcase__slotactions { gap: 4px; }
   .ege-showcase__slotactions .fb-btn { min-width: 0; font-size: .6875rem; padding-top: 6px; padding-bottom: 6px; }
 }
 
@@ -14386,3 +14395,130 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
 
 /* Buy & Rip under a pack bought off its card, until it is torn. */
 .ege-rip__actions > .ege-rip__buy { display: inline-flex; align-items: center; gap: 4px; }
+
+
+/* ==========================================================================
+   One set of icons, and the controls that wear them (Sam, 2026-12-01)
+
+   Sam asked for the site to feel more of a piece: Streamline icons to make
+   the buttons simpler and to mark what each thing does. Every icon a
+   control carries is a Streamline Bold symbol from js/icons.js, filled with
+   the colour of the words beside it, so the same arrow, close, edit and
+   share read the same on every page: the season arrows, the ways back,
+   every pop-up's close, the fold on a panel, the arrow to a player or a
+   team. The look of the site is otherwise what it was.
+   ========================================================================== */
+
+.ege-isprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ege-i {
+  display: inline-block;
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -.25em;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+/* In a button the icon is a set size, whatever the words are set in, so a
+   row of buttons lines its icons up. */
+.fb-btn > .ege-i { width: 16px; height: 16px; }
+.fb-btn--primary > .ege-i { width: 18px; height: 18px; }
+.fb-btn--sm > .ege-i { width: 14px; height: 14px; }
+/* An icon on its own: a square button as tall as the buttons beside it. */
+.fb-btn.ege-iconly { padding: 9px; }
+.fb-btn.ege-iconly > .ege-i { width: 18px; height: 18px; }
+.fb-btn--sm.ege-iconly { padding: 6px; }
+.fb-btn--sm.ege-iconly > .ege-i { width: 16px; height: 16px; }
+@media (hover: none) {
+  .fb-btn.ege-iconly { min-width: 44px; }
+  .fb-btn--sm.ege-iconly { min-width: 40px; }
+}
+
+/* The season and week arrows, either side of every year bar. */
+.ege-seasonbar__step > .ege-i { width: 18px; height: 18px; }
+
+/* Every pop-up's close: the icon, not a letter, so it is the same weight
+   and the same size in each of them. */
+.fb-modal__close {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+}
+.fb-modal__close > .ege-i { width: 14px; height: 14px; }
+.ege-rip__close > .ege-i { width: 16px; height: 16px; }
+.ege-drawer__close { padding: 0; }
+.ege-drawer__close > .ege-i { width: 15px; height: 15px; }
+/* The cross over a sticker you can peel off, the sticker's own ink. */
+.ege-sticker__x > .ege-i { width: calc(var(--sticker-size) * .46); height: calc(var(--sticker-size) * .46); }
+.ege-want__x { display: inline-grid; place-items: center; }
+.ege-want__x > .ege-i { width: 12px; height: 12px; }
+.ege-tb__x { display: inline-grid; place-items: center; }
+.ege-tb__x > .ege-i { width: 11px; height: 11px; }
+
+/* The arrow through to a page: View player, View team, a school, a game in
+   a card's line, a player's page from his card. */
+.ege-card__go { display: inline-flex; align-items: center; gap: 5px; }
+.ege-card__go > .ege-i { width: 11px; height: 11px; transition: transform .12s ease; }
+@media (hover: hover) { .ege-card:hover .ege-card__go > .ege-i { transform: translateX(3px); } }
+.ege-school__go,
+.ege-zoom__go { display: inline-flex; align-items: center; }
+.ege-school__go > .ege-i,
+.ege-zoom__go > .ege-i { width: 12px; height: 12px; }
+.ege-cast__gamepackgo { display: inline-flex; align-items: center; gap: 4px; }
+.ege-cast__gamepackgo > .ege-i { width: 1em; height: 1em; }
+
+/* The Season Pack's year arrows and the Player Cards carousel's. */
+.ege-packtile__arrow > .ege-i { width: 18px; height: 18px; }
+.ege-pcarousel__arrow { padding: 0; }
+.ege-pcarousel__arrow > .ege-i { width: 20px; height: 20px; }
+
+/* Icons in the buttons that were drawn with a picture of their own: the
+   pencil beside a card's other icon buttons, the collection's bin, Sort and
+   Quick sell. */
+.fb-btn.ege-iconbtn > .ege-i { width: 18px; height: 18px; }
+.ege-filterclear > .ege-i,
+.ege-filtersell > .ege-i { width: 18px; height: 18px; }
+.fb-btn.ege-payroll__edit.ege-iconly { padding: 4px 6px; }
+.fb-btn.ege-payroll__edit > .ege-i { width: 14px; height: 14px; }
+
+/* The showcase editor: an empty slot is a plus over its words; a filled
+   one has two icons under it, another card or none. */
+.ege-showcase__add {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+}
+.ege-showcase__add > .ege-i { width: 30px; height: 30px; }
+
+/* The Media composer's picture button. */
+.ege-media__attach > .ege-i { width: 22px; height: 22px; }
+
+/* The admin tabs: an icon before each name. On a phone the five share the
+   width evenly, the icon over the name, so End of Season is not off the
+   edge. */
+.ege-admintabs__tab > .ege-i { width: 16px; height: 16px; }
+@media (max-width: 620px) {
+  .ege-admintabs { overflow: visible; }
+  .ege-admintabs__tab {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 5px;
+    padding: 10px 2px 9px;
+    font-size: .5625rem;
+    letter-spacing: .06em;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .ege-admintabs__tab > .ege-i { width: 18px; height: 18px; }
+}
+
+/* League Leaders with nothing to show yet: the note across the page,
+   under the title, not in the first of the two columns. */
+.ege-leaders > .ege-league__note { grid-column: 1 / -1; justify-self: center; }
+
+/* The cross that empties the League search, every other close's cross. */
+.ege-search__clear > .ege-i { width: 15px; height: 15px; }

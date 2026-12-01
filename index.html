@@ -30,6 +30,9 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
+<!-- The site's icons, one Streamline family for every control (js/icons.js).
+     First, so each icon below has its picture before the page is drawn. -->
+<script src="js/icons.js"></script>
 
 <!-- The loading screen. Up from the first paint, over a blurred page, until
      the published weeks and the purchases have come back from Supabase --
@@ -81,7 +84,7 @@
           <span class="ege-gem ege-credits__coin" role="img" aria-label="diamonds"></span>
         </a>
       </div>
-      <button class="fb-btn fb-btn--inverse" id="loginBtn" type="button">Log In</button>
+      <button class="fb-btn fb-btn--inverse" id="loginBtn" type="button"><svg class="ege-i ege-i--login" aria-hidden="true" focusable="false"><use href="#i-login"></use></svg>Log In</button>
     </div>
   </nav>
 
@@ -138,10 +141,10 @@
            shared, so a team opened from here opens on the same season. -->
       <div class="ege-seasonbar ege-teamsbar" id="teamsSeasonBar" hidden>
         <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="teamsSeasonPrev"
-                aria-label="Previous season">&lsaquo;</button>
+                aria-label="Previous season"><svg class="ege-i ege-i--prev" aria-hidden="true" focusable="false"><use href="#i-prev"></use></svg></button>
         <select class="fb-select ege-seasonbar__pick" id="teamsSeasonPick" aria-label="Season"></select>
         <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="teamsSeasonNext"
-                aria-label="Next season">&rsaquo;</button>
+                aria-label="Next season"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></button>
       </div>
       <div class="ege-teamgrid" id="teamsGrid"></div>
     </section>
@@ -151,14 +154,14 @@
          page, then its header, its roster, its conference and its games. -->
     <section id="view-team" hidden>
       <div class="ege-playerbar">
-        <a class="fb-btn fb-btn--inverse ege-back" href="#teams">&larr; All Teams</a>
+        <a class="fb-btn fb-btn--inverse ege-back" href="#teams"><svg class="ege-i ege-i--back" aria-hidden="true" focusable="false"><use href="#i-back"></use></svg><span class="ege-i__words">All Teams</span></a>
 
         <div class="ege-seasonbar" id="teamSeasonBar" hidden>
           <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="teamSeasonPrev"
-                  aria-label="Previous season">&lsaquo;</button>
+                  aria-label="Previous season"><svg class="ege-i ege-i--prev" aria-hidden="true" focusable="false"><use href="#i-prev"></use></svg></button>
           <select class="fb-select ege-seasonbar__pick" id="teamSeasonPick" aria-label="Season"></select>
           <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="teamSeasonNext"
-                  aria-label="Next season">&rsaquo;</button>
+                  aria-label="Next season"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></button>
         </div>
       </div>
 
@@ -215,7 +218,7 @@
             </div>
             <button class="ege-collapse" type="button"
                     data-collapses="teamRosterPanel" aria-controls="teamRosterPanel"
-                    aria-expanded="true" aria-label="Hide the roster"></button>
+                    aria-expanded="true" aria-label="Hide the roster"><svg class="ege-i ege-i--up" aria-hidden="true" focusable="false"><use href="#i-up"></use></svg></button>
           </div>
           <div class="fb-panel__body" id="teamRosterBody"></div>
         </div>
@@ -228,7 +231,7 @@
             <h3>Tendencies</h3>
             <button class="ege-collapse" type="button"
                     data-collapses="teamTendPanel" aria-controls="teamTendPanel"
-                    aria-expanded="true" aria-label="Hide the tendencies"></button>
+                    aria-expanded="true" aria-label="Hide the tendencies"><svg class="ege-i ege-i--up" aria-hidden="true" focusable="false"><use href="#i-up"></use></svg></button>
           </div>
           <div class="fb-panel__body" id="teamTendBody"></div>
         </div>
@@ -241,7 +244,7 @@
             <h3>Payroll</h3>
             <button class="ege-collapse" type="button"
                     data-collapses="teamPayrollPanel" aria-controls="teamPayrollPanel"
-                    aria-expanded="true" aria-label="Hide the payroll"></button>
+                    aria-expanded="true" aria-label="Hide the payroll"><svg class="ege-i ege-i--up" aria-hidden="true" focusable="false"><use href="#i-up"></use></svg></button>
           </div>
           <div class="fb-panel__body" id="teamPayrollBody"></div>
         </div>
@@ -270,7 +273,7 @@
     <section id="view-league" hidden>
       <!-- On a page of the catalog, the way back to it at the top left: a
            round button with its arrow, as a phone has on a player's page. -->
-      <a class="fb-btn fb-btn--inverse ege-back ege-back--round ege-league__return" id="leagueBack" href="#league" hidden>League</a>
+      <a class="fb-btn fb-btn--inverse ege-back ege-back--round ege-league__return" id="leagueBack" href="#league" hidden><svg class="ege-i ege-i--back" aria-hidden="true" focusable="false"><use href="#i-back"></use></svg><span class="ege-i__words">League</span></a>
       <header class="fb-hero fb-hero--centred">
         <div class="fb-hero__col">
           <span class="fb-kicker" id="leagueKicker">Around the NFL</span>
@@ -282,11 +285,11 @@
       <div id="leagueHome">
         <div class="ege-seasonbar ege-league__bar" id="leagueBar" hidden>
           <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="leaguePrev"
-                  aria-label="Week before">&lsaquo;</button>
+                  aria-label="Week before"><svg class="ege-i ege-i--prev" aria-hidden="true" focusable="false"><use href="#i-prev"></use></svg></button>
           <select class="fb-select ege-seasonbar__pick ege-league__season" id="leagueSeasonPick" aria-label="Season"></select>
           <select class="fb-select ege-seasonbar__pick" id="leagueWeekPick" aria-label="Week"></select>
           <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="leagueNext"
-                  aria-label="Week after">&rsaquo;</button>
+                  aria-label="Week after"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></button>
         </div>
         <div class="ege-league__games" id="leagueGames"></div>
         <section class="fb-panel ege-topperf" id="leagueTop" aria-label="Top Performers" hidden></section>
@@ -298,28 +301,28 @@
         </section>
         <nav class="ege-catalog" id="leagueCatalog" aria-label="League">
           <a class="ege-catalog__item ege-catalog__item--fa" href="#league/free-agency">
-            <span class="ege-catalog__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 15.5h7 M9 19h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="miter"/></svg></span>
-            <span class="ege-catalog__name">Free Agency</span><span class="ege-catalog__go" aria-hidden="true"></span>
+            <span class="ege-catalog__icon" aria-hidden="true"><svg class="ege-i ege-i--contract" aria-hidden="true" focusable="false"><use href="#i-contract"></use></svg></span>
+            <span class="ege-catalog__name">Free Agency</span><span class="ege-catalog__go" aria-hidden="true"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></span>
           </a>
           <a class="ege-catalog__item" href="#league/mock-draft">
-            <span class="ege-catalog__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 5h3 M10 5h10 M4 12h3 M10 12h10 M4 19h3 M10 19h10" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span>
-            <span class="ege-catalog__name">Mock Draft</span><span class="ege-catalog__go" aria-hidden="true"></span>
+            <span class="ege-catalog__icon" aria-hidden="true"><svg class="ege-i ege-i--list" aria-hidden="true" focusable="false"><use href="#i-list"></use></svg></span>
+            <span class="ege-catalog__name">Mock Draft</span><span class="ege-catalog__go" aria-hidden="true"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></span>
           </a>
           <a class="ege-catalog__item" href="#league/draft">
-            <span class="ege-catalog__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M9 6h6v15H9z M3 11h6v10H3z M15 14h6v7h-6z" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></span>
-            <span class="ege-catalog__name">Draft</span><span class="ege-catalog__go" aria-hidden="true"></span>
+            <span class="ege-catalog__icon" aria-hidden="true"><svg class="ege-i ege-i--clipboard" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg></span>
+            <span class="ege-catalog__name">Draft</span><span class="ege-catalog__go" aria-hidden="true"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></span>
           </a>
           <a class="ege-catalog__item" href="#league/movement">
-            <span class="ege-catalog__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 8h15 M15 4l4 4-4 4 M20 16H5 M9 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></span>
-            <span class="ege-catalog__name">Player Movement</span><span class="ege-catalog__go" aria-hidden="true"></span>
+            <span class="ege-catalog__icon" aria-hidden="true"><svg class="ege-i ege-i--trade" aria-hidden="true" focusable="false"><use href="#i-trade"></use></svg></span>
+            <span class="ege-catalog__name">Player Movement</span><span class="ege-catalog__go" aria-hidden="true"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></span>
           </a>
           <a class="ege-catalog__item" href="#league/leaders">
-            <span class="ege-catalog__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v2a4 4 0 0 0 4 4 M17 5h4v2a4 4 0 0 1-4 4 M12 14v4 M8 21h8 M9 18h6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></span>
-            <span class="ege-catalog__name">League Leaders</span><span class="ege-catalog__go" aria-hidden="true"></span>
+            <span class="ege-catalog__icon" aria-hidden="true"><svg class="ege-i ege-i--podium" aria-hidden="true" focusable="false"><use href="#i-podium"></use></svg></span>
+            <span class="ege-catalog__name">League Leaders</span><span class="ege-catalog__go" aria-hidden="true"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></span>
           </a>
           <a class="ege-catalog__item" href="#league/search">
-            <span class="ege-catalog__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4"/></svg></span>
-            <span class="ege-catalog__name">Search</span><span class="ege-catalog__go" aria-hidden="true"></span>
+            <span class="ege-catalog__icon" aria-hidden="true"><svg class="ege-i ege-i--search" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg></span>
+            <span class="ege-catalog__name">Search</span><span class="ege-catalog__go" aria-hidden="true"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></span>
           </a>
         </nav>
       </div>
@@ -335,9 +338,7 @@
                    placeholder="Player" aria-label="Search players"
                    autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
             <button type="button" class="ege-search__clear" id="searchClear" aria-label="Clear" hidden>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-                <path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/>
-              </svg>
+              <svg class="ege-i ege-i--close" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg>
             </button>
           </div>
           <div class="ege-search__sorts">
@@ -353,10 +354,10 @@
       <div id="leagueLeadersPage" hidden>
         <div class="ege-seasonbar ege-league__bar ege-seasonbar--full">
           <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="leadersPrev"
-                  aria-label="Season before">&lsaquo;</button>
+                  aria-label="Season before"><svg class="ege-i ege-i--prev" aria-hidden="true" focusable="false"><use href="#i-prev"></use></svg></button>
           <select class="fb-select ege-seasonbar__pick" id="leadersYear" aria-label="Season"></select>
           <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="leadersNext"
-                  aria-label="Season after">&rsaquo;</button>
+                  aria-label="Season after"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></button>
           <button type="button" class="fb-btn fb-btn--inverse ege-leaders__post" id="leadersPost"
                   aria-label="Playoffs" aria-pressed="false" hidden>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
@@ -389,7 +390,7 @@
               <select class="fb-select ege-filterselect" id="faInterest" aria-label="Interested team"></select>
             </div>
             <ol class="ege-room__list ege-search__list" id="faList"></ol>
-            <button type="button" class="fb-btn fb-btn--sm ege-search__more" id="faMore" hidden>Show more</button>
+            <button type="button" class="fb-btn fb-btn--sm ege-search__more" id="faMore" hidden><svg class="ege-i ege-i--down" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg>Show more</button>
           </div>
         </section>
       </div>
@@ -424,10 +425,10 @@
         <section class="ege-drafts" id="leagueDrafts" hidden>
           <div class="ege-seasonbar ege-league__bar ege-seasonbar--full">
             <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="draftPrev"
-                    aria-label="Draft before">&lsaquo;</button>
+                    aria-label="Draft before"><svg class="ege-i ege-i--prev" aria-hidden="true" focusable="false"><use href="#i-prev"></use></svg></button>
             <select class="fb-select ege-seasonbar__pick ege-league__season" id="draftYear" aria-label="Draft"></select>
             <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="draftNext"
-                    aria-label="Draft after">&rsaquo;</button>
+                    aria-label="Draft after"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></button>
           </div>
           <div class="fb-panel">
             <div class="fb-tablewrap">
@@ -456,7 +457,7 @@
           <select class="fb-select ege-filterselect" id="moveTeam" aria-label="Team"></select>
         </div>
         <div class="ege-moves" id="moveList"></div>
-        <button type="button" class="fb-btn fb-btn--inverse fb-btn--sm ege-drafts__more" id="moveMore" hidden>Show more</button>
+        <button type="button" class="fb-btn fb-btn--inverse fb-btn--sm ege-drafts__more" id="moveMore" hidden><svg class="ege-i ege-i--down" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg>Show more</button>
       </div>
       <div class="ege-newsbar" id="leagueTicker" role="marquee" aria-label="Around the NFL" hidden>
         <div class="ege-newsbar__track" id="tickerTrack"></div>
@@ -466,7 +467,7 @@
     <!-- ===== shop ===================================================== -->
     <!-- #live/{id}: a game played snap by snap (js/live.js). -->
     <section id="view-live" hidden>
-      <a class="fb-btn fb-btn--inverse ege-back ege-back--round ege-cast__back" href="#league">League</a>
+      <a class="fb-btn fb-btn--inverse ege-back ege-back--round ege-cast__back" href="#league"><svg class="ege-i ege-i--back" aria-hidden="true" focusable="false"><use href="#i-back"></use></svg><span class="ege-i__words">League</span></a>
       <div class="ege-cast" id="liveBody"></div>
     </section>
 
@@ -489,7 +490,7 @@
         </div>
         <div class="fb-panel__body fb-stack">
           <p>Sign in to tweet.</p>
-          <button class="fb-btn fb-btn--primary" id="mediaLoginBtn" type="button">Log In</button>
+          <button class="fb-btn fb-btn--primary" id="mediaLoginBtn" type="button"><svg class="ege-i ege-i--login" aria-hidden="true" focusable="false"><use href="#i-login"></use></svg>Log In</button>
         </div>
       </div>
 
@@ -547,7 +548,7 @@
 
         <div class="ege-media__bar">
           <label class="fb-btn ege-media__attach" title="Add a picture" aria-label="Add a picture">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 5h18v14H3z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M3 16l5-5 4 4 3-3 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="16" cy="9" r="1.7" fill="currentColor"/></svg>
+            <svg class="ege-i" aria-hidden="true" focusable="false"><use href="#i-photo"></use></svg>
             <input type="file" id="tweetAttach" accept="image/*" hidden>
           </label>
           <span class="ege-media__count" id="tweetCount" hidden></span>
@@ -575,7 +576,7 @@
           <p>
             The shop is part of your portal. Sign in to see what your credits buy.
           </p>
-          <button class="fb-btn fb-btn--primary" id="shopLoginBtn" type="button">Log In</button>
+          <button class="fb-btn fb-btn--primary" id="shopLoginBtn" type="button"><svg class="ege-i ege-i--login" aria-hidden="true" focusable="false"><use href="#i-login"></use></svg>Log In</button>
         </div>
       </div>
 
@@ -633,7 +634,7 @@
           <p>
             Cards are part of your portal. Sign in to rip packs and build your collection.
           </p>
-          <button class="fb-btn fb-btn--primary" id="cardsLoginBtn" type="button">Log In</button>
+          <button class="fb-btn fb-btn--primary" id="cardsLoginBtn" type="button"><svg class="ege-i ege-i--login" aria-hidden="true" focusable="false"><use href="#i-login"></use></svg>Log In</button>
         </div>
       </div>
 
@@ -658,10 +659,8 @@
 
       <!-- ===== Players: the six Player Cards ===== -->
       <div class="ege-cardpage" id="cardPagePlayers" data-page="players" hidden>
+        <!-- No head of its own: the page's title already says Player Cards. -->
         <div class="fb-panel" id="playerCardsPanel">
-          <div class="fb-panel__head">
-            <h3>Player Cards</h3>
-          </div>
           <div class="fb-panel__body fb-stack fb-stack--lg">
             <!-- Whose Player Cards, centred, with that player's picture popping
                  in beside it while somebody else's are showing. -->
@@ -696,7 +695,7 @@
                 <span class="ege-spin__hub" aria-hidden="true"><b>EGE</b></span>
               </div>
               <div class="ege-spin__side">
-                <button class="fb-btn fb-btn--primary ege-spin__go" id="spinGo" type="button" disabled>Spin</button>
+                <button class="fb-btn fb-btn--primary ege-spin__go" id="spinGo" type="button" disabled><svg class="ege-i ege-i--dice" aria-hidden="true" focusable="false"><use href="#i-dice"></use></svg><span class="ege-i__words">Spin</span></button>
                 <p class="ege-spin__result" id="spinResult" role="status"></p>
               </div>
             </div>
@@ -763,7 +762,7 @@
           <div class="fb-panel__head">
             <h3>Market</h3>
             <span class="fb-meta" id="marketCount"></span>
-            <button class="fb-btn fb-btn--sm fb-btn--primary" id="marketSell" type="button">Sell a card</button>
+            <button class="fb-btn fb-btn--sm fb-btn--primary" id="marketSell" type="button"><svg class="ege-i ege-i--tag" aria-hidden="true" focusable="false"><use href="#i-tag"></use></svg>Sell a card</button>
           </div>
           <div class="fb-panel__body fb-stack fb-stack--lg">
             <p class="fb-meta">
@@ -781,11 +780,11 @@
             <h3>Recent Pulls</h3>
             <button class="ege-collapse" type="button"
                     data-collapses="recentPanel" aria-controls="recentPanel"
-                    aria-expanded="true" aria-label="Hide the recent pulls"></button>
+                    aria-expanded="true" aria-label="Hide the recent pulls"><svg class="ege-i ege-i--up" aria-hidden="true" focusable="false"><use href="#i-up"></use></svg></button>
           </div>
           <div class="fb-panel__body fb-stack">
             <div class="ege-recent" id="recentList"></div>
-            <button class="fb-btn fb-btn--sm ege-recent__more" id="recentMore" type="button" hidden>Show more</button>
+            <button class="fb-btn fb-btn--sm ege-recent__more" id="recentMore" type="button" hidden><svg class="ege-i ege-i--down" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg>Show more</button>
           </div>
         </div>
 
@@ -799,7 +798,7 @@
           <div class="fb-panel__head">
             <h3>Want List</h3>
             <span class="fb-meta" id="wantsCount"></span>
-            <button class="fb-btn fb-btn--sm fb-btn--primary" id="wantsAdd" type="button">Add</button>
+            <button class="fb-btn fb-btn--sm fb-btn--primary" id="wantsAdd" type="button"><svg class="ege-i ege-i--add" aria-hidden="true" focusable="false"><use href="#i-add"></use></svg>Add</button>
           </div>
           <div class="fb-panel__body fb-stack fb-stack--lg">
             <div class="ege-wants" id="wantsList"></div>
@@ -811,7 +810,7 @@
           <div class="fb-panel__head">
             <h3>Trades</h3>
             <span class="fb-meta" id="tradesCount"></span>
-            <button class="fb-btn fb-btn--sm fb-btn--primary" id="tradeNew" type="button">Propose a trade</button>
+            <button class="fb-btn fb-btn--sm fb-btn--primary" id="tradeNew" type="button"><svg class="ege-i ege-i--trade" aria-hidden="true" focusable="false"><use href="#i-trade"></use></svg>Propose a trade</button>
           </div>
           <div class="fb-panel__body">
             <div class="ege-library" id="tradeList"></div>
@@ -884,7 +883,7 @@
           <p>
             Diamonds are part of your portal. Sign in to see where yours came from.
           </p>
-          <button class="fb-btn fb-btn--primary" id="diamondsLoginBtn" type="button">Log In</button>
+          <button class="fb-btn fb-btn--primary" id="diamondsLoginBtn" type="button"><svg class="ege-i ege-i--login" aria-hidden="true" focusable="false"><use href="#i-login"></use></svg>Log In</button>
         </div>
       </div>
 
@@ -901,7 +900,7 @@
           <div class="fb-panel__body fb-stack fb-stack--lg">
             <div class="ege-dgames" id="diamondsGames"></div>
             <p class="fb-meta" id="diamondsEmpty" hidden></p>
-            <button class="fb-btn ege-dgames__more" id="diamondsMore" type="button" hidden>Show more</button>
+            <button class="fb-btn ege-dgames__more" id="diamondsMore" type="button" hidden><svg class="ege-i ege-i--down" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg>Show more</button>
           </div>
         </div>
 
@@ -916,7 +915,7 @@
             <div id="diamondsBetsChart" hidden></div>
             <div class="ege-dgames" id="diamondsBets"></div>
             <p class="fb-meta" id="diamondsBetsEmpty" hidden>No bets settled yet.</p>
-            <button class="fb-btn ege-dgames__more" id="diamondsBetsMore" type="button" hidden>Show more</button>
+            <button class="fb-btn ege-dgames__more" id="diamondsBetsMore" type="button" hidden><svg class="ege-i ege-i--down" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg>Show more</button>
           </div>
         </div>
 
@@ -928,7 +927,7 @@
           </div>
           <div class="fb-panel__body fb-stack fb-stack--lg">
             <ul class="ege-dothers" id="diamondsOthers"></ul>
-            <button class="fb-btn ege-dgames__more" id="diamondsOtherMore" type="button" hidden>Show more</button>
+            <button class="fb-btn ege-dgames__more" id="diamondsOtherMore" type="button" hidden><svg class="ege-i ege-i--down" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg>Show more</button>
           </div>
         </div>
 
@@ -955,7 +954,7 @@
           <p id="adminLockedNote">
             This page is the commissioner's. Nothing here is yours to change.
           </p>
-          <a class="fb-btn fb-btn--primary" href="#">All Players</a>
+          <a class="fb-btn fb-btn--primary" href="#"><svg class="ege-i ege-i--back" aria-hidden="true" focusable="false"><use href="#i-back"></use></svg>All Players</a>
         </div>
       </div>
 
@@ -966,11 +965,11 @@
            data-admin-tab; the tab is in the address, #admin/sim, so a
            reload or the back button lands on the same one. Drawn in app.js. -->
       <nav class="ege-admintabs" id="adminTabs" aria-label="Admin sections">
-        <a class="ege-admintabs__tab" href="#admin/weeks" data-tab="weeks">Weeks</a>
-        <a class="ege-admintabs__tab" href="#admin/accounts" data-tab="accounts">Accounts</a>
-        <a class="ege-admintabs__tab" href="#admin/cards" data-tab="cards">Cards</a>
-        <a class="ege-admintabs__tab" href="#admin/sim" data-tab="sim">NFL Sim</a>
-        <a class="ege-admintabs__tab" href="#admin/season" data-tab="season">End of Season</a>
+        <a class="ege-admintabs__tab" href="#admin/weeks" data-tab="weeks"><svg class="ege-i" aria-hidden="true" focusable="false"><use href="#i-week"></use></svg><span>Weeks</span></a>
+        <a class="ege-admintabs__tab" href="#admin/accounts" data-tab="accounts"><svg class="ege-i" aria-hidden="true" focusable="false"><use href="#i-users"></use></svg><span>Accounts</span></a>
+        <a class="ege-admintabs__tab" href="#admin/cards" data-tab="cards"><svg class="ege-i" aria-hidden="true" focusable="false"><use href="#i-cards"></use></svg><span>Cards</span></a>
+        <a class="ege-admintabs__tab" href="#admin/sim" data-tab="sim"><svg class="ege-i" aria-hidden="true" focusable="false"><use href="#i-helmet"></use></svg><span>NFL Sim</span></a>
+        <a class="ege-admintabs__tab" href="#admin/season" data-tab="season"><svg class="ege-i" aria-hidden="true" focusable="false"><use href="#i-flag"></use></svg><span>End of Season</span></a>
       </nav>
 
       <p class="ege-note" id="adminMessage" role="alert" hidden></p>
@@ -1008,7 +1007,7 @@
             </label>
             <span class="fb-meta" id="weekSummary"></span>
             <button class="fb-btn fb-btn--sm" id="payCredits" type="button"
-                    title="Pay any credits and diamonds the published weeks owe that have not gone out yet">
+                    title="Pay any credits and diamonds the published weeks owe that have not gone out yet"><svg class="ege-i ege-i--coins" aria-hidden="true" focusable="false"><use href="#i-coins"></use></svg>
               Pay out
             </button>
           </div>
@@ -1044,25 +1043,25 @@
               <input class="fb-input" id="hookCollege" type="password" autocomplete="off"
                      spellcheck="false">
             </label>
-            <button class="fb-btn fb-btn--sm" id="hookCollegeSave" type="button">Save</button>
+            <button class="fb-btn fb-btn--sm" id="hookCollegeSave" type="button"><svg class="ege-i ege-i--save" aria-hidden="true" focusable="false"><use href="#i-save"></use></svg>Save</button>
             <label class="ege-field">
               <span class="fb-eyebrow">NFL bot webhook</span>
               <input class="fb-input" id="hookNfl" type="password" autocomplete="off"
                      spellcheck="false">
             </label>
-            <button class="fb-btn fb-btn--sm" id="hookNflSave" type="button">Save</button>
+            <button class="fb-btn fb-btn--sm" id="hookNflSave" type="button"><svg class="ege-i ege-i--save" aria-hidden="true" focusable="false"><use href="#i-save"></use></svg>Save</button>
             <label class="ege-field">
               <span class="fb-eyebrow">Trades bot webhook</span>
               <input class="fb-input" id="hookTrades" type="password" autocomplete="off"
                      spellcheck="false">
             </label>
-            <button class="fb-btn fb-btn--sm" id="hookTradesSave" type="button">Save</button>
+            <button class="fb-btn fb-btn--sm" id="hookTradesSave" type="button"><svg class="ege-i ege-i--save" aria-hidden="true" focusable="false"><use href="#i-save"></use></svg>Save</button>
             <label class="ege-field">
               <span class="fb-eyebrow">Live bot webhook</span>
               <input class="fb-input" id="hookLive" type="password" autocomplete="off"
                      spellcheck="false">
             </label>
-            <button class="fb-btn fb-btn--sm" id="hookLiveSave" type="button">Save</button>
+            <button class="fb-btn fb-btn--sm" id="hookLiveSave" type="button"><svg class="ege-i ege-i--save" aria-hidden="true" focusable="false"><use href="#i-save"></use></svg>Save</button>
           </div>
           </details>
         </div>
@@ -1089,7 +1088,7 @@
               <span class="fb-eyebrow">Week</span>
               <select class="fb-select" id="editorWeek"></select>
             </label>
-            <button class="fb-btn" id="pullBoosters" type="button">
+            <button class="fb-btn" id="pullBoosters" type="button"><svg class="ege-i ege-i--refresh" aria-hidden="true" focusable="false"><use href="#i-refresh"></use></svg>
               Pull in the stickers players applied
             </button>
             <span class="fb-meta" id="editorState"></span>
@@ -1098,7 +1097,7 @@
           <div id="editorGames" class="fb-stack fb-stack--lg"></div>
 
           <div class="fb-row fb-row--wrap">
-            <button class="fb-btn fb-btn--primary" id="downloadSeason" type="button">
+            <button class="fb-btn fb-btn--primary" id="downloadSeason" type="button"><svg class="ege-i ege-i--download" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
               Download the season file
             </button>
             <span class="fb-meta" id="downloadNote"></span>
@@ -1159,8 +1158,8 @@
               <option value="credits">credits</option>
               <option value="diamonds">diamonds</option>
             </select>
-            <button class="fb-btn fb-btn--primary" id="everyoneAdd" type="button">Add</button>
-            <button class="fb-btn" id="everyoneSet" type="button">Set</button>
+            <button class="fb-btn fb-btn--primary" id="everyoneAdd" type="button"><svg class="ege-i ege-i--add" aria-hidden="true" focusable="false"><use href="#i-add"></use></svg>Add</button>
+            <button class="fb-btn" id="everyoneSet" type="button"><svg class="ege-i ege-i--edit" aria-hidden="true" focusable="false"><use href="#i-edit"></use></svg>Set</button>
           </div>
         </div>
 
@@ -1217,7 +1216,7 @@
                   <option value="costume">Costume</option>
                 </select>
               </label>
-              <button class="fb-btn fb-btn--primary" id="cardsDemoRip" type="button">Rip a demo</button>
+              <button class="fb-btn fb-btn--primary" id="cardsDemoRip" type="button"><svg class="ege-i ege-i--cards" aria-hidden="true" focusable="false"><use href="#i-cards"></use></svg>Rip a demo</button>
               <span class="fb-meta" id="cardsDemoNote" role="status"></span>
             </div>
           </div>
@@ -1245,8 +1244,8 @@
               <input class="fb-input" id="cardsAdminConfirm" type="text"
                      autocomplete="off" spellcheck="false" placeholder="RESET">
             </label>
-            <button class="fb-btn" id="cardsAdminGoals" type="button" disabled>Reset goals</button>
-            <button class="fb-btn fb-btn--primary" id="cardsAdminClear" type="button" disabled>Clear library</button>
+            <button class="fb-btn" id="cardsAdminGoals" type="button" disabled><svg class="ege-i ege-i--refresh" aria-hidden="true" focusable="false"><use href="#i-refresh"></use></svg>Reset goals</button>
+            <button class="fb-btn fb-btn--primary" id="cardsAdminClear" type="button" disabled><svg class="ege-i ege-i--delete" aria-hidden="true" focusable="false"><use href="#i-delete"></use></svg>Clear library</button>
           </div>
         </div>
       </div>
@@ -1279,7 +1278,7 @@
           <!-- Steps 1 and 2 and the NFL Sim tab's season files in one zip,
                each file in its folder, for one upload to GitHub. -->
           <div class="fb-row fb-row--wrap ege-weekbar">
-            <button class="fb-btn fb-btn--primary" id="downloadAll" type="button">
+            <button class="fb-btn fb-btn--primary" id="downloadAll" type="button"><svg class="ege-i ege-i--download" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
               Download all the files
             </button>
             <span class="fb-meta">One zip: unzip it and drag its folders onto GitHub’s upload page.</span>
@@ -1316,7 +1315,7 @@
                   </table>
                 </div>
                 <div class="fb-row fb-row--wrap">
-                  <button class="fb-btn fb-btn--primary" id="lockRatings" type="button">
+                  <button class="fb-btn fb-btn--primary" id="lockRatings" type="button"><svg class="ege-i ege-i--download" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
                     Download ratings.js
                   </button>
                 </div>
@@ -1338,7 +1337,7 @@
               </div>
               <div class="ege-step__body">
                 <div class="fb-row fb-row--wrap">
-                  <button class="fb-btn fb-btn--primary" id="logSeason" type="button">
+                  <button class="fb-btn fb-btn--primary" id="logSeason" type="button"><svg class="ege-i ege-i--download" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
                     Download the season log
                   </button>
                 </div>
@@ -1367,7 +1366,7 @@
                          autocomplete="off" spellcheck="false" placeholder="CLEAR">
                 </label>
                 <div class="fb-row fb-row--wrap">
-                  <button class="fb-btn fb-btn--primary" id="clearRows" type="button" disabled>
+                  <button class="fb-btn fb-btn--primary" id="clearRows" type="button" disabled><svg class="ege-i ege-i--delete" aria-hidden="true" focusable="false"><use href="#i-delete"></use></svg>
                     Clear rating points and training
                   </button>
                 </div>
@@ -1388,7 +1387,7 @@
               </div>
               <div class="ege-step__body">
                 <div class="fb-row fb-row--wrap">
-                  <button class="fb-btn" id="rollSeason" type="button">
+                  <button class="fb-btn" id="rollSeason" type="button"><svg class="ege-i ege-i--download" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg>
                     Download season.js
                   </button>
                 </div>
@@ -1411,14 +1410,14 @@
            switcher is built in app.js and hidden while there is only one
            season to show. -->
       <div class="ege-playerbar">
-        <a class="fb-btn fb-btn--inverse ege-back" href="#">&larr; All Players</a>
+        <a class="fb-btn fb-btn--inverse ege-back" href="#"><svg class="ege-i ege-i--back" aria-hidden="true" focusable="false"><use href="#i-back"></use></svg><span class="ege-i__words">All Players</span></a>
 
         <div class="ege-seasonbar" id="seasonBar" hidden>
           <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="seasonPrev"
-                  aria-label="Previous season">&lsaquo;</button>
+                  aria-label="Previous season"><svg class="ege-i ege-i--prev" aria-hidden="true" focusable="false"><use href="#i-prev"></use></svg></button>
           <select class="fb-select ege-seasonbar__pick" id="seasonPick" aria-label="Season"></select>
           <button type="button" class="fb-btn fb-btn--inverse ege-seasonbar__step" id="seasonNext"
-                  aria-label="Next season">&rsaquo;</button>
+                  aria-label="Next season"><svg class="ege-i ege-i--next" aria-hidden="true" focusable="false"><use href="#i-next"></use></svg></button>
         </div>
       </div>
 
@@ -1486,10 +1485,10 @@
         <div class="fb-panel__head">
           <h3>Showcase</h3>
           <span class="fb-meta" id="showcaseNote"></span>
-          <button class="fb-btn fb-btn--sm" id="showcaseEdit" type="button" hidden>Edit</button>
+          <button class="fb-btn fb-btn--sm ege-iconly" id="showcaseEdit" type="button" aria-label="Edit the showcase" title="Edit" hidden><svg class="ege-i ege-i--edit" aria-hidden="true" focusable="false"><use href="#i-edit"></use></svg></button>
           <button class="ege-collapse" type="button"
                   data-collapses="showcasePanel" aria-controls="showcasePanel"
-                  aria-expanded="true" aria-label="Hide the showcase"></button>
+                  aria-expanded="true" aria-label="Hide the showcase"><svg class="ege-i ege-i--up" aria-hidden="true" focusable="false"><use href="#i-up"></use></svg></button>
         </div>
         <div class="fb-panel__body">
           <div class="ege-showcase" id="showcaseCards"></div>
@@ -1520,7 +1519,7 @@
           </div>
           <button class="ege-collapse" type="button"
                   data-collapses="schedulePanel" aria-controls="schedulePanel"
-                  aria-expanded="true" aria-label="Hide the schedule"></button>
+                  aria-expanded="true" aria-label="Hide the schedule"><svg class="ege-i ege-i--up" aria-hidden="true" focusable="false"><use href="#i-up"></use></svg></button>
         </div>
 
         <!-- The bracket. Empty until a player with one is on screen, and
@@ -1568,7 +1567,7 @@
           <h3>Game Log</h3>
           <button class="ege-collapse" type="button"
                   data-collapses="gameLogPanel" aria-controls="gameLogPanel"
-                  aria-expanded="true" aria-label="Hide the game log"></button>
+                  aria-expanded="true" aria-label="Hide the game log"><svg class="ege-i ege-i--up" aria-hidden="true" focusable="false"><use href="#i-up"></use></svg></button>
         </div>
         <div class="fb-tablewrap">
           <table class="fb-table ege-gamelog">
@@ -1595,7 +1594,7 @@
           <h3>Ratings</h3>
           <button class="ege-collapse" type="button"
                   data-collapses="ratingsPanel" aria-controls="ratingsPanel"
-                  aria-expanded="true" aria-label="Hide the ratings"></button>
+                  aria-expanded="true" aria-label="Hide the ratings"><svg class="ege-i ege-i--up" aria-hidden="true" focusable="false"><use href="#i-up"></use></svg></button>
         </div>
 
         <!-- His three best attributes. They wait for the shop's boosts to
@@ -1620,7 +1619,7 @@
           <h3>Trophy Case</h3>
           <button class="ege-collapse" type="button"
                   data-collapses="trophyPanel" aria-controls="trophyPanel"
-                  aria-expanded="true" aria-label="Hide the trophy case"></button>
+                  aria-expanded="true" aria-label="Hide the trophy case"><svg class="ege-i ege-i--up" aria-hidden="true" focusable="false"><use href="#i-up"></use></svg></button>
         </div>
         <!-- Straight in the panel, not in a body, so the cabinet runs to its
              edges. -->
@@ -1640,7 +1639,7 @@
   <div class="fb-modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
     <div class="fb-modal__head">
       <span class="fb-modal__title" id="loginTitle">Player Portal</span>
-      <button class="fb-modal__close" type="button" data-close-login aria-label="Close">&times;</button>
+      <button class="fb-modal__close" type="button" data-close-login aria-label="Close"><svg class="ege-i ege-i--close" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg></button>
     </div>
 
     <!-- ---------- signed out ------------------------------------------ -->
@@ -1678,7 +1677,7 @@
 
         <p class="ege-note" id="authMessage" role="alert" hidden></p>
 
-        <button class="fb-btn fb-btn--primary fb-btn--block" id="authSubmit" type="submit">
+        <button class="fb-btn fb-btn--primary fb-btn--block" id="authSubmit" type="submit"><svg class="ege-i ege-i--login" aria-hidden="true" focusable="false"><use href="#i-login"></use></svg>
           Sign In
         </button>
 
@@ -1724,7 +1723,7 @@
         <input class="ege-viewer__input" type="checkbox" role="switch" data-nav-autohide>
         <span class="ege-viewer__track" aria-hidden="true"></span>
       </label>
-      <button class="fb-btn fb-btn--block" id="logoutBtn" type="button">Log Out</button>
+      <button class="fb-btn fb-btn--block" id="logoutBtn" type="button"><svg class="ege-i ege-i--logout" aria-hidden="true" focusable="false"><use href="#i-logout"></use></svg>Log Out</button>
     </div>
 
   </div>

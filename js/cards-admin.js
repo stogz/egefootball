@@ -63,7 +63,7 @@ EGE.cardsAdmin = (function () {
       var cell = el('td', 'num ege-cardsadmin__photos');
       cell.appendChild(document.createTextNode(photos === null ? '\u2014' : photos + ' / 6'));
       if (photos) {
-        var drop = el('button', 'fb-btn fb-btn--sm', 'Remove');
+        var drop = EGE.icon.add(el('button', 'fb-btn fb-btn--sm', 'Remove'), 'delete');
         drop.type = 'button';
         drop.title = 'Take down every photo ' + player.first + ' has on a Player Card';
         drop.addEventListener('click', function () {
@@ -115,10 +115,10 @@ EGE.cardsAdmin = (function () {
       var bar = el('div', 'fb-row fb-row--wrap ege-weekbar');
       var stateLine = el('span', 'fb-meta');
       stateLine.setAttribute('role', 'status');
-      var start = el('button', 'fb-btn fb-btn--primary', 'Start ' + ev.days + ' days');
+      var start = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Start ' + ev.days + ' days'), 'play');
       start.type = 'button';
       start.disabled = true;
-      var end = el('button', 'fb-btn', 'End now');
+      var end = EGE.icon.add(el('button', 'fb-btn', 'End now'), 'stop');
       end.type = 'button';
       end.disabled = true;
       start.addEventListener('click', function () {

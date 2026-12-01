@@ -708,8 +708,9 @@ EGE.cardsView = (function () {
 
   /* The arrow either side of the Season Pack's Buy button: to the year
      before or the year after. */
-  function seasonArrow(list, to, label, glyph) {
-    var b = el('button', 'fb-btn ege-packtile__arrow', glyph);
+  function seasonArrow(list, to, label, name) {
+    var b = el('button', 'fb-btn ege-packtile__arrow');
+    b.appendChild(EGE.icon(name));
     b.type = 'button';
     b.setAttribute('aria-label', label);
     b.disabled = to < 0 || to >= list.length;
@@ -791,9 +792,9 @@ EGE.cardsView = (function () {
     buy.addEventListener('click', function () { buyPack(pack, buy); });
 
     var row = el('div', 'ege-packtile__row');
-    if (stepping) { row.appendChild(seasonArrow(seasons, at + 1, 'Previous year', '\u2039')); }
+    if (stepping) { row.appendChild(seasonArrow(seasons, at + 1, 'Previous year', 'prev')); }
     row.appendChild(buy);
-    if (stepping) { row.appendChild(seasonArrow(seasons, at - 1, 'Next year', '\u203a')); }
+    if (stepping) { row.appendChild(seasonArrow(seasons, at - 1, 'Next year', 'next')); }
     tile.appendChild(row);
     return tile;
   }
@@ -1360,7 +1361,8 @@ EGE.cardsView = (function () {
 
     var head = el('div', 'ege-rip__head');
     head.appendChild(el('h2', 'ege-rip__title', options.title || (options.pack && options.pack.name)));
-    var close = el('button', 'fb-modal__close ege-rip__close', '\u00d7');
+    var close = el('button', 'fb-modal__close ege-rip__close');
+    close.appendChild(EGE.icon('close'));
     close.type = 'button';
     close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', closeRip);
@@ -1426,7 +1428,7 @@ EGE.cardsView = (function () {
       buyRip.addEventListener('click', tearOpen);
       actions.appendChild(buyRip);
     }
-    var flipAll = el('button', 'fb-btn ege-rip__flipall', 'Turn them all over');
+    var flipAll = EGE.icon.add(el('button', 'fb-btn ege-rip__flipall', 'Turn them all over'), 'refresh');
     flipAll.type = 'button';
     flipAll.hidden = true;
     flipAll.addEventListener('click', function () {
@@ -1455,7 +1457,7 @@ EGE.cardsView = (function () {
       actions.appendChild(again);
     }
 
-    var done = el('button', 'fb-btn fb-btn--primary ege-rip__done', 'Done');
+    var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary ege-rip__done', 'Done'), 'check');
     done.type = 'button';
     done.hidden = true;
     done.addEventListener('click', closeRip);
@@ -1487,7 +1489,8 @@ EGE.cardsView = (function () {
     var stage = el('div', 'ege-rip__stage' + (modifier ? ' ' + modifier : ''));
     var head = el('div', 'ege-rip__head');
     head.appendChild(el('h2', 'ege-rip__title', title));
-    var close = el('button', 'fb-modal__close ege-rip__close', '\u00d7');
+    var close = el('button', 'fb-modal__close ege-rip__close');
+    close.appendChild(EGE.icon('close'));
     close.type = 'button';
     close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', closeRip);
@@ -1659,9 +1662,9 @@ EGE.cardsView = (function () {
     var status = el('p', 'ege-sharepop__status');
     status.setAttribute('role', 'status');
     var row = el('div', 'ege-sharepop__actions');
-    var copy = el('button', 'fb-btn fb-btn--primary', 'Copy');
+    var copy = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Copy'), 'copy');
     copy.type = 'button';
-    var down = el('button', 'fb-btn fb-btn--primary', 'Download');
+    var down = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Download'), 'download');
     down.type = 'button';
     row.appendChild(copy);
     row.appendChild(down);
@@ -1764,7 +1767,7 @@ EGE.cardsView = (function () {
       link.href = '#' + card.slug;
       link.title = 'Open ' + card.player.first + '\u2019s game log at this game';
       link.appendChild(el('span', 'ege-zoom__linetext', value));
-      link.appendChild(el('span', 'ege-zoom__go', '\u2192'));
+      link.appendChild(el('span', 'ege-zoom__go')).appendChild(EGE.icon('go'));
       link.addEventListener('click', function (e) {
         e.preventDefault();
         closeRip();
@@ -1833,13 +1836,13 @@ EGE.cardsView = (function () {
        it ready, to pick what you give and send. */
     if (viewer && opts.tradeWith && !card.reward && opts.tradeWith.toLowerCase() !== viewer.email.toLowerCase() &&
         playerByEmail(opts.tradeWith)) {
-      var trade = el('button', 'fb-btn ege-zoom__trade', 'Trade for it');
+      var trade = EGE.icon.add(el('button', 'fb-btn ege-zoom__trade', 'Trade for it'), 'trade');
       trade.type = 'button';
       trade.title = 'Open a trade offer to ' + firstName(opts.tradeWith) + ' for this card';
       trade.addEventListener('click', function () { tradeFor(opts.tradeWith, card); });
       actions.appendChild(trade);
     }
-    var done = el('button', 'fb-btn fb-btn--primary', 'Done');
+    var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Done'), 'check');
     done.type = 'button';
     done.addEventListener('click', closeRip);
     actions.appendChild(done);
@@ -1963,7 +1966,7 @@ EGE.cardsView = (function () {
     }, player.name + ' player card'));
 
     var actions = el('div', 'ege-rip__actions');
-    var done = el('button', 'fb-btn fb-btn--primary', 'Done');
+    var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Done'), 'check');
     done.type = 'button';
     done.addEventListener('click', closeRip);
     actions.appendChild(done);
@@ -2000,7 +2003,7 @@ EGE.cardsView = (function () {
       input.inputMode = 'numeric';
       input.value = String(EGE.cards.shopPrice(card.rarity) || 30);
       input.setAttribute('aria-label', 'Price in diamonds');
-      var put = el('button', 'fb-btn ege-zoom__list', 'Put it up');
+      var put = EGE.icon.add(el('button', 'fb-btn ege-zoom__list', 'Put it up'), 'tag');
       put.type = 'button';
       wrap.appendChild(input);
       wrap.appendChild(gem());
@@ -2315,8 +2318,7 @@ EGE.cardsView = (function () {
     clear.type = 'button';
     clear.title = 'Reset the filters and sort';
     clear.setAttribute('aria-label', 'Reset the filters and sort');
-    clear.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">' +
-      '<path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>';
+    clear.innerHTML = EGE.icon.html('delete');
     clear.disabled = !changed;
     clear.addEventListener('click', function () {
       state.filter = Object.assign({}, DEFAULT_FILTER);
@@ -2343,15 +2345,13 @@ EGE.cardsView = (function () {
     toggle.type = 'button';
     toggle.setAttribute('aria-controls', 'collectionFilterMenu');
     toggle.setAttribute('aria-expanded', state.filtersOpen ? 'true' : 'false');
-    toggle.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">' +
-      '<path fill="currentColor" d="M3 6h11v2H3V6zm15 0h3v2h-3v2h-2V4h2v2zM3 16h3v-2h2v6H6v-2H3v-2zm7 0h11v2H10v-2z"/></svg>' +
-      '<span>Sort</span>' + (changes ? '<b class="ege-filtertoggle__count">' + changes + '</b>' : '');
+    toggle.innerHTML = EGE.icon.html('sort') + '<span>Sort</span>' + (changes ? '<b class="ege-filtertoggle__count">' + changes + '</b>' : '');
     toggle.addEventListener('click', function () { openFilters(!state.filtersOpen); });
     bar.appendChild(toggle);
     bar.appendChild(mergeButton('ege-filtermerge--phone'));
     bar.appendChild(sellButton('ege-filtersell--phone'));
 
-    var done = el('button', 'fb-btn fb-btn--primary ege-filterdone', 'Done');
+    var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary ege-filterdone', 'Done'), 'check');
     done.type = 'button';
     done.addEventListener('click', function () { openFilters(false); });
     rest.appendChild(done);
@@ -2473,7 +2473,7 @@ EGE.cardsView = (function () {
     bar.appendChild(text);
 
     var row = el('div', 'ege-sellbar__actions');
-    var out = el('button', 'fb-btn fb-btn--sm', 'Done');
+    var out = EGE.icon.add(el('button', 'fb-btn fb-btn--sm', 'Done'), 'check');
     out.type = 'button';
     out.disabled = holoAll.busy;
     out.addEventListener('click', function () {
@@ -2543,8 +2543,7 @@ EGE.cardsView = (function () {
     b.type = 'button';
     /* A price tag, the size of the bin beside it; the words only where
        there is room for them (a phone). */
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">' +
-      '<path fill="currentColor" d="M21.4 11.6l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 .6 1.4l9 9a2 2 0 0 0 2.8 0l7-7a2 2 0 0 0 0-2.8zM6.5 8A1.5 1.5 0 1 1 6.5 5a1.5 1.5 0 0 1 0 3z"/></svg>';
+    b.innerHTML = EGE.icon.html('tag');
     b.appendChild(el('span', 'ege-filtersell__word', 'Quick sell'));
     b.setAttribute('aria-label', 'Quick sell several cards');
     b.setAttribute('aria-pressed', state.sell ? 'true' : 'false');
@@ -3431,9 +3430,7 @@ EGE.cardsView = (function () {
 
     function label() {
       var n = changes();
-      toggle.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">' +
-        '<path fill="currentColor" d="M3 6h11v2H3V6zm15 0h3v2h-3v2h-2V4h2v2zM3 16h3v-2h2v6H6v-2H3v-2zm7 0h11v2H10v-2z"/></svg>' +
-        '<span>Sort</span>' + (n ? '<b class="ege-filtertoggle__count">' + n + '</b>' : '');
+      toggle.innerHTML = EGE.icon.html('sort') + '<span>Sort</span>' + (n ? '<b class="ege-filtertoggle__count">' + n + '</b>' : '');
       toggle.setAttribute('aria-label', 'Sort and search' + (n ? ', ' + n + ' changed' : ''));
       clear.disabled = !n;
     }
@@ -3515,8 +3512,7 @@ EGE.cardsView = (function () {
     clear.type = 'button';
     clear.title = 'Reset the search and sort';
     clear.setAttribute('aria-label', 'Reset the search and sort');
-    clear.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">' +
-      '<path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>';
+    clear.innerHTML = EGE.icon.html('delete');
     clear.addEventListener('click', function () {
       f = Object.assign({}, FIND_DEFAULT);
       search.value = '';
@@ -3524,7 +3520,7 @@ EGE.cardsView = (function () {
       markLeague();
       changed();
     });
-    var done = el('button', 'fb-btn fb-btn--primary ege-finder__done', 'Done');
+    var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary ege-finder__done', 'Done'), 'check');
     done.type = 'button';
     done.addEventListener('click', function () { open(false); toggle.focus({ preventScroll: true }); });
     foot.appendChild(clear);
@@ -3582,7 +3578,7 @@ EGE.cardsView = (function () {
 
     var foot = el('div', 'fb-panel__foot');
     var summary = el('span', 'fb-meta');
-    var send = el('button', 'fb-btn fb-btn--primary', 'Send the offer');
+    var send = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Send the offer'), 'trade');
     send.type = 'button';
     foot.appendChild(summary);
     foot.appendChild(send);
@@ -3980,7 +3976,8 @@ EGE.cardsView = (function () {
     }
     chipNode.appendChild(words);
     chipNode.title = info.name + (info.floor ? ', ' + info.floor : '');
-    var x = el('button', 'ege-want__x', '×');
+    var x = el('button', 'ege-want__x');
+    x.appendChild(EGE.icon('close'));
     x.type = 'button';
     x.setAttribute('aria-label', 'Take ' + info.name + ' off your Want List');
     x.addEventListener('click', function () { toggleWant(key); });
@@ -4137,7 +4134,7 @@ EGE.cardsView = (function () {
 
     var foot = el('div', 'fb-panel__foot');
     var note = el('span', 'fb-meta');
-    var done = el('button', 'fb-btn fb-btn--primary', 'Done');
+    var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Done'), 'check');
     done.type = 'button';
     done.addEventListener('click', closeRip);
     foot.appendChild(note);
@@ -4367,7 +4364,7 @@ EGE.cardsView = (function () {
     rewardLines(tile, set, claim);
 
     if (!claim && filled.complete) {
-      var button = el('button', 'fb-btn fb-btn--primary fb-btn--block', 'Claim the reward');
+      var button = EGE.icon.add(el('button', 'fb-btn fb-btn--primary fb-btn--block', 'Claim the reward'), 'gift');
       button.type = 'button';
       button.addEventListener('click', function () { claimSet(set, filled, button); });
       tile.appendChild(button);
@@ -4537,7 +4534,7 @@ EGE.cardsView = (function () {
     if (set.reward) { rewardLines(tile, set, claim); }
 
     if (ready) {
-      var button = el('button', 'fb-btn fb-btn--primary fb-btn--block', 'Lock it in');
+      var button = EGE.icon.add(el('button', 'fb-btn fb-btn--primary fb-btn--block', 'Lock it in'), 'lock');
       button.type = 'button';
       button.title = 'Pays the reward' + (needed(ev, set) ? ' and counts toward the ' + ev.rewardName : '') +
         '. The cards stay yours.';
@@ -4627,7 +4624,7 @@ EGE.cardsView = (function () {
     tile.appendChild(prize);
 
     if (ready) {
-      var button = el('button', 'fb-btn fb-btn--primary fb-btn--block', 'Claim the ' + ev.rewardName);
+      var button = EGE.icon.add(el('button', 'fb-btn fb-btn--primary fb-btn--block', 'Claim the ' + ev.rewardName), 'gift');
       button.type = 'button';
       button.addEventListener('click', function () { claimFinal(ev, button); });
       tile.appendChild(button);
@@ -5005,7 +5002,7 @@ EGE.cardsView = (function () {
     button.type = 'button';
     button.title = label;
     button.setAttribute('aria-label', label);
-    button.appendChild(el('span', 'ege-iconbtn__icon ege-iconbtn__icon--' + icon));
+    if (icon) { button.appendChild(el('span', 'ege-iconbtn__icon ege-iconbtn__icon--' + icon)); }
     return button;
   }
 
@@ -5116,8 +5113,9 @@ EGE.cardsView = (function () {
      on Save. */
 
   function editButton(pc) {
-    var b = el('button', 'fb-btn fb-btn--sm ege-pcard__edit', 'Edit');
-    b.type = 'button';
+    /* A pencil, an icon button like the two beside it. */
+    var b = iconButton('ege-pcard__edit', null, 'Edit this card');
+    b.appendChild(EGE.icon('edit'));
     b.disabled = !pc.copies;
     if (!pc.copies) { b.title = 'Collect a ' + pc.player.first + ' card first.'; }
     b.addEventListener('click', function () { openCardEditor(pc); });
@@ -5215,7 +5213,7 @@ EGE.cardsView = (function () {
       img.src = photo;
     });
     pics.appendChild(circle);
-    var up = el('button', 'fb-btn fb-btn--sm', photo ? 'Change' : 'Upload');
+    var up = EGE.icon.add(el('button', 'fb-btn fb-btn--sm', photo ? 'Change' : 'Upload'), 'photo');
     up.type = 'button';
     var full = pc.seasonCard && !photo && seasonPhotosUp() >= SEASON_PHOTOS;
     up.disabled = state.photos === null || full;
@@ -5223,7 +5221,7 @@ EGE.cardsView = (function () {
     up.addEventListener('click', function () { choosePhoto(pc, d); });
     pics.appendChild(up);
     if (photo) {
-      var drop = el('button', 'fb-btn fb-btn--sm', 'Remove');
+      var drop = EGE.icon.add(el('button', 'fb-btn fb-btn--sm', 'Remove'), 'delete');
       drop.type = 'button';
       drop.addEventListener('click', function () {
         drop.disabled = true;
@@ -5257,12 +5255,12 @@ EGE.cardsView = (function () {
     side.appendChild(status);
 
     var actions = el('div', 'ege-rip__actions');
-    var reset = el('button', 'fb-btn', 'Reset');
+    var reset = EGE.icon.add(el('button', 'fb-btn', 'Reset'), 'refresh');
     reset.type = 'button';
     reset.addEventListener('click', function () {
       openCardEditor(pc, { nickname: '', avatar: null, show_name: true, show_face: true });
     });
-    var save = el('button', 'fb-btn fb-btn--primary', 'Save');
+    var save = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Save'), 'save');
     save.type = 'button';
     save.addEventListener('click', function () {
       var style = styleOf(pc, d);
@@ -5731,12 +5729,12 @@ EGE.cardsView = (function () {
       actions.appendChild(shareButtons(function () { return playerCardFace(look(), pc.earned, o.photo, o.style); },
         player.name + ' ' + sc.season + ' season card'));
       if (o.mine) {
-        var edit = el('button', 'fb-btn', 'Edit');
+        var edit = EGE.icon.add(el('button', 'fb-btn', 'Edit'), 'edit');
         edit.type = 'button';
         edit.addEventListener('click', function () { openCardEditor(pc); });
         actions.appendChild(edit);
       }
-      var done = el('button', 'fb-btn fb-btn--primary', 'Done');
+      var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Done'), 'check');
       done.type = 'button';
       done.addEventListener('click', closeRip);
       actions.appendChild(done);
@@ -5891,7 +5889,7 @@ EGE.cardsView = (function () {
   function seasonQuotesEl(who) {
     var box = el('div', 'ege-seasonshop__pick');
     var head = el('div', 'ege-seasonshop__head');
-    var back = el('button', 'fb-btn fb-btn--sm ege-seasonshop__back', '\u2039 Back');
+    var back = EGE.icon.label(el('button', 'fb-btn fb-btn--sm ege-seasonshop__back'), 'back', 'Back');
     back.type = 'button';
     back.setAttribute('aria-label', 'Back to the search');
     back.addEventListener('click', function () {
@@ -6014,10 +6012,12 @@ EGE.cardsView = (function () {
     stage.appendChild(track);
     box.appendChild(stage);
 
-    var prev = el('button', 'ege-pcarousel__arrow ege-pcarousel__arrow--prev', '‹');
+    var prev = el('button', 'ege-pcarousel__arrow ege-pcarousel__arrow--prev');
+    prev.appendChild(EGE.icon('prev'));
     prev.type = 'button';
     prev.setAttribute('aria-label', 'Previous card');
-    var next = el('button', 'ege-pcarousel__arrow ege-pcarousel__arrow--next', '›');
+    var next = el('button', 'ege-pcarousel__arrow ege-pcarousel__arrow--next');
+    next.appendChild(EGE.icon('next'));
     next.type = 'button';
     next.setAttribute('aria-label', 'Next card');
     box.appendChild(prev);
@@ -6410,7 +6410,7 @@ EGE.cardsView = (function () {
     stage.appendChild(shareButtons(function () { return teamCardFace(tc, earned); }, team.short + ' team card'));
 
     var actions = el('div', 'ege-rip__actions');
-    var done = el('button', 'fb-btn fb-btn--primary', 'Done');
+    var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Done'), 'check');
     done.type = 'button';
     done.addEventListener('click', closeRip);
     actions.appendChild(done);
@@ -6678,7 +6678,7 @@ EGE.cardsView = (function () {
       closeRip();
       if (opts.only) { openCardEditor(pc, opts.draft); } else { choosePhoto(pc, opts.draft); }
     });
-    var next = el('button', 'fb-btn fb-btn--primary', 'Crop');
+    var next = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Crop'), 'check');
     next.type = 'button';
     next.addEventListener('click', function () {
       var here = { cx: view.cx, cy: view.cy, z: view.z };
@@ -6741,7 +6741,7 @@ EGE.cardsView = (function () {
     stage.appendChild(status);
 
     var actions = el('div', 'ege-rip__actions');
-    var again = el('button', 'fb-btn', 'Crop again');
+    var again = EGE.icon.add(el('button', 'fb-btn', 'Crop again'), 'refresh');
     again.type = 'button';
     again.addEventListener('click', function () {
       loaded.keep = true;
@@ -6749,7 +6749,7 @@ EGE.cardsView = (function () {
       loaded.keep = false;
       cropPhoto(pc, loaded, view, { draft: draft, circleView: more.circleView });
     });
-    var keep = el('button', 'fb-btn fb-btn--primary', 'Use this photo');
+    var keep = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Use this photo'), 'check');
     keep.type = 'button';
     keep.addEventListener('click', function () {
       keep.disabled = true;
@@ -7037,7 +7037,7 @@ EGE.cardsView = (function () {
     if (!now) {
       panel.hidden = !state.loaded;
       go.disabled = true;
-      go.textContent = 'Spin';
+      EGE.icon.label(go, 'dice', 'Spin');
       resets.textContent = '';
       result.textContent = 'The daily spin could not be loaded. Run supabase/schema.sql to set it up, then reload.';
       spinReady = 0;
@@ -7059,7 +7059,7 @@ EGE.cardsView = (function () {
     var enough = EGE.cards.pullable(null).length >= EGE.cards.pack('pro').size;
     panel.hidden = false;
     go.disabled = !state.loaded || !enough;
-    go.textContent = 'Spin';
+    EGE.icon.label(go, 'dice', 'Spin');
     resets.textContent = enough ? 'Ready' : '';
     result.textContent = enough ? 'Your free spin is ready.' : 'The wheel opens once there are cards out.';
     spinReady = enough && state.loaded ? 1 : 0;
@@ -7071,7 +7071,7 @@ EGE.cardsView = (function () {
     if (state.spinning || go.disabled) { return; }
     state.spinning = true;
     go.disabled = true;
-    go.textContent = 'Spinning…';
+    EGE.icon.label(go, 'dice', 'Spinning…');
     byId('spinResult').textContent = '';
     say('', false);
 
@@ -7348,7 +7348,7 @@ EGE.cardsView = (function () {
     input.inputMode = 'numeric';
     priceLabel.appendChild(input);
     priceLabel.appendChild(gem());
-    var send = el('button', 'fb-btn fb-btn--primary', 'Put it up');
+    var send = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Put it up'), 'tag');
     send.type = 'button';
     foot.appendChild(summary);
     foot.appendChild(priceLabel);

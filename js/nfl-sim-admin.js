@@ -2431,7 +2431,7 @@ EGE.nflSimAdmin = (function () {
             card.appendChild(tx);
           }
           if (other) { card.appendChild(el('span', 'ege-tb__cardval', points(x.worth))); }
-          card.appendChild(el('span', 'ege-tb__x', '×'));
+          card.appendChild(el('span', 'ege-tb__x')).appendChild(EGE.icon('close'));
           card.addEventListener('click', function () { toggle(x.round ? side.picks : side.players, x.id); });
           cards.appendChild(card);
         });

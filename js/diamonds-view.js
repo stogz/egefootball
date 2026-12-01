@@ -655,7 +655,8 @@ EGE.diamondsView = (function () {
     var total = el('span', 'ege-dpop__total');
     total.appendChild(gems(part.total, true));
     head.appendChild(total);
-    var shut = el('button', 'fb-modal__close', '×');
+    var shut = el('button', 'fb-modal__close');
+    shut.appendChild(EGE.icon('close'));
     shut.type = 'button';
     shut.setAttribute('aria-label', 'Close');
     shut.addEventListener('click', closePop);
