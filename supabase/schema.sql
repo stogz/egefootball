@@ -1262,8 +1262,44 @@ begin
         raise exception 'Not an NFL card: %', v_card;
       end if;
     end loop;
-  elsif exists (select 1 from unnest(coalesce(p_cards, '{}')) as c where public.is_nfl_card_id(c)) then
+  elsif p_pack !~ '^(player|team):'
+        and exists (select 1 from unnest(coalesce(p_cards, '{}')) as c where public.is_nfl_card_id(c)) then
     raise exception 'NFL cards only come in the NFL Pack.';
+  end if;
+
+  -- A Season Card's Player Pack (Sam, 2026-12-01; data/player-packs.js):
+  -- 30 diamonds, five of one player's cards from one season,
+  -- player:{season}:{slug} -- one of the six's ('p:'/'h:') or an NFL
+  -- teammate's ('n:'/'nt:').
+  if p_pack ~ '^player:[0-9]{4}:[a-z0-9]+(-[a-z0-9]+)*$' then
+    v_price := 30;
+    v_size := 5;
+    foreach v_card in array coalesce(p_cards, '{}') loop
+      if split_part(v_card, ':', 1) not in ('p', 'h', 'n', 'nt')
+         or split_part(v_card, ':', 2) <> split_part(p_pack, ':', 2)
+         or split_part(v_card, ':', 3) <> split_part(p_pack, ':', 3) then
+        raise exception 'A Player Pack holds his cards from that season only: %', v_card;
+      end if;
+    end loop;
+  end if;
+
+  -- A Team Card's Team Pack (Sam, 2026-12-01): 25 diamonds, five NFL cards,
+  -- team:{KEY}. Which team each is the page decides, as it decides every
+  -- pack's cards.
+  if p_pack ~ '^team:[A-Z]{2,3}$' then
+    v_price := 25;
+    v_size := 5;
+    foreach v_card in array coalesce(p_cards, '{}') loop
+      if not public.is_nfl_card_id(v_card) then
+        raise exception 'A Team Pack holds NFL cards only: %', v_card;
+      end if;
+    end loop;
+  end if;
+
+  -- Either holds two games at most, plays for the rest (Sam: one or two).
+  if p_pack ~ '^(player|team):'
+     and (select count(*) from unnest(coalesce(p_cards, '{}')) as c where c ~ '^(p|n):') > 2 then
+    raise exception 'A % holds two games at most.', case when p_pack like 'team:%' then 'Team Pack' else 'Player Pack' end;
   end if;
 
   -- The Gold Rush Pack: 15 diamonds, four Gold Rush cards, and only while

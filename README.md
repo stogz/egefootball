@@ -3229,6 +3229,30 @@ Walker 2027 card pays his 2027 week 2 game in 2030 week 2, and again in
   a week in the Diamonds page's Season Cards pop-up for that week.
 - On the Players page they are the SEASON tab.
 
+### Player Packs and Team Packs (Sam, 2026-12-01)
+
+Bought off the card itself, not the Shop: the Streamline "Card Add" button
+(`icon/cardtabs/card-add.svg`) beside a Season Card's calendar, and beside a
+Team Card's cards button, on your own cards only. It opens the sealed pack
+with **Buy & Rip** and its price under it.
+
+- **Player Pack**: 30 diamonds, five of his cards from that Season Card's
+  season, the only cards that rank it up. One of the six's or an NFL
+  teammate's. Key `player:{season}:{slug}`.
+- **Team Pack**: 25 diamonds, five NFL cards of that team, any season, each
+  a card more on the Team Card. Key `team:{KEY}`.
+- Each holds one or two games (performances), plays for the rest, on the
+  standard odds with no floor; cards can repeat. A player or team with no
+  plays out has no pack (the button is greyed). Printed in the team's
+  colours with its mark, a Player Pack with his headshot.
+- data/player-packs.js builds them (`performances` in `rollPack`);
+  `open_card_pack()` charges 30 or 25, checks each card is his from that
+  season (or an NFL card) and refuses more than two games. Change both.
+- About how many Player Packs each rank of one of the six's Season Cards
+  takes from nothing (2031 cards, about 36-53 FPTS a pack): Uncommon 2,
+  Rare 4-5, Epic 8-9, Legendary 13-15, Mystic 20-23, Iconic 63-73. A Team
+  Card from nothing: Uncommon 2 Team Packs, Rare 5, Epic 10, Mystic 30.
+
 ### Today's Cards and the Market
 
 **Today's Cards**: six cards a day, the same six for everybody — one

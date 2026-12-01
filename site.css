@@ -14176,6 +14176,8 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
 /* The share button under a card (Sam's icon), and the calendar. */
 .ege-iconbtn__icon--share    { --icon: url("icon/cardtabs/share.png"); }
 .ege-iconbtn__icon--calendar { --icon: url("icon/cardtabs/calendar.png"); }
+/* Sam's Streamline "Card Add 1" (Bold), for a Season or Team Card's pack. */
+.ege-iconbtn__icon--card-add { --icon: url("icon/cardtabs/card-add.svg"); }
 .ege-cardshare { display: inline-flex; align-items: center; justify-content: center; }
 .ege-rip__stage > .ege-cardshare { align-self: center; border-color: var(--fb-cream); color: var(--fb-cream); background: transparent; }
 @media (hover: hover) { .ege-rip__stage > .ege-cardshare:hover { background: var(--fb-cream); color: var(--fb-ink); } }
@@ -14327,3 +14329,36 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
 .ege-editor__switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 320px; }
 .ege-editor__switchname { font-weight: 700; color: var(--fb-cream); }
 .ege-editor__switch .fb-switch { border-color: var(--fb-cream); }
+
+/* --- Player Packs and Team Packs ---------------------------------------------
+
+   A pack bought off a Season Card or a Team Card (Sam, 2026-12-01;
+   data/player-packs.js), printed in the team's colours, which the page sets
+   on it: --team, a lighter --teamHi, its second colour --teamLit, and
+   --deep for the bars. The team's mark big in the middle; a Player Pack has
+   his headshot over it, shoulders on the foot. */
+.ege-pack.ege-pack--focus {
+  --foil: linear-gradient(135deg, var(--deep) 0%, var(--team) 20%, var(--teamHi) 36%, var(--team) 52%,
+                          var(--teamLit) 68%, var(--team) 84%, var(--deep) 100%);
+  --pack-deep: var(--deep);
+  --pack-hi: var(--teamLit);
+}
+.ege-pack--focus .ege-pack__logo {
+  top: 16%;
+  max-width: 72cqw;
+  max-height: 46%;
+  filter: drop-shadow(0 0 1cqw rgba(255, 255, 255, .7)) drop-shadow(1.4cqw 1.8cqw 1.4cqw rgba(0, 0, 0, .45));
+}
+.ege-pack--teampack .ege-pack__logo { top: 18%; max-height: 52%; max-width: 80cqw; }
+.ege-pack--teampack .ege-pack__name { top: auto; bottom: 16%; font-size: 19cqw; }
+.ege-pack--playerpack .ege-pack__logo { opacity: .55; }
+.ege-pack--focus .ege-pack__player {
+  top: auto;
+  bottom: 9%;
+  height: auto;
+  width: 112cqw;
+}
+.ege-pack--playerpack.ege-pack--cover .ege-pack__name { bottom: 13%; font-size: 17cqw; }
+
+/* Buy & Rip under a pack bought off its card, until it is torn. */
+.ege-rip__actions > .ege-rip__buy { display: inline-flex; align-items: center; gap: 4px; }
