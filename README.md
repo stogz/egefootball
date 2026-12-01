@@ -2191,10 +2191,11 @@ number on it comes from what was paid, never a sum done again:
     same white as the six: **Team Cards** (`tc-{team}-w{week}`), **Season
     Cards** (`nsc-{card season}-{slug}-w{week}`, the six's included) and
     the **NFL Player Cards** that paid before they were taken out
-    (`npc-w{week}`). Each row has the three best paid as overlapping
-    circles the six's size, the best in front (a team's mark on its
-    colour, a Season Card's face the League page's way), and their names
-    under its own. Each opens a pop-up of that week's payments: each team's
+    (`npc-w{week}`). Each row has the three best paid in circles the six's
+    size, the best in front, and their names under its own: Team Cards'
+    marks on their colours, overlapping; Season Cards' circles (the team's
+    colour at 60%) side by side, with the portraits wider than them so
+    the portraits overlap and the circles don't (Sam, 2026-12-01). Each opens a pop-up of that week's payments: each team's
     win (score, rank) or each Season Card (its line, its rank). An NFL
     player's face needs the account's `nfl_season_cards`, read once a visit
     when a week on the page has one.

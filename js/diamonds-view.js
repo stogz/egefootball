@@ -17,7 +17,8 @@
      (each card's week, nsc-{card season}-{slug}-w{week}, the six's
      included) and, in the weeks they paid before they were taken out on
      2026-11-18, NFL Player Cards (npc-w{week}). A row looks like the
-     six's, with its three best paid as overlapping circles, and opens a
+     six's, with its three best paid in circles (Team Cards' overlapping,
+     Season Cards' side by side under overlapping portraits), and opens a
      pop-up of what made it up.
    - Bets: what the account's live bets have won and lost in all, a line of
      that running total one game at a time, and every game bet on with each
@@ -387,9 +388,9 @@ EGE.diamondsView = (function () {
     return link;
   }
 
-  /* A kind of card's circles, the six's size, overlapping, the best paid
-     in front (Sam, 2026-12-01): a Team Card's mark on its team's colour, a
-     Season Card's face the League page's way, the NFL shield. */
+  /* A kind of card's circles, the six's size, the best paid in front (Sam,
+     2026-12-01): a Team Card's mark on its team's colour, overlapping, the
+     NFL shield, and a Season Card's face (a seat, below). */
   function coin(src, color, className) {
     var round = el('span', 'ege-dstack__coin' + (className ? ' ' + className : ''));
     if (color) { round.style.background = color; }
@@ -403,17 +404,37 @@ EGE.diamondsView = (function () {
 
   function shieldCoin() { return coin('icon/packs/nfl-shield.webp', null, 'is-shield'); }
 
+  /* A Season Card's face in its row (Sam, 2026-12-01): its circle of the
+     team's colour at 60% beside the others, never under one, and the
+     portrait standing in it, wider than the circle, so the portraits
+     overlap while the circles don't. */
+  function seat(src, color) {
+    var wrap = el('span', 'ege-dstack__seat');
+    var ground = el('span', 'ege-dstack__ground');
+    var rgb = rgbOf(color);
+    if (rgb) { ground.style.background = 'rgba(' + rgb.join(', ') + ', .6)'; }
+    wrap.appendChild(ground);
+    var img = el('img', 'ege-dstack__portrait');
+    img.src = src;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.addEventListener('error', function () { img.remove(); }, { once: true });
+    wrap.appendChild(img);
+    return wrap;
+  }
+
   function seasonCoin(card) {
     var six = EGE.playerBySlug(card.slug);
     if (six) {
       var team = sixTeam(six, card.season, 18);
-      return roundFace(six.headshot, team && team.color, null);
+      return seat(six.headshot, team && team.color);
     }
     var held = state.seasonFaces && state.seasonFaces[card.season + ':' + card.slug];
     if (!held || !held.espn || !EGE.espnHeadshot) { return shieldCoin(); }
     var nfl = held.team && EGE.nfl && EGE.nfl.teams[held.team];
-    return roundFace(EGE.espnHeadshot(held.espn, false, 96, 70), nfl ? nfl.color : null, null);
+    return seat(EGE.espnHeadshot(held.espn, false, 96, 70), nfl ? nfl.color : null);
   }
+
 
   function lastName(name) {
     var parts = String(name || '').trim().split(/\s+/);
@@ -455,10 +476,11 @@ EGE.diamondsView = (function () {
     var line = el('button', 'ege-dgame ege-dcard');
     line.type = 'button';
     var who = payers(kind, part);
-    var stack = el('span', 'ege-dstack');
+    var stack = el('span', 'ege-dstack' + (kind === 'season' ? ' ege-dstack--seats' : ''));
     who.slice(0, 3).forEach(function (one, i) {
       var circle = one.circle();
-      circle.style.zIndex = String(3 - i);
+      var portrait = circle.querySelector('.ege-dstack__portrait');
+      (portrait || circle).style.zIndex = String(3 - i);
       stack.appendChild(circle);
     });
     line.appendChild(stack);
