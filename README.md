@@ -2187,12 +2187,17 @@ number on it comes from what was paid, never a sum done again:
     PYDS, 3 PTDS, 0 INT") and what he paid the account: his own game
     (`game-w{week}`, only ever its own player) and the bonus its Player
     Card on him paid (`pc-{slug}-w{week}`). A row opens that game.
-  - **Cards** under them, a row for each kind that paid that week: **Team
-    Cards** (`tc-{team}-w{week}`, with the teams' marks), **Season Cards**
-    (`nsc-{card season}-{slug}-w{week}`, the six's included) and the **NFL
-    Player Cards** that paid before they were taken out (`npc-w{week}`).
-    Each opens a pop-up of that week's payments: each team's win (score,
-    rank) or each Season Card (its line, its rank).
+  - **Cards** under them, a row for each kind that paid that week, on the
+    same white as the six: **Team Cards** (`tc-{team}-w{week}`), **Season
+    Cards** (`nsc-{card season}-{slug}-w{week}`, the six's included) and
+    the **NFL Player Cards** that paid before they were taken out
+    (`npc-w{week}`). Each row has the three best paid as overlapping
+    circles the six's size, the best in front (a team's mark on its
+    colour, a Season Card's face the League page's way), and their names
+    under its own. Each opens a pop-up of that week's payments: each team's
+    win (score, rank) or each Season Card (its line, its rank). An NFL
+    player's face needs the account's `nfl_season_cards`, read once a visit
+    when a week on the page has one.
 - **Bets**: every live bet settled, from `live_bet_log`. The head has what
   bets have won and lost in all, a line under it climbs and falls with that
   running total one game at a time (hover or touch a game for it), and

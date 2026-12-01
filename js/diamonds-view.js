@@ -16,8 +16,9 @@
      Cards (each win, tc-{team}-w{week}, data/team-cards.js), Season Cards
      (each card's week, nsc-{card season}-{slug}-w{week}, the six's
      included) and, in the weeks they paid before they were taken out on
-     2026-11-18, NFL Player Cards (npc-w{week}). A row opens a pop-up of
-     what made it up.
+     2026-11-18, NFL Player Cards (npc-w{week}). A row looks like the
+     six's, with its three best paid as overlapping circles, and opens a
+     pop-up of what made it up.
    - Bets: what the account's live bets have won and lost in all, a line of
      that running total one game at a time, and every game bet on with each
      bet's stake and what it came to (live_bet_log, which keeps a bet after
@@ -55,7 +56,7 @@ EGE.diamondsView = (function () {
     othersShown: OTHERS_AT_A_TIME,
     failed: false,
     pop: null,          /* the open pop-up: { kind: 'team' | 'season' | 'nfl', season, week } */
-    seasonFaces: null   /* { 'season:slug': nfl_season_cards row }, read the first time a Season Cards pop-up opens */
+    seasonFaces: null   /* { 'season:slug': nfl_season_cards row }, read once a week on the page has an NFL player's Season Card */
   };
 
   function el(tag, className, text) {
@@ -386,36 +387,89 @@ EGE.diamondsView = (function () {
     return link;
   }
 
-  /* A kind of card's row in a week, opening its pop-up: Team Cards with
-     the marks of the teams that won, Season Cards with the calendar, the
-     old NFL Player Cards with the shield. */
+  /* A kind of card's circles, the six's size, overlapping, the best paid
+     in front (Sam, 2026-12-01): a Team Card's mark on its team's colour, a
+     Season Card's face the League page's way, the NFL shield. */
+  function coin(src, color, className) {
+    var round = el('span', 'ege-dstack__coin' + (className ? ' ' + className : ''));
+    if (color) { round.style.background = color; }
+    var img = el('img');
+    img.src = src;
+    img.alt = '';
+    img.loading = 'lazy';
+    round.appendChild(img);
+    return round;
+  }
+
+  function shieldCoin() { return coin('icon/packs/nfl-shield.webp', null, 'is-shield'); }
+
+  function seasonCoin(card) {
+    var six = EGE.playerBySlug(card.slug);
+    if (six) {
+      var team = sixTeam(six, card.season, 18);
+      return roundFace(six.headshot, team && team.color, null);
+    }
+    var held = state.seasonFaces && state.seasonFaces[card.season + ':' + card.slug];
+    if (!held || !held.espn || !EGE.espnHeadshot) { return shieldCoin(); }
+    var nfl = held.team && EGE.nfl && EGE.nfl.teams[held.team];
+    return roundFace(EGE.espnHeadshot(held.espn, false, 96, 70), nfl ? nfl.color : null, null);
+  }
+
+  function lastName(name) {
+    var parts = String(name || '').trim().split(/\s+/);
+    return parts.length > 1 ? parts.slice(1).join(' ') : parts[0] || '';
+  }
+
+  /* Who paid, best first: [{ circle, name }]. */
+  function payers(kind, part) {
+    if (kind === 'team') {
+      var pay = {};
+      var keys = [];
+      part.rows.forEach(function (row) {
+        if (!(row.team in pay)) { pay[row.team] = 0; keys.push(row.team); }
+        pay[row.team] += row.diamonds;
+      });
+      keys.sort(function (x, y) { return pay[y] - pay[x]; });
+      return keys.map(function (key) {
+        var t = EGE.teamCards.teamOf(key);
+        return { circle: function () { return coin(t.logo || 'icon/packs/nfl-shield.webp', t.color); }, name: t.short };
+      });
+    }
+    if (kind === 'season') {
+      return part.rows.slice().sort(function (x, y) { return y.diamonds - x.diamonds; }).map(function (row) {
+        var six = EGE.playerBySlug(row.card.slug);
+        var said = seasonNote(row.note);
+        return {
+          circle: function () { return seasonCoin(row.card); },
+          name: lastName(six ? six.name : said ? said.name : row.card.slug)
+        };
+      });
+    }
+    var note = part.rows.length === 1 ? /: (.+)$/.exec(String(part.rows[0].note || '')) : null;
+    return [{ circle: shieldCoin, name: note ? note[1] : '' }];
+  }
+
+  /* A kind of card in a week, the way the six are: its circles, its name,
+     who paid under it, what it paid; a button, for its pop-up. */
   function cardLine(kind, part, box) {
     var line = el('button', 'ege-dgame ege-dcard');
     line.type = 'button';
-    var art = el('span', 'ege-dcard__art');
-    if (kind === 'team') {
-      var teams = [];
-      part.rows.forEach(function (row) { if (teams.indexOf(row.team) === -1) { teams.push(row.team); } });
-      teams.slice(0, 3).forEach(function (key) {
-        var t = EGE.teamCards.teamOf(key);
-        var coin = el('span', 'ege-dcard__coin');
-        coin.style.background = t.color;
-        var img = el('img');
-        img.src = t.logo || 'icon/packs/nfl-shield.webp';
-        img.alt = '';
-        coin.appendChild(img);
-        art.appendChild(coin);
-      });
-    } else {
-      var img = el('img', 'ege-dcard__icon');
-      img.src = kind === 'season' ? 'icon/cardtabs/calendar.png' : 'icon/packs/nfl-shield.webp';
-      img.alt = '';
-      art.appendChild(img);
-    }
-    line.appendChild(art);
+    var who = payers(kind, part);
+    var stack = el('span', 'ege-dstack');
+    who.slice(0, 3).forEach(function (one, i) {
+      var circle = one.circle();
+      circle.style.zIndex = String(3 - i);
+      stack.appendChild(circle);
+    });
+    line.appendChild(stack);
     var name = kind === 'team' ? 'Team Cards' : kind === 'season' ? 'Season Cards' : 'NFL Player Cards';
     var text = el('span', 'ege-dgame__text');
     text.appendChild(el('span', 'ege-dgame__name', name));
+    var names = who.map(function (one) { return one.name; }).filter(Boolean);
+    if (names.length) {
+      text.appendChild(el('span', 'ege-dsix__line',
+        names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '')));
+    }
     line.appendChild(text);
     line.appendChild(paidCell(part.total));
     line.setAttribute('aria-label', name + ', week ' + box.week + ' ' + box.season + ': ' + part.total +
@@ -423,6 +477,7 @@ EGE.diamondsView = (function () {
     line.addEventListener('click', function () { openPop({ kind: kind, season: box.season, week: box.week }); });
     return line;
   }
+
 
   /* The name a week goes by: its round in the playoffs where the six's
      games say one, else its number. */
@@ -598,19 +653,6 @@ EGE.diamondsView = (function () {
     popBack.appendChild(box2);
     body.scrollTop = keepScroll;
     if (fresh) { box2.focus({ preventScroll: true }); }
-
-    /* An NFL player's Season Card shows his face once the account's
-       Season Cards are read: once a visit. */
-    if (spec.kind === 'season' && !state.seasonFaces && EGE.cardStore && EGE.cardStore.seasonCards &&
-        part.rows.some(function (row) { return !EGE.playerBySlug(row.card.slug); })) {
-      state.seasonFaces = {};
-      var email = state.email;
-      EGE.cardStore.seasonCards(email).then(function (rows) {
-        if (state.email !== email) { return; }
-        (rows || []).forEach(function (row) { state.seasonFaces[row.season + ':' + row.slug] = row; });
-        if (state.pop && state.pop.kind === 'season') { openPop(state.pop); }
-      });
-    }
   }
 
   /* --- bets ------------------------------------------------------------------- */
@@ -866,6 +908,23 @@ EGE.diamondsView = (function () {
     byId('diamondsBetsMore').hidden = games.length <= state.betsShown;
   }
 
+  /* An NFL player's Season Card shows his face once the account's Season
+     Cards are read: once a visit, when a week on the page has one. */
+  function loadSeasonFaces(weeks) {
+    if (state.seasonFaces || !EGE.cardStore || !EGE.cardStore.seasonCards) { return; }
+    var need = weeks.some(function (box) {
+      return box.cards.rows.some(function (row) { return !EGE.playerBySlug(row.card.slug); });
+    });
+    if (!need) { return; }
+    state.seasonFaces = {};
+    var email = state.email;
+    EGE.cardStore.seasonCards(email).then(function (rows) {
+      if (state.email !== email) { return; }
+      (rows || []).forEach(function (row) { state.seasonFaces[row.season + ':' + row.slug] = row; });
+      draw();
+    });
+  }
+
   /* --- the page ---------------------------------------------------------------- */
 
   function draw() {
@@ -888,6 +947,7 @@ EGE.diamondsView = (function () {
 
     var weeks = weeksFrom(state.history.awards, EGE.auth.currentPlayer());
     weeks.slice(0, state.shown).forEach(function (box) { games.appendChild(weekBox(box)); });
+    loadSeasonFaces(weeks.slice(0, state.shown));
     empty.hidden = weeks.length > 0;
     empty.textContent = 'No games have paid you diamonds yet.';
     more.hidden = weeks.length <= state.shown;

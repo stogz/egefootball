@@ -11734,41 +11734,36 @@ html.ege-noscroll body { overflow: hidden; }
 }
 .ege-dgame__paid.is-none { color: var(--fb-muted); opacity: .6; }
 
-/* A kind of card in a week: its mark in an ink square, its name, what it
-   paid; a button, for its pop-up. */
+/* A kind of card in a week, a row like the six's on the same white (Sam,
+   2026-12-01): up to three circles the six's size, overlapping, the best
+   paid in front, each ringed in white; a button, for its pop-up. */
 .ege-dcard {
   width: 100%;
   border: 0;
-  background: var(--fb-tint-wash);
+  background: none;
   font: inherit;
   text-align: left;
   color: inherit;
   cursor: pointer;
 }
-/* A solid line between the six and the cards. */
-.ege-dgame.ege-dsix + .ege-dcard { border-top: var(--fb-border-thin) solid var(--fb-ink); }
-@media (hover: hover) { .ege-dcard:hover { background: #ffe9d9; } }
 .ege-dcard:focus-visible { outline: 3px solid var(--fb-accent); outline-offset: -3px; }
-.ege-dcard__art {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 48px;
-  height: 40px;
-  padding: 0 4px;
-  background: var(--fb-ink);
-}
-.ege-dcard__icon { width: 26px; height: 26px; object-fit: contain; }
-.ege-dcard__coin {
+.ege-dstack { display: flex; align-items: center; }
+.ege-dstack > * { position: relative; flex: none; }
+.ege-dstack > * + * { margin-left: -16px; }
+.ege-dstack .ege-teamchip__photo,
+.ege-dstack__coin { box-shadow: 0 0 0 2px #fff; }
+.ege-dstack__coin {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 2px solid var(--fb-ink);
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
   border-radius: 50% !important;
+  background: var(--fb-sand);
 }
-.ege-dcard__coin + .ege-dcard__coin { margin-left: -10px; }
-.ege-dcard__coin img { width: 20px; height: 20px; object-fit: contain; }
+.ege-dstack__coin img { width: 70%; height: 70%; object-fit: contain; }
+.ege-dstack__coin.is-shield { background: #013369; }
+.ege-dstack__coin.is-shield img { width: 60%; height: 60%; }
 
 /* The pop-up behind a week's card row: the head in ink with what and when
    and the total, then the payments, scrolling inside. */
@@ -12005,7 +12000,8 @@ html.ege-dpop-open body { overflow: hidden; }
   .ege-topperf__face.ege-dsix__face.is-small { width: 34px; height: 34px; }
   .ege-dsix__face .ege-topperf__logo.ege-game__logo { width: 18px; height: 18px; }
   .ege-dsix__face.is-small .ege-topperf__logo.ege-game__logo { width: 15px; height: 15px; }
-  .ege-dcard__art { min-width: 42px; height: 36px; }
+  .ege-dstack__coin { width: 42px; height: 42px; }
+  .ege-dstack > * + * { margin-left: -14px; }
   .ege-dpop-back { align-items: end; padding: max(40px, env(safe-area-inset-top)) 0 0; }
   .ege-dpop { width: 100%; max-height: 88vh; max-height: 88dvh; border-width: 4px 0 0; box-shadow: none; }
   .ege-dpop__body { padding-bottom: env(safe-area-inset-bottom); }
