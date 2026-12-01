@@ -3245,7 +3245,8 @@ with **Buy & Rip** and its price under it.
   standard odds with no floor; cards can repeat. A player or team with no
   plays out has no pack (the button is greyed). Printed in the team's
   colours, with a circle in the middle on the colour at 60%: his headshot
-  on a Player Pack (no team mark), the team's mark on a Team Pack.
+  on a Player Pack (no team mark, no shadow); a Team Pack has the team's mark
+  on its own, no circle.
 - Three Player Packs a day at most, of anybody, the day turning over at
   7:00 AM Central (`perDay` in data/player-packs.js and `open_card_pack()`).
   Past that, or short of diamonds, the button shows the sealed pack with why

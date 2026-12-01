@@ -14335,9 +14335,9 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
    A pack bought off a Season Card or a Team Card (Sam, 2026-12-01;
    data/player-packs.js), printed in the team's colours, which the page sets
    on it: --team, a lighter --teamHi, its second colour --teamLit, --deep
-   for the bars and --badge, the colour at 60% on white. In the middle a
-   circle on --badge with a white ring (Sam): his headshot cropped round
-   on a Player Pack, the team's mark on a Team Pack. */
+   for the bars and --badge, the colour at 60% on white. In the middle his
+   headshot cropped round on --badge with a white ring (Sam), flat, no
+   shadow; on a Team Pack the team's mark on its own, big, no circle. */
 .ege-pack.ege-pack--focus {
   --foil: linear-gradient(135deg, var(--deep) 0%, var(--team) 20%, var(--teamHi) 36%, var(--team) 52%,
                           var(--teamLit) 68%, var(--team) 84%, var(--deep) 100%);
@@ -14356,7 +14356,6 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
   border: 2cqw solid #fff;
   border-radius: 50% !important;   /* the site squares every corner */
   background: var(--badge, #f4efe6);
-  box-shadow: 0 0 0 .7cqw var(--deep), 1.6cqw 2.2cqw 2cqw rgba(0, 0, 0, .45);
   pointer-events: none;
   user-select: none;
 }
@@ -14368,6 +14367,15 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
   padding: 12%;
   box-sizing: border-box;
 }
+/* A Team Pack's mark: no circle, filling where the circle was, a little
+   bigger than it was inside it (Sam, 2026-12-01). */
+.ege-pack__badge:not(.ege-pack__badge--face) {
+  width: 74cqw;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.ege-pack__badge:not(.ege-pack__badge--face) img { padding: 0; }
 /* A face fills the circle, the top of the photo kept. */
 .ege-pack__badge--face img {
   object-fit: cover;
