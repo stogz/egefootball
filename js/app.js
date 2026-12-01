@@ -168,7 +168,8 @@
     var text = el('div', 'ege-card__text');
     text.appendChild(el('h3', 'ege-card__name', player.name));
     text.appendChild(schoolLine(player));
-    text.appendChild(el('span', 'ege-card__go', 'View player →'));
+    var go = text.appendChild(el('span', 'ege-card__go', 'View player'));
+    go.appendChild(EGE.icon('go'));
     body.appendChild(text);
 
     var box = overallBox(EGE.overallFor(player), 'ege-ovrbox--card');
@@ -253,7 +254,7 @@
       toTeam.href = '#teams/' + EGE.teamSlug(teamKey);
       toTeam.title = 'See ' + EGE.teams[teamKey].school + '\u2019s team page';
       toTeam.appendChild(line);
-      toTeam.appendChild(el('span', 'ege-school__go', '\u2192'));
+      toTeam.appendChild(el('span', 'ege-school__go')).appendChild(EGE.icon('go'));
       toTeam.addEventListener('click', function () { teamsPicked = season; });
       school.appendChild(toTeam);
     } else {
@@ -903,7 +904,7 @@
       applied.appendChild(sticker);
       if (peelable) {
         sticker.appendChild(el('span', 'ege-sticker__hatch'));
-        sticker.appendChild(el('span', 'ege-sticker__x', '\u00d7'));
+        sticker.appendChild(el('span', 'ege-sticker__x')).appendChild(EGE.icon('close'));
         applied.addEventListener('click', function () {
           /* First tap on a touch screen only arms it. */
           if (touch && armedSticker !== applied) {
@@ -1068,7 +1069,8 @@
 
     inner.appendChild(wagerPicker(player, game, wagers));
 
-    var close = el('button', 'ege-drawer__close', '\u00d7');
+    var close = el('button', 'ege-drawer__close');
+    close.appendChild(EGE.icon('close'));
     close.type = 'button';
     close.title = 'Close';
     close.setAttribute('aria-label', 'Close your stickers');
@@ -2718,9 +2720,9 @@
     rows.appendChild(tr);
     if (!admin) { return rows; }
     var cell = el('td', 'num');
-    var edit = el('button', 'fb-btn ege-payroll__edit', 'Edit');
+    var edit = EGE.icon.label(el('button', 'fb-btn fb-btn--sm ege-payroll__edit'), 'edit', '',
+      'Edit ' + p.name + '’s contract');
     edit.type = 'button';
-    edit.setAttribute('aria-label', 'Edit ' + p.name + '’s contract');
     cell.appendChild(edit);
     tr.appendChild(cell);
     var open = null;
@@ -2754,7 +2756,7 @@
     var problem = el('p', 'ege-note ege-note--error');
     problem.hidden = true;
     var buttons = el('div', 'fb-row fb-row--wrap');
-    var save = el('button', 'fb-btn fb-btn--primary', 'Save');
+    var save = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Save'), 'save');
     save.type = 'button';
     var back = el('button', 'fb-btn', 'Cancel');
     back.type = 'button';
@@ -2871,7 +2873,7 @@
           who.appendChild(el('span', 'ege-falist__meta', [fa.pos, fa.ovr, 'age ' + fa.age, moneyText(fa.ask)].join(' · ')));
           item.appendChild(who);
           if (fa.fit) { item.appendChild(starsEl(fa.fit.stars, 'Fit in ' + fa.fit.scheme)); }
-          var sign = el('button', 'fb-btn ege-falist__sign', 'Sign');
+          var sign = EGE.icon.add(el('button', 'fb-btn ege-falist__sign', 'Sign'), 'contract');
           sign.type = 'button';
           sign.setAttribute('aria-label', 'Sign ' + fa.name);
           sign.addEventListener('click', function () {
@@ -2914,7 +2916,7 @@
     var now = admin.edits.playerOn(EGE.nflSimAdmin.peek() || admin.league, row.team, sim.name, sim.pos);
     if (!now) { return; }
     now.name = row.name;
-    var edit = el('button', 'fb-btn ege-person__edit', 'Edit');
+    var edit = EGE.icon.add(el('button', 'fb-btn ege-person__edit', 'Edit'), 'edit');
     edit.type = 'button';
     tools.appendChild(edit);
     edit.addEventListener('click', function () {
@@ -2969,7 +2971,7 @@
       var problem = el('p', 'ege-note ege-note--error');
       problem.hidden = true;
       var buttons = el('div', 'fb-row fb-row--wrap');
-      var save = el('button', 'fb-btn fb-btn--primary', 'Save');
+      var save = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Save'), 'save');
       save.type = 'button';
       var cancel = el('button', 'fb-btn', 'Cancel');
       cancel.type = 'button';
@@ -3052,12 +3054,12 @@
      { admin, team, season }. */
   function tradeFinder(panel, tools, at, none, find) {
     var admin = at.admin;
-    var button = el('button', 'fb-btn ege-person__edit', 'Find trades');
+    var button = EGE.icon.add(el('button', 'fb-btn ege-person__edit', 'Find trades'), 'trade');
     button.type = 'button';
     tools.appendChild(button);
     /* Beside Find trades, not with the trades: a button taken out of the
        page as it is pressed reads as a press outside the pop-up. */
-    var again = el('button', 'fb-btn ege-person__edit', 'Refresh');
+    var again = EGE.icon.add(el('button', 'fb-btn ege-person__edit', 'Refresh'), 'refresh');
     again.type = 'button';
     again.hidden = true;
     tools.appendChild(again);
@@ -4096,17 +4098,18 @@
   function personBar(onPick) {
     var bar = el('div', 'ege-person__bar');
     var seasons = el('div', 'ege-seasonbar ege-person__years');
-    function button(cls, text, label) {
-      var node = el('button', 'fb-btn fb-btn--inverse ege-seasonbar__step' + (cls ? ' ' + cls : ''), text);
+    function button(cls, icon, label) {
+      var node = el('button', 'fb-btn fb-btn--inverse ege-seasonbar__step' + (cls ? ' ' + cls : ''));
       node.type = 'button';
+      node.appendChild(EGE.icon(icon));
       node.setAttribute('aria-label', label);
       return node;
     }
-    var prev = button(null, '‹', 'Previous season');
+    var prev = button(null, 'prev', 'Previous season');
     var pick = el('select', 'fb-select ege-seasonbar__pick');
     pick.setAttribute('aria-label', 'Season');
-    var next = button(null, '›', 'Next season');
-    var close = button('ege-person__close', '×', 'Close');
+    var next = button(null, 'next', 'Next season');
+    var close = button('ege-person__close', 'close', 'Close');
     seasons.appendChild(prev);
     seasons.appendChild(pick);
     seasons.appendChild(next);
@@ -4280,6 +4283,7 @@
         to.appendChild(mark);
       }
       to.appendChild(el('span', null, team.name));
+      to.appendChild(EGE.icon('go'));
       who.appendChild(to);
     } else {
       who.appendChild(el('span', 'ege-person__team', row.freeAgent ? 'Free Agent' : row.retired ? 'Retired' : ''));
@@ -4411,7 +4415,8 @@
     var more = part();
 
     if (row.player) {
-      var go = el('a', 'fb-btn fb-btn--primary ege-person__go', row.player.first + '’s page →');
+      var go = el('a', 'fb-btn fb-btn--primary ege-person__go', row.player.first + '’s page');
+      go.appendChild(EGE.icon('go'));
       go.href = '#' + row.player.slug;
       go.addEventListener('click', function () { EGE.cardsView.closeOverlay(); });
       more.appendChild(go);
@@ -4599,7 +4604,8 @@
       faces.appendChild(who);
     });
     text.appendChild(faces);
-    text.appendChild(el('span', 'ege-card__go', 'View team →'));
+    var go = text.appendChild(el('span', 'ege-card__go', 'View team'));
+    go.appendChild(EGE.icon('go'));
     body.appendChild(text);
     card.appendChild(body);
     return card;
@@ -5343,7 +5349,7 @@
       people.slice(0, searchShown).forEach(function (x) { list.appendChild(searchPlayerLine(x.hit, season, sort)); });
       searchResults.appendChild(list);
       if (people.length > searchShown) {
-        var more = el('button', 'fb-btn fb-btn--inverse fb-btn--sm ege-search__more', 'Show more');
+        var more = EGE.icon.add(el('button', 'fb-btn fb-btn--inverse fb-btn--sm ege-search__more', 'Show more'), 'down');
         more.type = 'button';
         more.addEventListener('click', function () {
           searchShown += SEARCH_PAGE;
@@ -5813,7 +5819,7 @@
         top.appendChild(el('span', null, 'No. 1 ' + row.name));
         text.appendChild(top);
       }
-      tile.appendChild(el('span', 'ege-catalog__go'));
+      tile.appendChild(el('span', 'ege-catalog__go')).appendChild(EGE.icon('next'));
       draftYearsBox.appendChild(tile);
     });
     if (!got.years.length) { draftYearsBox.appendChild(el('p', 'ege-note ege-league__note', 'No drafts yet.')); }
@@ -6555,7 +6561,7 @@
     leagueTitle.textContent = on.title;
     leagueBack.hidden = page === 'home';
     leagueBack.href = page === 'draft' ? '#league/draft' : '#league';
-    leagueBack.textContent = page === 'draft' ? 'All Drafts' : 'League';
+    EGE.icon.label(leagueBack, 'back', page === 'draft' ? 'All Drafts' : 'League');
     document.title = on.title;
   }
 
@@ -9880,7 +9886,7 @@
     }
 
     if (options.admin) {
-      var remove = el('button', 'fb-btn fb-btn--ghost', 'Remove');
+      var remove = EGE.icon.add(el('button', 'fb-btn fb-btn--ghost', 'Remove'), 'delete');
       remove.type = 'button';
       remove.addEventListener('click', function () {
         remove.disabled = true;
@@ -10161,7 +10167,7 @@
     /* Only what was changed is written. Saving a credit balance must not put
        back a diamond number that a game has paid into since the page was
        drawn, and the other way round. */
-    var save = el('button', 'fb-btn fb-btn--primary', 'Save');
+    var save = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Save'), 'save');
     save.type = 'button';
     save.addEventListener('click', function () {
       var jobs = [];
@@ -10203,7 +10209,7 @@
     });
     awarder.appendChild(reason);
 
-    var pay = el('button', 'fb-btn', 'Award');
+    var pay = EGE.icon.add(el('button', 'fb-btn', 'Award'), 'coins');
     pay.type = 'button';
     pay.addEventListener('click', function () {
       var parts = reason.value.split('|');
@@ -10250,7 +10256,7 @@
     granter.appendChild(qbPick);
     granter.appendChild(levels);
 
-    var give = el('button', 'fb-btn', 'Grant');
+    var give = EGE.icon.add(el('button', 'fb-btn', 'Grant'), 'gift');
     give.type = 'button';
     give.addEventListener('click', function () {
       give.disabled = true;
@@ -10499,7 +10505,7 @@
 
       var action = el('td', 'num');
       if (published) {
-        var pull = el('button', 'fb-btn fb-btn--sm', 'Pull back');
+        var pull = EGE.icon.add(el('button', 'fb-btn fb-btn--sm', 'Pull back'), 'close');
         pull.type = 'button';
         pull.addEventListener('click', function () {
           pull.disabled = true;
@@ -10510,7 +10516,7 @@
         });
         action.appendChild(pull);
 
-        var again = el('button', 'fb-btn fb-btn--sm', 'Post again');
+        var again = EGE.icon.add(el('button', 'fb-btn fb-btn--sm', 'Post again'), 'post');
         again.type = 'button';
         again.title = 'Send the Discord message again without changing anything. ' +
           'When only one league\u2019s went out, just the other one.';
@@ -10524,7 +10530,7 @@
         });
         action.appendChild(again);
       } else {
-        var publish = el('button', 'fb-btn fb-btn--sm fb-btn--primary', 'Publish');
+        var publish = EGE.icon.add(el('button', 'fb-btn fb-btn--sm fb-btn--primary', 'Publish'), 'post');
         publish.type = 'button';
         publish.disabled = !filled;
         publish.title = filled
@@ -11137,7 +11143,9 @@
       name.appendChild(el('strong', null, row.player.name));
       tr.appendChild(name);
       tr.appendChild(el('td', 'num', String(row.attributes)));
-      tr.appendChild(el('td', 'num', row.points ? '+' + row.points : '0'));
+      /* Regression takes points away, so a minus shows as one, not +-. */
+      tr.appendChild(el('td', 'num', row.points > 0 ? '+' + row.points
+        : row.points < 0 ? '\u2212' + Math.abs(row.points) : '0'));
       tr.appendChild(el('td', 'num', row.overall === null ? TBD : String(row.overall)));
       body.appendChild(tr);
     });
@@ -11712,7 +11720,7 @@
     authPassword.autocomplete = creating ? 'new-password' : 'current-password';
     document.getElementById('passwordLabel').textContent =
       creating ? 'Choose a password' : 'Password';
-    authSubmit.textContent = creating ? 'Set Password' : 'Sign In';
+    EGE.icon.label(authSubmit, creating ? 'lock' : 'login', creating ? 'Set Password' : 'Sign In');
     authLead.textContent = lead || '';
     authLead.hidden = !lead;
   }
@@ -11858,7 +11866,7 @@
 
   function showSignedOutNav() {
     loginBtn.className = 'fb-btn fb-btn--inverse';
-    loginBtn.textContent = 'Log In';
+    EGE.icon.label(loginBtn, 'login', 'Log In');
     loginBtn.removeAttribute('title');
     loginBtn.setAttribute('aria-label', 'Open the player portal');
     document.getElementById('navShop').hidden = true;

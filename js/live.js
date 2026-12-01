@@ -1714,7 +1714,8 @@ EGE.liveView = (function () {
       : m.kind === 'td' ? pick.pos + ' · ' + team(pick.t).name : team(pick.t).name));
     head.appendChild(words);
     head.appendChild(el('span', 'ege-cast__x', times(pick.x)));
-    var shut = el('button', 'fb-modal__close ege-cast__sheetclose', '×');
+    var shut = el('button', 'fb-modal__close ege-cast__sheetclose');
+    shut.appendChild(EGE.icon('close'));
     shut.type = 'button';
     shut.setAttribute('aria-label', 'Close');
     shut.addEventListener('click', function () { if (!slip.busy) { closeSlip(); redrawBets(); } });
@@ -1759,7 +1760,7 @@ EGE.liveView = (function () {
     var edit = Boolean(slip.edit && heldBet(m.id));
     var actions = el('div', 'ege-cast__sheetactions' + (edit ? ' ege-cast__sheetactions--edit' : ''));
     if (edit) {
-      var off = el('button', 'fb-btn ege-cast__remove', slip.busy === 'remove' ? 'Removing…' : 'Remove');
+      var off = EGE.icon.add(el('button', 'fb-btn ege-cast__remove', slip.busy === 'remove' ? 'Removing…' : 'Remove'), 'delete');
       off.type = 'button';
       off.disabled = Boolean(slip.busy);
       off.addEventListener('click', function () { removeBet(m); });
@@ -2048,7 +2049,7 @@ EGE.liveView = (function () {
       var claim = el('a', 'ege-cast__gamepack');
       claim.href = '#cards/shop';
       claim.appendChild(el('span', null, 'Game Pack won'));
-      claim.appendChild(el('span', 'ege-cast__gamepackgo', 'Open it in the Shop \u203a'));
+      claim.appendChild(el('span', 'ege-cast__gamepackgo', 'Open it in the Shop')).appendChild(EGE.icon('next'));
       box.appendChild(claim);
     }
     if (drafted) { box.appendChild(drafted); }
@@ -2169,7 +2170,7 @@ EGE.liveView = (function () {
   function drawSchedule(bar) {
     var set = typeof game.kickoff === 'number';
     if (!game.setting) {
-      var open = el('button', 'fb-btn fb-btn--sm', 'Schedule');
+      var open = EGE.icon.add(el('button', 'fb-btn fb-btn--sm', 'Schedule'), 'time');
       open.type = 'button';
       open.addEventListener('click', function () {
         confirming = '';
@@ -2203,7 +2204,8 @@ EGE.liveView = (function () {
       clear.addEventListener('click', function () { scheduleKickoff(null); });
       form.appendChild(clear);
     }
-    var shut = el('button', 'fb-btn fb-btn--sm ege-cast__schedule-x', '\u00d7');
+    var shut = el('button', 'fb-btn fb-btn--sm ege-iconly ege-cast__schedule-x');
+    shut.appendChild(EGE.icon('close'));
     shut.type = 'button';
     shut.setAttribute('aria-label', 'Close');
     shut.addEventListener('click', function () { game.setting = null; game.error = null; draw(); });
@@ -2223,9 +2225,10 @@ EGE.liveView = (function () {
     var bar = el('div', 'ege-cast__controls');
     var state = phaseNow();
     /* `sure`: what the button says on the second click it waits for. */
-    function btn(label, action, sure) {
+    function btn(label, action, sure, icon) {
       var b = el('button', 'fb-btn fb-btn--sm' + (confirming === action ? ' fb-btn--primary' : ''),
         confirming === action ? sure : label);
+      if (icon) { EGE.icon.add(b, icon); }
       b.type = 'button';
       b.addEventListener('click', function () {
         if (sure && confirming !== action) { confirming = action; draw(); return; }
@@ -2237,14 +2240,16 @@ EGE.liveView = (function () {
     /* Waiting: only an admin's kickoff starts it (Sam, 2026-11-04), now
        or at the time Schedule sets (Sam, 2026-11-14). */
     if (pregame()) {
-      btn('Kick off', 'kickoff', game.test ? null : 'Kick off now');
+      btn('Kick off', 'kickoff', game.test ? null : 'Kick off now', 'play');
       bar.firstChild.classList.add('fb-btn--primary');
       drawSchedule(bar);
       if (!game.test) { btn('Cancel', 'cancel', 'Cancel for good'); }
     } else {
-      if (state !== 'final') { btn(game.paused ? 'Resume' : 'Pause', game.paused ? 'resume' : 'pause'); }
-      btn('Restart', 'restart', game.test ? null : 'Restart from kickoff');
-      if (state !== 'final') { btn('End', 'end', game.test ? null : 'End it now'); }
+      if (state !== 'final') {
+        btn(game.paused ? 'Resume' : 'Pause', game.paused ? 'resume' : 'pause', null, game.paused ? 'play' : 'pause');
+      }
+      btn('Restart', 'restart', game.test ? null : 'Restart from kickoff', 'refresh');
+      if (state !== 'final') { btn('End', 'end', game.test ? null : 'End it now', 'stop'); }
       if (!game.test) { btn('Cancel', 'cancel', 'Cancel for good'); }
     }
     if (game.test) {

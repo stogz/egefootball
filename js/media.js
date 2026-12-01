@@ -377,7 +377,7 @@ EGE.mediaView = (function () {
       var foot = el('div', 'ege-pfpcrop__foot');
       var cancel = el('button', 'fb-btn', 'Cancel');
       cancel.type = 'button';
-      var done = el('button', 'fb-btn fb-btn--primary', 'Done');
+      var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Done'), 'check');
       done.type = 'button';
       done.disabled = true;
       foot.appendChild(cancel);
@@ -1377,7 +1377,7 @@ EGE.mediaView = (function () {
 
     var foot = el('div', 'ege-acctedit__foot');
     if (account && account.kind === 'alt') {
-      var del = el('button', 'fb-btn ege-acctedit__delete', 'Delete');
+      var del = EGE.icon.add(el('button', 'fb-btn ege-acctedit__delete', 'Delete'), 'delete');
       del.type = 'button';
       del.addEventListener('click', function () {
         del.disabled = true;
@@ -1392,7 +1392,7 @@ EGE.mediaView = (function () {
     var back = el('button', 'fb-btn', 'Cancel');
     back.type = 'button';
     back.addEventListener('click', renderMenu);
-    var save = el('button', 'fb-btn fb-btn--primary', 'Save');
+    var save = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Save'), 'save');
     save.type = 'submit';
     foot.appendChild(back);
     foot.appendChild(save);
