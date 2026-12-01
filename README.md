@@ -4524,6 +4524,23 @@ Built so far:
   no longer jumps as Safari's toolbar slides, and the portal, the crop menu,
   the sticker drawer and the bet sheet kept clear of the notch and home
   indicator, scrolling inside themselves with the page held still.
+- `js/icons.js` — every icon a control wears (Sam, 2026-12-01: "use
+  streamline icons to simplify buttons"), one family across the site:
+  Streamline's free Ultimate set in its Bold style, the family of the Card
+  Add icon on the Player and Team Packs. It is the first thing in `<body>`
+  and puts each icon in the page once as a `<symbol>`; markup draws one with
+  `<svg class="ege-i"><use href="#i-edit"></use></svg>`, a script with
+  `EGE.icon('edit')`, and `EGE.icon.label(button, 'save', 'Save')` /
+  `EGE.icon.add(button, 'save')` put one in front of a button's words. They
+  fill with `currentColor`, so an icon is the colour of its words. The rules
+  it keeps: an icon leads the words on a button that does something (Save,
+  Done, Remove, Download); Cancel and a price have none; a row of small
+  buttons under a card is icons alone, named by `aria-label` and `title`;
+  every pop-up's close, every season arrow, every way back and every fold is
+  the same icon everywhere. Sam's own pictures are not icons and stay his:
+  the Cards bar's five, the Shop's items, the share and calendar buttons
+  under a card, the Media bird. The legend at the top of the file says what
+  each icon is for; a new one is added there from the same set, Bold.
 - `data/games.js` — how everything else gets at those games, and the one place
   that decides what "played" means.
 - `data/offers.js` — who has offered whom, each school's sticker colour
@@ -4692,6 +4709,9 @@ not modified; page-specific styles go in `site.css`:
 - `organic-styles.css` — the Organic design-system stylesheet `style.css` builds
   on.
 - `headshot/` — the six player headshots.
+- `js/icons.js` — the icons, from Streamline (https://www.streamlinehq.com),
+  free Ultimate set, Bold, licensed CC BY 4.0: this line is the credit the
+  licence asks for.
 
 Conventions the kit expects: state is a class (`.is-active`, `.is-selected`,
 `.is-sorted`, `.is-on`), and every border is square — the reset forces
