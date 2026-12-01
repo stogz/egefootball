@@ -863,10 +863,10 @@
     <!-- ===== diamonds ================================================= -->
     <!-- Where the signed-in player's diamonds came from, opened from the
          diamond balance in the nav (Sam, 2026-10-20; laid out again
-         2026-12-01): a tile for each of the six with all they have paid,
-         a tile each for Team Cards, Season Cards and the rest, each opening
-         a pop-up of every payment, and the live bets won and lost. Drawn
-         by js/diamonds-view.js. -->
+         2026-12-01): a box a week with what each of the six paid (his
+         face, his line, the diamonds) and then each other card, the live
+         bets won and lost, and the holos, sets and market sales. Drawn by
+         js/diamonds-view.js. -->
     <section id="view-diamonds" hidden>
 
       <header class="fb-hero fb-hero--centred">
@@ -892,18 +892,16 @@
 
         <div class="fb-panel">
           <div class="fb-panel__head">
-            <h3>All-Time Earnings</h3>
+            <h3>Earnings</h3>
             <div class="ege-ovr ege-ovr--head ege-ovr--diamonds">
               <span class="ege-ovr__label">Diamonds</span>
               <span class="ege-ovr__value" id="diamondsBalance">&mdash;</span>
             </div>
           </div>
-          <div class="fb-panel__body fb-stack">
-            <span class="fb-eyebrow" id="diamondsSixLabel" hidden>The Six</span>
-            <div class="ege-dtiles ege-dtiles--six" id="diamondsSix"></div>
-            <span class="fb-eyebrow ege-dtiles__label" id="diamondsCardsLabel" hidden>Cards</span>
-            <div class="ege-dtiles ege-dtiles--cards" id="diamondsCards"></div>
+          <div class="fb-panel__body fb-stack fb-stack--lg">
+            <div class="ege-dgames" id="diamondsGames"></div>
             <p class="fb-meta" id="diamondsEmpty" hidden></p>
+            <button class="fb-btn ege-dgames__more" id="diamondsMore" type="button" hidden>Show more</button>
           </div>
         </div>
 
@@ -919,6 +917,18 @@
             <div class="ege-dgames" id="diamondsBets"></div>
             <p class="fb-meta" id="diamondsBetsEmpty" hidden>No bets settled yet.</p>
             <button class="fb-btn ege-dgames__more" id="diamondsBetsMore" type="button" hidden>Show more</button>
+          </div>
+        </div>
+
+        <!-- Holos made, sets completed and cards sold on the market. -->
+        <div class="fb-panel ege-section-gap" id="diamondsOtherPanel" hidden>
+          <div class="fb-panel__head">
+            <h3>Other Earnings</h3>
+            <span class="fb-meta" id="diamondsOtherMeta"></span>
+          </div>
+          <div class="fb-panel__body fb-stack fb-stack--lg">
+            <ul class="ege-dothers" id="diamondsOthers"></ul>
+            <button class="fb-btn ege-dgames__more" id="diamondsOtherMore" type="button" hidden>Show more</button>
           </div>
         </div>
 

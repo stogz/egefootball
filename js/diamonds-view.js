@@ -4,29 +4,31 @@
    signed-in player's diamonds came from.
 
    Laid out the way Sam asked on 2026-12-01:
-   - The six on top, a tile each with everything that player has paid this
-     account, every season: their own games (game-w{week} in
-     diamond_awards, only ever the account's own player) and the bonuses a
-     Player Card on them paid (pc-{slug}-w{week}).
-   - Under them the cards, each one tile for the lot: Team Cards (every win
-     one paid, tc-{team}-w{week}, data/team-cards.js), Season Cards (every
-     week one paid, nsc-{card season}-{slug}-w{week}, the six's included),
-     the NFL Player Cards that paid before they were taken out on
-     2026-11-18 (npc-w{week}), only while there are any, and Other: the
-     holos made (card_merges.diamonds), the Library and event sets
-     completed (each claim's reward) and the cards sold on the market (each
-     sale's price), only while there is any.
-   - Any tile opens a pop-up with every payment behind its total, a season
-     at a time, newest first. A game row in a player's opens that game in
-     their game log.
-   - Bets, under it all: what the account's live bets have won and lost in
-     all, a line of that running total one game at a time, and every game
-     bet on with each bet's stake and what it came to (live_bet_log, which
-     keeps a bet after its game is taken off).
+   - Earnings, a box a week, newest first, six at a time with Show more.
+     The six on top, every one of them who played that week, the most
+     paid first: his face on the League page's way (a circle on his team's
+     colour at 60%, the team's mark at its foot), his name, his line the
+     way the League page's Top Performers put it ("142 YDS, 2 TDS, 6 REC")
+     and what he paid the account that week: its own game (game-w{week} in
+     diamond_awards, only ever its own player) and its Player Card on him
+     (pc-{slug}-w{week}) together.
+   - Under them every other card that paid that week, one row each: Team
+     Cards (each win, tc-{team}-w{week}, data/team-cards.js), Season Cards
+     (each card's week, nsc-{card season}-{slug}-w{week}, the six's
+     included) and, in the weeks they paid before they were taken out on
+     2026-11-18, NFL Player Cards (npc-w{week}). A row opens a pop-up of
+     what made it up.
+   - Bets: what the account's live bets have won and lost in all, a line of
+     that running total one game at a time, and every game bet on with each
+     bet's stake and what it came to (live_bet_log, which keeps a bet after
+     its game is taken off).
+   - Other Earnings: the holos made (card_merges.diamonds), the Library and
+     event sets completed (each claim's reward) and the cards sold on the
+     market (each sale's price), newest first.
 
    Nothing here is worked out again from the season files: it is what the
-   ledger says was paid. The season files only put a score, an opponent and
-   a booster beside a game.
+   ledger says was paid. The season files only put a line, a team and a
+   score beside it.
 
    Signed-in players only, like the shop. js/app.js routes #diamonds here and
    calls render().
@@ -40,16 +42,20 @@ window.EGE = window.EGE || {};
 EGE.diamondsView = (function () {
   'use strict';
 
+  var WEEKS_AT_A_TIME = 6;
   var GAMES_AT_A_TIME = 4;
+  var OTHERS_AT_A_TIME = 10;
 
   var state = {
     email: null,        /* whose page was last drawn */
     history: null,      /* { awards, merges, sets, eventSets, sales, bets } from EGE.wallet.diamondHistory */
     balance: null,
+    shown: WEEKS_AT_A_TIME,
     betsShown: GAMES_AT_A_TIME,
+    othersShown: OTHERS_AT_A_TIME,
     failed: false,
-    pop: null,          /* the tile whose pop-up is open: a six slug, 'team', 'season', 'nfl' or 'other' */
-    seasonFaces: null   /* { 'season:slug': nfl_season_cards row }, read the first time Season Cards opens */
+    pop: null,          /* the open pop-up: { kind: 'team' | 'season' | 'nfl', season, week } */
+    seasonFaces: null   /* { 'season:slug': nfl_season_cards row }, read the first time a Season Cards pop-up opens */
   };
 
   function el(tag, className, text) {
@@ -86,6 +92,12 @@ EGE.diamondsView = (function () {
     return img;
   }
 
+  function paidCell(n) {
+    var paid = el('span', 'ege-dgame__paid' + (n ? '' : ' is-none'));
+    paid.appendChild(gems(n, true));
+    return paid;
+  }
+
   /* --- reading the ledger --------------------------------------------------- */
 
   /* The rank a Player Card bonus was paid at, out of its note ("Rare Sam
@@ -111,16 +123,12 @@ EGE.diamondsView = (function () {
     return { rank: rank, name: name, season: Number(m[2]), week: Number(m[3]), how: m[4] };
   }
 
-  /* Every award sorted to the tile it belongs to: { six: { slug: { own,
-     card, total, games: [{ season, week, game, own, card, rank }] } },
-     team, season, nfl: { total, rows: [{ season, week, award }] } }. A game
-     the account's own player played with their own Player Card on them is
-     one row with both. */
-  function ledger(awards, me) {
-    var out = { six: {}, team: { total: 0, rows: [] }, season: { total: 0, rows: [] },
-                nfl: { total: 0, rows: [] } };
-    EGE.players.forEach(function (p) { out.six[p.slug] = { own: 0, card: 0, total: 0, games: [], byWeek: {} }; });
-
+  /* The awards a week at a time, newest first: [{ season, week, total,
+     six: { slug: { own, card, rank } }, team, season, nfl: { total, rows:
+     [{ season, week, team, card, diamonds, note }] } }]. The account's own
+     game and its Player Card on its own player are one player's pay. */
+  function weeksFrom(awards, me) {
+    var byWeek = {};
     awards.forEach(function (a) {
       var paid = Number(a.diamonds) || 0;
       if (!(paid > 0)) { return; }
@@ -130,43 +138,32 @@ EGE.diamondsView = (function () {
       var npc = /^npc-w(\d+)$/.exec(a.award_key);
       var nsc = /^nsc-(\d{4})-(.+)-w(\d+)$/.exec(a.award_key);
       var tc = EGE.teamCards ? EGE.teamCards.awardOf(a.award_key) : null;
+      var player = own ? me : pc ? EGE.playerBySlug(pc[1]) : null;
+      if ((own || pc) && !player) { return; }
+      if (!own && !pc && !tc && !nsc && !npc) { return; }
 
-      if (own || pc) {
-        var player = own ? me : EGE.playerBySlug(pc[1]);
-        var six = player && out.six[player.slug];
-        if (!six) { return; }
-        var week = Number(own ? own[1] : pc[2]);
-        var key = season + ':' + week;
-        var row = six.byWeek[key];
-        if (!row) {
-          row = six.byWeek[key] = { season: season, week: week, game: EGE.gameInWeek(player, week, season),
-                                    own: 0, card: 0, rank: null };
-          six.games.push(row);
-        }
-        if (own) { row.own += paid; six.own += paid; }
-        else { row.card += paid; six.card += paid; row.rank = rankIn(a.note); }
-        six.total += paid;
+      var week = Number(own ? own[1] : pc ? pc[2] : tc ? tc.week : nsc ? nsc[3] : npc[1]);
+      var key = season + ':' + week;
+      var box = byWeek[key] || (byWeek[key] = {
+        season: season, week: week, total: 0, six: {},
+        team: { total: 0, rows: [] }, cards: { total: 0, rows: [] }, nfl: { total: 0, rows: [] }
+      });
+      box.total += paid;
+      if (player) {
+        var mine = box.six[player.slug] || (box.six[player.slug] = { own: 0, card: 0, rank: null });
+        if (own) { mine.own += paid; } else { mine.card += paid; mine.rank = rankIn(a.note); }
         return;
       }
-      var into = tc ? out.team : nsc ? out.season : npc ? out.nfl : null;
-      if (!into) { return; }
+      var into = tc ? box.team : nsc ? box.cards : box.nfl;
       into.total += paid;
       into.rows.push({
-        season: season,
-        week: Number(tc ? tc.week : nsc ? nsc[3] : npc[1]),
-        team: tc ? tc.team : null,
+        season: season, week: week, team: tc ? tc.team : null,
         card: nsc ? { season: Number(nsc[1]), slug: nsc[2] } : null,
-        diamonds: paid,
-        note: a.note
+        diamonds: paid, note: a.note
       });
     });
-
-    function newest(a, b) { return b.season - a.season || b.week - a.week; }
-    Object.keys(out.six).forEach(function (slug) { out.six[slug].games.sort(newest); });
-    out.team.rows.sort(newest);
-    out.season.rows.sort(newest);
-    out.nfl.rows.sort(newest);
-    return out;
+    return Object.keys(byWeek).map(function (k) { return byWeek[k]; })
+      .sort(function (a, b) { return b.season - a.season || b.week - a.week; });
   }
 
   /* --- everything else that paid ------------------------------------------- */
@@ -220,7 +217,7 @@ EGE.diamondsView = (function () {
   }
 
   function day(at) {
-    return at ? new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+    return at ? new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
   }
 
   /* Which game a card is of, in a few words. */
@@ -229,166 +226,18 @@ EGE.diamondsView = (function () {
       (card.kind === 'play' ? 'play' : card.kind === 'reward' ? 'event card' : 'performance');
   }
 
-  /* --- the rows in a pop-up ---------------------------------------------------- */
-
-  function result(game) {
-    if (!game || !EGE.hasResult(game)) { return ''; }
-    var r = game.result;
-    var mark = r.teamScore > r.opponentScore ? 'W' : r.teamScore < r.opponentScore ? 'L' : 'T';
-    return mark + ' ' + r.teamScore + '–' + r.opponentScore + ' ';
-  }
-
-  function versus(game) {
-    return (game.home || game.neutral ? 'vs ' : 'at ') + game.opponent;
-  }
-
-  function paidCell(n) {
-    var paid = el('span', 'ege-dgame__paid');
-    paid.appendChild(gems(n, true));
-    return paid;
-  }
-
-  function weekBadge(week) {
-    var badge = el('span', 'ege-dpop__wk');
-    badge.appendChild(el('span', 'ege-dpop__wklabel', 'Wk'));
-    badge.appendChild(el('span', 'ege-dpop__wknum', String(week)));
-    return badge;
-  }
-
-  function rankLine(rank, words) {
-    var why = el('span', 'ege-dgame__why');
-    if (rank) {
-      var pip = el('span', 'ege-dgame__pip', '◆');
-      pip.style.color = rank.color;
-      why.appendChild(pip);
-    }
-    why.appendChild(document.createTextNode(words));
-    return why;
-  }
-
-  /* One game of one of the six: the week, the score, why it paid (their own
-     game and their Player Card, each with its share when it paid both),
-     and what. Opens the game in their game log. */
-  function sixRow(player, row) {
-    var game = row.game;
-    var link = el('a', 'ege-dgame');
-    link.href = '#' + player.slug;
-    link.title = 'Open ' + player.first + '’s game log at this game';
-    link.addEventListener('click', function (e) {
-      e.preventDefault();
-      closePop();
-      EGE.goToGame(player.slug, row.season, game ? game.week : row.week);
-    });
-    link.appendChild(weekBadge(row.week));
-
-    var text = el('span', 'ege-dgame__text');
-    var top = el('span', 'ege-dgame__top');
-    top.appendChild(el('span', 'ege-dgame__name', game && game.opponent ? result(game) + versus(game) : 'Week ' + row.week));
-    text.appendChild(top);
-
-    var both = row.own > 0 && row.card > 0;
-    if (row.own) {
-      var bits = ['Your game'];
-      if (game && game.stats) { bits.push(points(EGE.economy.fantasyPoints(game.stats)) + ' FPTS'); }
-      var booster = game && EGE.boosterOn ? EGE.boosterOn(player, game) : null;
-      if (booster) { bits.push(booster.name); }
-      if (game && EGE.economy.playoffBoosted(row.season, game.playoff)) {
-        bits.push('Playoff ' + EGE.economy.PLAYOFF_DIAMONDS + 'x');
-      }
-      var mine = el('span', 'ege-dgame__why', bits.join(' · '));
-      if (both) { mine.appendChild(document.createTextNode(' · ')); mine.appendChild(gems(row.own, true)); }
-      text.appendChild(mine);
-    }
-    if (row.card) {
-      var rank = row.rank ? EGE.cards.playerRank(row.rank) : null;
-      var why = rankLine(rank, (rank ? rank.name + ' ' : '') + 'Player Card' +
-        (rank && rank.bonus ? ' · +' + Math.round(rank.bonus * 1000) / 10 + '%' : ''));
-      if (both) { why.appendChild(document.createTextNode(' · ')); why.appendChild(gems(row.card, true)); }
-      text.appendChild(why);
-    }
-    link.appendChild(text);
-    link.appendChild(paidCell(row.own + row.card));
-    return link;
-  }
-
-  /* A Team Card's win, out of its award's note ("Epic PIT Team Card, week
-     5: won 31-17 v BAL"): the score and who, and the rank it paid at. */
-  var TEAM_NOTE = /^(?:.*: )?(\S+) [A-Z]+ Team Card, week \d+: won (\d+)-(\d+) v ([A-Z]+)( at the playoff 2x)?$/;
-
-  function teamRow(row) {
-    var team = EGE.teamCards.teamOf(row.team);
-    var line = el('div', 'ege-dgame ege-dgame--nfl ege-dgame--team');
-    var mark = face(team.logo || 'icon/packs/nfl-shield.webp');
-    mark.style.background = team.color;
-    line.appendChild(mark);
-    var text = el('span', 'ege-dgame__text');
-    var top = el('span', 'ege-dgame__top');
-    top.appendChild(el('span', 'ege-dgame__name', team.short));
-    var m = TEAM_NOTE.exec(String(row.note || ''));
-    top.appendChild(el('span', 'ege-dgame__score', 'Week ' + row.week +
-      (m ? ' · W ' + m[2] + '–' + m[3] + ' vs ' + (EGE.nfl.city(m[4]) || m[4]) : '')));
-    text.appendChild(top);
-    var rank = m ? EGE.teamCards.rankInfo(m[1].toLowerCase()) : null;
-    text.appendChild(rankLine(rank, (rank ? rank.name + ' ' : '') + 'Team Card' + (m && m[5] ? ' · Playoff 2x' : '')));
-    line.appendChild(text);
-    line.appendChild(paidCell(row.diamonds));
-    return line;
-  }
-
-  /* A Season Card's face: one of the six's own headshot, an NFL player's
-     ESPN one once the account's Season Cards are read, the NFL shield
-     until then (or where ESPN has none). */
-  function seasonFace(card) {
-    var six = EGE.playerBySlug(card.slug);
-    if (six) { return face(six.headshot); }
-    var held = state.seasonFaces && state.seasonFaces[card.season + ':' + card.slug];
-    var shield = 'icon/packs/nfl-shield.webp';
-    var img = face(held && held.espn && EGE.espnHeadshot ? EGE.espnHeadshot(held.espn, false, 96, 70) : shield,
-                   held && held.espn ? '' : 'ege-dgame__face--shield');
-    if (held && held.team && EGE.nfl && EGE.nfl.teams[held.team]) { img.style.background = EGE.nfl.teams[held.team].color; }
-    img.addEventListener('error', function () {
-      img.src = shield;
-      img.classList.add('ege-dgame__face--shield');
-      img.style.background = '';
-    }, { once: true });
-    return img;
-  }
-
-  function seasonRow(row) {
-    var said = seasonNote(row.note);
-    var line = el('div', 'ege-dgame');
-    line.appendChild(seasonFace(row.card));
-    var text = el('span', 'ege-dgame__text');
-    var top = el('span', 'ege-dgame__top');
-    var six = EGE.playerBySlug(row.card.slug);
-    top.appendChild(el('span', 'ege-dgame__name', six ? six.name : said ? said.name : row.card.slug));
-    top.appendChild(el('span', 'ege-dgame__score', row.card.season + ' card · Week ' + row.week));
-    text.appendChild(top);
-    text.appendChild(rankLine(said && said.rank, said
-      ? (said.rank ? said.rank.name + ' · ' : '') + said.how.replace(/, /g, ' · ')
-      : 'Season Card'));
-    line.appendChild(text);
-    line.appendChild(paidCell(row.diamonds));
-    return line;
-  }
-
-  /* A week's NFL Player Cards ("NFL Player Cards, week 4: 3 teammates"). */
-  function nflRow(row) {
-    var line = el('div', 'ege-dgame ege-dgame--nfl');
-    line.appendChild(face('icon/packs/nfl-shield.webp'));
-    var text = el('span', 'ege-dgame__text');
-    var top = el('span', 'ege-dgame__top');
-    top.appendChild(el('span', 'ege-dgame__name', 'Week ' + row.week));
-    text.appendChild(top);
-    var said = /: (.+)$/.exec(String(row.note || ''));
-    if (said) { text.appendChild(el('span', 'ege-dgame__why', said[1])); }
-    line.appendChild(text);
-    line.appendChild(paidCell(row.diamonds));
-    return line;
+  /* "Holos 14 · Sets 32 · Market 40", leaving out what has paid nothing. */
+  function othersSplit(items) {
+    var sum = { holo: 0, set: 0, sale: 0 };
+    items.forEach(function (item) { sum[item.kind] += item.diamonds; });
+    return [['Holos', sum.holo], ['Sets', sum.set], ['Market', sum.sale]]
+      .filter(function (one) { return one[1] > 0; })
+      .map(function (one) { return one[0] + ' ' + one[1]; })
+      .join(' · ');
   }
 
   function otherRow(item) {
-    var row = el('div', 'ege-dgame ege-dother');
+    var row = el('li', 'ege-dgame ege-dother');
     var card = item.card;
     var rarityKey = card ? card.rarity : item.rarity;
     var pip = el('span', 'ege-dother__pip', '◆');
@@ -431,78 +280,253 @@ EGE.diamondsView = (function () {
     return row;
   }
 
-  /* --- the tiles ------------------------------------------------------------- */
+  /* --- a week ----------------------------------------------------------------- */
 
-  /* The tiles under the six, each with what it adds up to and what draws
-     its pop-up: Team Cards and Season Cards always, the old NFL Player
-     Cards and Other only once they have paid something. */
-  function cardTiles(data, others) {
-    var otherTotal = others.reduce(function (n, item) { return n + item.diamonds; }, 0);
-    var teams = {};
-    data.team.rows.forEach(function (row) { teams[row.team] = (teams[row.team] || 0) + row.diamonds; });
-    var topTeams = Object.keys(teams).sort(function (a, b) { return teams[b] - teams[a]; }).slice(0, 3);
-    var tiles = [
-      { key: 'team', name: 'Team Cards', total: data.team.total,
-        icons: topTeams.length ? topTeams.map(function (k) { return EGE.teamCards.teamOf(k); }) : null,
-        icon: 'icon/packs/nfl-shield.webp' },
-      { key: 'season', name: 'Season Cards', total: data.season.total, icon: 'icon/cardtabs/calendar.png' }
-    ];
-    if (data.nfl.total > 0) {
-      tiles.push({ key: 'nfl', name: 'NFL Player Cards', total: data.nfl.total, icon: 'icon/packs/nfl-shield.webp' });
-    }
-    if (otherTotal > 0) {
-      tiles.push({ key: 'other', name: 'Holos, Sets & Market', total: otherTotal, gem: true });
-    }
-    return tiles;
+  function rgbOf(hex) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
   }
 
-  function sixTile(player, six) {
-    var tile = el('button', 'ege-dtile ege-dtile--six');
-    tile.type = 'button';
-    tile.setAttribute('aria-label', player.name + ': ' + six.total + ' diamonds. Open every game');
-    tile.appendChild(face(player.headshot, 'ege-dtile__face'));
-    tile.appendChild(el('span', 'ege-dtile__name', player.first));
-    var total = el('span', 'ege-dtile__total');
-    total.appendChild(gems(six.total));
-    tile.appendChild(total);
-    tile.addEventListener('click', function () { openPop(player.slug); });
-    return tile;
+  /* The team one of the six played for that week: { color, logo }, an NFL
+     team's from EGE.nfl, a college's from its own entry. */
+  function sixTeam(player, season, week) {
+    var team = EGE.teamFor ? EGE.teamFor(player, season, week) : null;
+    if (!team) { return null; }
+    var key = EGE.nfl && EGE.nfl.keyByName ? EGE.nfl.keyByName(team.school) : null;
+    var nfl = key ? EGE.nfl.teams[key] : null;
+    return {
+      color: nfl ? nfl.color : team.color || team.ground || null,
+      logo: (EGE.logoFor && EGE.logoFor(nfl ? nfl.name : team.school)) || team.logo || null
+    };
   }
 
-  function cardTile(t) {
-    var tile = el('button', 'ege-dtile ege-dtile--card');
-    tile.type = 'button';
-    tile.setAttribute('aria-label', t.name + ': ' + t.total + ' diamonds. Open every payment');
-    var art = el('span', 'ege-dtile__art');
-    if (t.icons) {
-      art.classList.add('ege-dtile__art--teams');
-      t.icons.forEach(function (team) {
-        var coin = el('span', 'ege-dtile__coin');
-        coin.style.background = team.color;
-        var img = el('img', '');
-        img.src = team.logo || 'icon/packs/nfl-shield.webp';
+  /* His face as the League page draws one (Sam, 2026-12-01): his headshot
+     cut to a circle on his team's colour at 60%, no outline, the team's
+     mark at its foot. */
+  /* A face the way the League page draws one (Sam, 2026-12-01): the
+     headshot in a circle of the team's colour at 60%, the team's mark at
+     its bottom right. `small` is a bet's or a pop-up row's size. A photo
+     that will not load leaves the circle and the mark. */
+  function roundFace(src, color, logo, small) {
+    var wrap = el('span', 'ege-topperf__face ege-dsix__face' + (small ? ' is-small' : ''));
+    var round = el('span', 'ege-teamchip__photo');
+    var rgb = rgbOf(color);
+    if (rgb) {
+      round.style.background = 'rgba(' + rgb.join(', ') + ', .6)';
+      round.classList.add('has-ground');
+    }
+    var img = el('img');
+    img.src = src;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.addEventListener('error', function () { img.remove(); }, { once: true });
+    round.appendChild(img);
+    wrap.appendChild(round);
+    if (logo) {
+      var mark = el('img', 'ege-game__logo ege-topperf__logo');
+      mark.src = logo;
+      mark.alt = '';
+      mark.loading = 'lazy';
+      mark.addEventListener('error', function () { mark.remove(); }, { once: true });
+      wrap.appendChild(mark);
+    }
+    return wrap;
+  }
+
+  function sixFace(player, team, small) {
+    return roundFace(player.headshot, team && team.color, team && team.logo, small);
+  }
+
+  /* His numbers the way the League page's Top Performers put them (Sam,
+     2026-11-10): a quarterback's "339 PYDS, 3 PTDS, 0 INT" (his rushing
+     scores in place of the picks when there are more of them), anybody
+     else's "142 YDS, 2 TDS, 6 REC". */
+  function statLine(player, stats) {
+    var s = stats || {};
+    var n = function (v) { return Number(v) || 0; };
+    if (player.position === 'QB') {
+      var last = n(s.rushingTd) && n(s.rushingTd) >= n(s.interceptions)
+        ? n(s.rushingTd) + ' RUTD' : n(s.interceptions) + ' INT';
+      return n(s.passingYards) + ' PYDS, ' + n(s.passingTd) + ' PTDS, ' + last;
+    }
+    return (n(s.rushingYards) + n(s.receivingYards)) + ' YDS, ' + (n(s.rushingTd) + n(s.receivingTd)) + ' TDS, ' +
+      n(s.receptions) + ' REC';
+  }
+
+  /* The six's rows in a week: every one of them who played it, and any
+     who paid without (none should), the most paid first, the site's
+     order on a tie. */
+  function sixRows(box) {
+    return EGE.players.map(function (player, i) {
+      var game = EGE.gameInWeek(player, box.week, box.season);
+      var played = Boolean(game && EGE.hasResult(game) && !game.injured && game.stats);
+      var pay = box.six[player.slug] || { own: 0, card: 0, rank: null };
+      return { player: player, game: played ? game : null, pay: pay, total: pay.own + pay.card, i: i };
+    }).filter(function (row) { return row.game || row.total > 0; })
+      .sort(function (a, b) { return b.total - a.total || a.i - b.i; });
+  }
+
+  /* One of the six in a week: his face, his name, his line, and what he
+     paid. Opens his game log at that game. */
+  function sixLine(row, box) {
+    var player = row.player;
+    var link = el('a', 'ege-dgame ege-dsix');
+    link.href = '#' + player.slug;
+    link.title = 'Open ' + player.first + '’s game log at this game';
+    link.addEventListener('click', function (e) {
+      e.preventDefault();
+      EGE.goToGame(player.slug, box.season, box.week);
+    });
+    link.appendChild(sixFace(player, sixTeam(player, box.season, box.week)));
+    var text = el('span', 'ege-dgame__text');
+    text.appendChild(el('span', 'ege-dgame__name', player.name));
+    text.appendChild(el('span', 'ege-dsix__line', row.game ? statLine(player, row.game.stats) : 'Did not play'));
+    link.appendChild(text);
+    link.appendChild(paidCell(row.total));
+    return link;
+  }
+
+  /* A kind of card's row in a week, opening its pop-up: Team Cards with
+     the marks of the teams that won, Season Cards with the calendar, the
+     old NFL Player Cards with the shield. */
+  function cardLine(kind, part, box) {
+    var line = el('button', 'ege-dgame ege-dcard');
+    line.type = 'button';
+    var art = el('span', 'ege-dcard__art');
+    if (kind === 'team') {
+      var teams = [];
+      part.rows.forEach(function (row) { if (teams.indexOf(row.team) === -1) { teams.push(row.team); } });
+      teams.slice(0, 3).forEach(function (key) {
+        var t = EGE.teamCards.teamOf(key);
+        var coin = el('span', 'ege-dcard__coin');
+        coin.style.background = t.color;
+        var img = el('img');
+        img.src = t.logo || 'icon/packs/nfl-shield.webp';
         img.alt = '';
         coin.appendChild(img);
         art.appendChild(coin);
       });
-    } else if (t.gem) {
-      art.classList.add('ege-dtile__art--gem');
-      art.appendChild(el('span', 'ege-gem'));
     } else {
-      var img = el('img', '');
-      img.src = t.icon;
+      var img = el('img', 'ege-dcard__icon');
+      img.src = kind === 'season' ? 'icon/cardtabs/calendar.png' : 'icon/packs/nfl-shield.webp';
       img.alt = '';
       art.appendChild(img);
     }
-    tile.appendChild(art);
-    var words = el('span', 'ege-dtile__words');
-    words.appendChild(el('span', 'ege-dtile__name', t.name));
-    var total = el('span', 'ege-dtile__total');
-    total.appendChild(gems(t.total));
-    words.appendChild(total);
-    tile.appendChild(words);
-    tile.addEventListener('click', function () { openPop(t.key); });
-    return tile;
+    line.appendChild(art);
+    var name = kind === 'team' ? 'Team Cards' : kind === 'season' ? 'Season Cards' : 'NFL Player Cards';
+    var text = el('span', 'ege-dgame__text');
+    text.appendChild(el('span', 'ege-dgame__name', name));
+    line.appendChild(text);
+    line.appendChild(paidCell(part.total));
+    line.setAttribute('aria-label', name + ', week ' + box.week + ' ' + box.season + ': ' + part.total +
+      ' diamonds. Open what paid');
+    line.addEventListener('click', function () { openPop({ kind: kind, season: box.season, week: box.week }); });
+    return line;
+  }
+
+  /* The name a week goes by: its round in the playoffs where the six's
+     games say one, else its number. */
+  function weekName(box, rows) {
+    var named = rows.filter(function (row) { return row.game && row.game.playoff && row.game.name; })[0];
+    return (named ? named.game.name : 'Week ' + box.week) + ' · ' + box.season;
+  }
+
+  function weekBox(box) {
+    var rows = sixRows(box);
+    var node = el('article', 'ege-dweek');
+    var head = el('div', 'ege-dweek__head');
+    head.appendChild(el('span', 'ege-dweek__title', weekName(box, rows)));
+    var total = el('span', 'ege-dweek__total');
+    total.appendChild(gems(box.total, true));
+    head.appendChild(total);
+    node.appendChild(head);
+    rows.forEach(function (row) { node.appendChild(sixLine(row, box)); });
+    if (box.team.total > 0) { node.appendChild(cardLine('team', box.team, box)); }
+    if (box.cards.total > 0) { node.appendChild(cardLine('season', box.cards, box)); }
+    if (box.nfl.total > 0) { node.appendChild(cardLine('nfl', box.nfl, box)); }
+    return node;
+  }
+
+  /* --- the rows in a pop-up ---------------------------------------------------- */
+
+  function rankLine(rank, words) {
+    var why = el('span', 'ege-dgame__why');
+    if (rank) {
+      var pip = el('span', 'ege-dgame__pip', '◆');
+      pip.style.color = rank.color;
+      why.appendChild(pip);
+    }
+    why.appendChild(document.createTextNode(words));
+    return why;
+  }
+
+  /* A Team Card's win, out of its award's note ("Epic PIT Team Card, week
+     5: won 31-17 v BAL"): the score and who, and the rank it paid at. */
+  var TEAM_NOTE = /^(?:.*: )?(\S+) [A-Z]+ Team Card, week \d+: won (\d+)-(\d+) v ([A-Z]+)( at the playoff 2x)?$/;
+
+  function teamRow(row) {
+    var team = EGE.teamCards.teamOf(row.team);
+    var line = el('div', 'ege-dgame ege-dgame--nfl ege-dgame--team');
+    var mark = face(team.logo || 'icon/packs/nfl-shield.webp');
+    mark.style.background = team.color;
+    line.appendChild(mark);
+    var text = el('span', 'ege-dgame__text');
+    var top = el('span', 'ege-dgame__top');
+    top.appendChild(el('span', 'ege-dgame__name', team.short));
+    var m = TEAM_NOTE.exec(String(row.note || ''));
+    if (m) {
+      top.appendChild(el('span', 'ege-dgame__score', 'W ' + m[2] + '–' + m[3] + ' vs ' + (EGE.nfl.city(m[4]) || m[4])));
+    }
+    text.appendChild(top);
+    var rank = m ? EGE.teamCards.rankInfo(m[1].toLowerCase()) : null;
+    text.appendChild(rankLine(rank, (rank ? rank.name + ' ' : '') + 'Team Card' + (m && m[5] ? ' · Playoff 2x' : '')));
+    line.appendChild(text);
+    line.appendChild(paidCell(row.diamonds));
+    return line;
+  }
+
+  /* A Season Card's face: one of the six's own headshot, an NFL player's
+     ESPN one once the account's Season Cards are read, the NFL shield
+     until then (or where ESPN has none). */
+  function seasonFace(card) {
+    var six = EGE.playerBySlug(card.slug);
+    if (six) { return sixFace(six, sixTeam(six, card.season, 18), true); }
+    var held = state.seasonFaces && state.seasonFaces[card.season + ':' + card.slug];
+    if (!held || !held.espn || !EGE.espnHeadshot) { return face('icon/packs/nfl-shield.webp', 'ege-dgame__face--shield'); }
+    var nfl = held.team && EGE.nfl && EGE.nfl.teams[held.team];
+    return roundFace(EGE.espnHeadshot(held.espn, false, 96, 70), nfl ? nfl.color : null,
+                     nfl && EGE.nfl.logo ? EGE.nfl.logo(held.team) : null, true);
+  }
+
+  function seasonRow(row) {
+    var said = seasonNote(row.note);
+    var line = el('div', 'ege-dgame');
+    line.appendChild(seasonFace(row.card));
+    var text = el('span', 'ege-dgame__text');
+    var top = el('span', 'ege-dgame__top');
+    var six = EGE.playerBySlug(row.card.slug);
+    top.appendChild(el('span', 'ege-dgame__name', six ? six.name : said ? said.name : row.card.slug));
+    top.appendChild(el('span', 'ege-dgame__score', row.card.season + ' Season Card'));
+    text.appendChild(top);
+    text.appendChild(rankLine(said && said.rank, said
+      ? (said.rank ? said.rank.name + ' · ' : '') + said.how.replace(/, /g, ' · ')
+      : 'Season Card'));
+    line.appendChild(text);
+    line.appendChild(paidCell(row.diamonds));
+    return line;
+  }
+
+  /* A week's NFL Player Cards ("NFL Player Cards, week 4: 3 teammates"). */
+  function nflRow(row) {
+    var line = el('div', 'ege-dgame ege-dgame--nfl');
+    line.appendChild(face('icon/packs/nfl-shield.webp'));
+    var text = el('span', 'ege-dgame__text');
+    text.appendChild(el('span', 'ege-dgame__name', 'NFL Player Cards'));
+    var said = /: (.+)$/.exec(String(row.note || ''));
+    if (said) { text.appendChild(el('span', 'ege-dgame__why', said[1])); }
+    line.appendChild(text);
+    line.appendChild(paidCell(row.diamonds));
+    return line;
   }
 
   /* --- the pop-up -------------------------------------------------------------- */
@@ -520,176 +544,71 @@ EGE.diamondsView = (function () {
     document.documentElement.classList.remove('ege-dpop-open');
   }
 
-  /* Rows a season at a time, newest first, each season headed with what it
-     paid. `rows` are newest first already. */
-  function bySeason(body, rows, draw) {
-    var seasons = [];
-    var at = {};
-    rows.forEach(function (row) {
-      if (!at[row.season]) { at[row.season] = { season: row.season, total: 0, rows: [] }; seasons.push(at[row.season]); }
-      at[row.season].rows.push(row);
-      at[row.season].total += row.own != null ? row.own + row.card : row.diamonds;
-    });
-    seasons.forEach(function (s) {
-      var head = el('div', 'ege-dpop__season');
-      head.appendChild(el('span', 'ege-dpop__seasonname', String(s.season)));
-      var total = el('span', 'ege-dpop__seasontotal');
-      total.appendChild(gems(s.total, true));
-      head.appendChild(total);
-      body.appendChild(head);
-      s.rows.forEach(function (row) { body.appendChild(draw(row)); });
-    });
-  }
-
-  /* Small totals under a pop-up's head: [[label, diamonds, picture?]]. */
-  function splits(list) {
-    var box = el('div', 'ege-dpop__splits');
-    list.forEach(function (one) {
-      var chip = el('span', 'ege-dpop__split');
-      if (one[2]) {
-        var img = el('img', 'ege-dpop__splitimg');
-        img.src = one[2];
-        img.alt = '';
-        if (one[3]) { img.style.background = one[3]; }
-        chip.appendChild(img);
-      }
-      chip.appendChild(el('span', 'ege-dpop__splitname', one[0]));
-      chip.appendChild(gems(one[1]));
-      box.appendChild(chip);
-    });
-    return box;
-  }
-
-  /* What a pop-up shows for a tile: { title, picture, total, splits, draw(body) }. */
-  function popFor(key, data, others) {
-    var me = EGE.auth.currentPlayer();
-    var player = EGE.playerBySlug(key);
-    if (player) {
-      var six = data.six[key];
-      var mine = me && me.slug === key;
-      return {
-        title: player.name, picture: player.headshot, total: six.total,
-        splits: six.own && six.card ? [['Your games', six.own], ['Player Card', six.card]] : null,
-        rows: six.games.length,
-        empty: mine ? 'None of your games have paid yet.' : 'Their Player Card has not paid you yet.',
-        draw: function (body) { bySeason(body, six.games, function (row) { return sixRow(player, row); }); }
-      };
-    }
-    if (key === 'team') {
-      var teams = {};
-      data.team.rows.forEach(function (row) { teams[row.team] = (teams[row.team] || 0) + row.diamonds; });
-      return {
-        title: 'Team Cards', total: data.team.total, rows: data.team.rows.length,
-        splits: Object.keys(teams).sort(function (a, b) { return teams[b] - teams[a]; }).map(function (k) {
-          var team = EGE.teamCards.teamOf(k);
-          return [team.short, teams[k], team.logo, team.color];
-        }),
-        empty: 'No Team Card has won you anything yet.',
-        draw: function (body) { bySeason(body, data.team.rows, teamRow); }
-      };
-    }
-    if (key === 'season') {
-      var cards = {};
-      var order = [];
-      data.season.rows.forEach(function (row) {
-        var k = row.card.season + ':' + row.card.slug;
-        if (!cards[k]) {
-          var said = seasonNote(row.note);
-          var six = EGE.playerBySlug(row.card.slug);
-          var name = six ? six.name : said ? said.name : row.card.slug;
-          cards[k] = { name: name.split(' ').slice(-1)[0] + ' ' + row.card.season, total: 0 };
-          order.push(k);
-        }
-        cards[k].total += row.diamonds;
-      });
-      return {
-        title: 'Season Cards', total: data.season.total, rows: data.season.rows.length,
-        splits: order.sort(function (a, b) { return cards[b].total - cards[a].total; })
-          .map(function (k) { return [cards[k].name, cards[k].total]; }),
-        empty: 'No Season Card has paid yet.',
-        draw: function (body) { bySeason(body, data.season.rows, seasonRow); }
-      };
-    }
-    if (key === 'nfl') {
-      return {
-        title: 'NFL Player Cards', total: data.nfl.total, rows: data.nfl.rows.length,
-        draw: function (body) { bySeason(body, data.nfl.rows, nflRow); }
-      };
-    }
-    var sum = { holo: 0, set: 0, sale: 0 };
-    others.forEach(function (item) { sum[item.kind] += item.diamonds; });
-    return {
-      title: 'Holos, Sets & Market', total: sum.holo + sum.set + sum.sale, rows: others.length,
-      splits: [['Holos', sum.holo], ['Sets', sum.set], ['Market', sum.sale]].filter(function (one) { return one[1] > 0; }),
-      draw: function (body) {
-        var list = el('div', 'ege-dpop__list');
-        others.forEach(function (item) { list.appendChild(otherRow(item)); });
-        body.appendChild(list);
-      }
-    };
-  }
-
-  /* Opens (or redraws) the pop-up behind a tile. */
-  function openPop(key) {
+  /* Opens (or redraws) the pop-up behind a week's card row: what each
+     Team Card win, each Season Card or the NFL Player Cards paid that
+     week, the most first. */
+  function openPop(spec) {
     if (!state.history) { return; }
-    state.pop = key;
-    var data = ledger(state.history.awards, EGE.auth.currentPlayer());
-    var pop = popFor(key, data, othersFrom(state.history));
+    var box = weeksFrom(state.history.awards, EGE.auth.currentPlayer()).filter(function (w) {
+      return w.season === spec.season && w.week === spec.week;
+    })[0];
+    var part = box ? (spec.kind === 'team' ? box.team : spec.kind === 'season' ? box.cards : box.nfl) : null;
+    if (!part || !part.rows.length) { closePop(); return; }
+    state.pop = spec;
 
     var fresh = !popBack;
-    var keepScroll = 0;
     if (fresh) {
       popBack = el('div', 'fb-backdrop ege-dpop-back');
       popBack.addEventListener('click', function (ev) { if (ev.target === popBack) { closePop(); } });
       document.addEventListener('keydown', popKey);
       document.documentElement.classList.add('ege-dpop-open');
       document.body.appendChild(popBack);
-    } else {
-      var old = popBack.querySelector('.ege-dpop__body');
-      keepScroll = old && old.dataset.key === key ? old.scrollTop : 0;
     }
+    var old = popBack.querySelector('.ege-dpop__body');
+    var keepScroll = old ? old.scrollTop : 0;
     popBack.innerHTML = '';
 
-    var box = el('div', 'fb-modal ege-dpop');
-    box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', pop.title + ' diamonds');
-    box.tabIndex = -1;
+    var title = spec.kind === 'team' ? 'Team Cards' : spec.kind === 'season' ? 'Season Cards' : 'NFL Player Cards';
+    var box2 = el('div', 'fb-modal ege-dpop');
+    box2.setAttribute('role', 'dialog');
+    box2.setAttribute('aria-modal', 'true');
+    box2.setAttribute('aria-label', title + ', week ' + spec.week + ' ' + spec.season);
+    box2.tabIndex = -1;
 
     var head = el('div', 'fb-modal__head ege-dpop__head');
-    if (pop.picture) { head.appendChild(face(pop.picture, 'ege-dpop__face')); }
-    head.appendChild(el('span', 'fb-modal__title ege-dpop__title', pop.title));
+    var words = el('span', 'ege-dpop__words');
+    words.appendChild(el('span', 'fb-modal__title ege-dpop__title', title));
+    words.appendChild(el('span', 'ege-dpop__when', weekName(box, sixRows(box))));
+    head.appendChild(words);
     var total = el('span', 'ege-dpop__total');
-    total.appendChild(gems(pop.total));
+    total.appendChild(gems(part.total, true));
     head.appendChild(total);
     var shut = el('button', 'fb-modal__close', '×');
     shut.type = 'button';
     shut.setAttribute('aria-label', 'Close');
     shut.addEventListener('click', closePop);
     head.appendChild(shut);
-    box.appendChild(head);
-
-    if (pop.splits && pop.splits.length > 1) { box.appendChild(splits(pop.splits)); }
+    box2.appendChild(head);
 
     var body = el('div', 'ege-dpop__body');
-    body.dataset.key = key;
-    if (pop.rows) { pop.draw(body); }
-    else { body.appendChild(el('p', 'fb-meta ege-dpop__empty', pop.empty || 'Nothing yet.')); }
-    box.appendChild(body);
-    popBack.appendChild(box);
+    var draw = spec.kind === 'team' ? teamRow : spec.kind === 'season' ? seasonRow : nflRow;
+    part.rows.slice().sort(function (a, b) { return b.diamonds - a.diamonds; })
+      .forEach(function (row) { body.appendChild(draw(row)); });
+    box2.appendChild(body);
+    popBack.appendChild(box2);
     body.scrollTop = keepScroll;
-    if (fresh) { box.focus({ preventScroll: true }); }
+    if (fresh) { box2.focus({ preventScroll: true }); }
 
     /* An NFL player's Season Card shows his face once the account's
-       Season Cards are read: once a visit, and only for this pop-up. */
-    if (key === 'season' && !state.seasonFaces && EGE.cardStore && EGE.cardStore.seasonCards &&
-        data.season.rows.some(function (row) { return !EGE.playerBySlug(row.card.slug); })) {
+       Season Cards are read: once a visit. */
+    if (spec.kind === 'season' && !state.seasonFaces && EGE.cardStore && EGE.cardStore.seasonCards &&
+        part.rows.some(function (row) { return !EGE.playerBySlug(row.card.slug); })) {
       state.seasonFaces = {};
       var email = state.email;
       EGE.cardStore.seasonCards(email).then(function (rows) {
         if (state.email !== email) { return; }
         (rows || []).forEach(function (row) { state.seasonFaces[row.season + ':' + row.slug] = row; });
-        if (state.pop === 'season') { openPop('season'); }
+        if (state.pop && state.pop.kind === 'season') { openPop(state.pop); }
       });
     }
   }
@@ -743,14 +662,9 @@ EGE.diamondsView = (function () {
     var who = words.who;
     var six = who && who.g ? EGE.playerBySlug(who.g) : null;
     var src = six ? six.headshot : who && who.e && EGE.espnHeadshot ? EGE.espnHeadshot(who.e, who.c, 96, 70) : null;
-    var img = face(src || mark || 'icon/packs/nfl-shield.webp', src ? '' : 'ege-dgame__face--mark');
+    if (src) { return roundFace(src, color, mark, true); }
+    var img = face(mark || 'icon/packs/nfl-shield.webp', 'ege-dgame__face--mark');
     if (color) { img.style.background = color; }
-    if (src) {
-      img.addEventListener('error', function () {
-        img.src = mark || 'icon/packs/nfl-shield.webp';
-        img.classList.add('ege-dgame__face--mark');
-      }, { once: true });
-    }
     return img;
   }
 
@@ -955,39 +869,45 @@ EGE.diamondsView = (function () {
   /* --- the page ---------------------------------------------------------------- */
 
   function draw() {
-    var sixBox = byId('diamondsSix');
-    var cardsBox = byId('diamondsCards');
+    var games = byId('diamondsGames');
     var empty = byId('diamondsEmpty');
-    sixBox.innerHTML = '';
-    cardsBox.innerHTML = '';
+    var more = byId('diamondsMore');
+    games.innerHTML = '';
 
     byId('diamondsBalance').textContent = typeof state.balance === 'number' ? state.balance : '—';
 
     if (!state.history) {
       empty.hidden = false;
       empty.textContent = state.failed ? 'Your diamonds could not be loaded. Try again in a moment.' : 'Loading…';
-      byId('diamondsSixLabel').hidden = true;
-      byId('diamondsCardsLabel').hidden = true;
+      more.hidden = true;
       byId('diamondsBetsPanel').hidden = true;
+      byId('diamondsOtherPanel').hidden = true;
       closePop();
       return;
     }
-    empty.hidden = true;
-    byId('diamondsSixLabel').hidden = false;
-    byId('diamondsCardsLabel').hidden = false;
 
-    var data = ledger(state.history.awards, EGE.auth.currentPlayer());
-    var others = othersFrom(state.history);
-    EGE.players.forEach(function (p) { sixBox.appendChild(sixTile(p, data.six[p.slug])); });
-    cardTiles(data, others).forEach(function (t) { cardsBox.appendChild(cardTile(t)); });
+    var weeks = weeksFrom(state.history.awards, EGE.auth.currentPlayer());
+    weeks.slice(0, state.shown).forEach(function (box) { games.appendChild(weekBox(box)); });
+    empty.hidden = weeks.length > 0;
+    empty.textContent = 'No games have paid you diamonds yet.';
+    more.hidden = weeks.length <= state.shown;
+
     drawBets(state.history.bets);
+
+    var others = othersFrom(state.history);
+    byId('diamondsOtherPanel').hidden = !others.length;
+    var list = byId('diamondsOthers');
+    list.innerHTML = '';
+    others.slice(0, state.othersShown).forEach(function (item) { list.appendChild(otherRow(item)); });
+    byId('diamondsOtherMeta').textContent = othersSplit(others);
+    byId('diamondsOtherMore').hidden = others.length <= state.othersShown;
 
     if (state.pop) { openPop(state.pop); }
   }
 
   /* Draws the page for whoever is signed in, from the ledger as it is now.
-     The bets already opened with Show more, and a pop-up left open, stay
-     as they are on a redraw of the same account's page. */
+     What has been opened with Show more, and a pop-up left open, stay as
+     they are on a redraw of the same account's page. */
   function render() {
     var player = EGE.auth.currentPlayer();
     byId('diamondsLocked').hidden = Boolean(player);
@@ -999,7 +919,9 @@ EGE.diamondsView = (function () {
       state.email = player.email;
       state.history = null;
       state.balance = null;
+      state.shown = WEEKS_AT_A_TIME;
       state.betsShown = GAMES_AT_A_TIME;
+      state.othersShown = OTHERS_AT_A_TIME;
       state.seasonFaces = null;
     }
     state.failed = false;
@@ -1018,8 +940,18 @@ EGE.diamondsView = (function () {
     });
   }
 
+  byId('diamondsMore').addEventListener('click', function () {
+    state.shown += WEEKS_AT_A_TIME;
+    draw();
+  });
+
   byId('diamondsBetsMore').addEventListener('click', function () {
     state.betsShown += GAMES_AT_A_TIME;
+    draw();
+  });
+
+  byId('diamondsOtherMore').addEventListener('click', function () {
+    state.othersShown += OTHERS_AT_A_TIME;
     draw();
   });
 

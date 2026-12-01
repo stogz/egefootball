@@ -2175,32 +2175,35 @@ down more than 180 for one (`HOLO2_BONUS_MAX`).
 
 **The diamond balance in the nav opens the diamonds page** (`#diamonds`,
 `js/diamonds-view.js`), laid out the way Sam asked on 2026-12-01. Every
-total on it is all time, every season, and comes from what was paid, never
-a sum done again:
+number on it comes from what was paid, never a sum done again:
 
-- **The six** on top, a tile each with all that player has paid the
-  account: its own games (`game-w{week}`, only ever its own player) and the
-  bonuses its Player Card on that player paid (`pc-{slug}-w{week}`). Its
-  pop-up lists them a season at a time, newest first, a row a game (the
-  week, the score, why it paid and the rank its Player Card paid at), with
-  "Your games" and "Player Card" totals when it is both. A row opens that
-  game in the player's game log.
-- **Cards** under them, one tile for each kind: **Team Cards** (every win,
-  `tc-{team}-w{week}`, with the best earners' marks on it; the pop-up has
-  each team's total), **Season Cards** (every week one paid,
-  `nsc-{card season}-{slug}-w{week}`, the six's included; each card's
-  total), the **NFL Player Cards** that paid before they were taken out
-  (`npc-w{week}`, only while there are any) and **Holos, Sets & Market**
-  (holos made, `card_merges.diamonds`; Library and event sets completed,
-  the diamonds in each `card_set_claims` / `card_event_claims` reward; cards
-  sold on the market, each `card_listings` sale's price; only once one of
-  them has paid). Quick sales and the Daily Spin are not on it.
+- **Earnings**: a box for each week that paid, newest first, six at a time
+  (Show more for older ones), headed with the week ("Week 18 · 2031", a
+  playoff game's own name) and what it paid in all.
+  - **The six** on top, one row each for whoever played that week, most
+    paid first: the League page's face (a circle on his team's colour at
+    60%, the team's mark at its foot), his line the way the League page's
+    Top Performers put it ("142 YDS, 2 TDS, 6 REC", a quarterback's "339
+    PYDS, 3 PTDS, 0 INT") and what he paid the account: his own game
+    (`game-w{week}`, only ever its own player) and the bonus its Player
+    Card on him paid (`pc-{slug}-w{week}`). A row opens that game.
+  - **Cards** under them, a row for each kind that paid that week: **Team
+    Cards** (`tc-{team}-w{week}`, with the teams' marks), **Season Cards**
+    (`nsc-{card season}-{slug}-w{week}`, the six's included) and the **NFL
+    Player Cards** that paid before they were taken out (`npc-w{week}`).
+    Each opens a pop-up of that week's payments: each team's win (score,
+    rank) or each Season Card (its line, its rank).
 - **Bets**: every live bet settled, from `live_bet_log`. The head has what
   bets have won and lost in all, a line under it climbs and falls with that
   running total one game at a time (hover or touch a game for it), and
   under that the games, newest first, four at a time, each bet with its
   stake, price and what it came to (a win the profit after the 10% tax, a
   loss the stake, a push nothing).
+- **Other Earnings**, only once one has paid: holos made
+  (`card_merges.diamonds`), Library and event sets completed (the diamonds
+  in each `card_set_claims` / `card_event_claims` reward) and cards sold on
+  the market (each `card_listings` sale's price), newest first. Quick sales
+  and the Daily Spin are not on it.
 
 `live_bet_log` is filled by a trigger on `live_bets` the moment
 `live_settle()` settles a bet: the game it was on and the bet as its menu
@@ -3216,7 +3219,7 @@ Walker 2027 card pays his 2027 week 2 game in 2030 week 2, and again in
   numbers; change both together. Table `nfl_season_cards` (`ege` marks the
   six's).
 - Awards are `nsc-{card season}-{slug}-w{week}` in the live season, one row
-  a week in the Diamonds page's Season Cards pop-up.
+  a week in the Diamonds page's Season Cards pop-up for that week.
 - On the Players page they are the SEASON tab.
 
 ### Today's Cards and the Market
@@ -3305,8 +3308,8 @@ Rare 80, Epic 160, Legendary 280, Mystic 450, Iconic 1,400, GOAT 5,600, at
 six's: a fifth of his game's fantasy points times his position's share
 (`PAY_SHARE`) times the rank's bonus, doubled in the playoffs. All of a
 week's NFL Player Cards are paid together as one award, `npc-w{week}`, at
-most 30 (`pay_nfl_card_bonuses()`), one row a week in the Diamonds page's
-**NFL Player Cards** pop-up. In a simulated league, an account that had opened
+most 30 (`pay_nfl_card_bonuses()`), an **NFL Player Cards** row in that
+week's box on the Diamonds page. In a simulated league, an account that had opened
 60 NFL Packs held about 25 NFL Player Cards earning 2–4 diamonds a week
 between them. Weeks out before an account's first payment are settled at
 nothing, like the six's Player Cards.
@@ -3343,8 +3346,8 @@ only) and prices each one, so only a game the team won is ever paid. One
 award a win, `tc-{team}-w{week}`, paid once at the rank held when it is
 first paid; a win while the card is below Uncommon goes in at nothing, and
 the wins out before an account's first payment are settled at nothing (a
-`tc-start` row). The Diamonds page's Team Cards pop-up shows each win as its
-own row with the team's mark, the score and the rank it paid at. Somebody else's Team Cards
+`tc-start` row). The Diamonds page's Team Cards pop-up for a week shows each
+win as its own row with the team's mark, the score and the rank it paid at. Somebody else's Team Cards
 show what they have earned through `player_card_earnings()` (`tc:PIT`).
 `RANKS` and `winPay` are written out in the SQL too; change both together.
 
@@ -4413,9 +4416,9 @@ Built so far:
 - `js/cards-view.js` — the Cards tab: packs, buying diamonds, the rip, the
   collection, trades and the library.
 - `js/diamonds-view.js` — the diamonds page (`#diamonds`), opened from the
-  diamond balance in the nav: what each of the six, each kind of card and
-  the rest have paid, each opening a pop-up of every payment, and the live
-  bets won and lost.
+  diamond balance in the nav: a box a week of what each of the six and
+  each kind of card paid (the cards opening a pop-up of that week's
+  payments), the live bets won and lost, and the rest.
 - `js/sounds.js` and `sound/` — the pack rip, card flip and big-pull
   sounds, and how loud each one plays.
 - `js/showcase.js` — the showcase on a player page, and editing your own.

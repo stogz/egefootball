@@ -170,13 +170,15 @@ EGE.teams = {
 
      `ground` is the colour the Teams pages put behind the mark, and
      `whiteMark: true` draws the mark in white on it -- Alabama's script A
-     is the same crimson as its ground. */
+     is the same crimson as its ground. `color`, where the ground is not the
+     school's colour, is what goes behind a player's face instead. */
   ohioState: {
     school: 'Ohio State',
     league: 'Big Ten',
     logo: 'icon/offers/OhioState.png',
     discordLogo: 'icon/OhioStateWhite.png',
     ground: '#FFFFFF',
+    color: '#BB0000',
     zone: 'America/New_York'
   },
   northDakotaState: {
