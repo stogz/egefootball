@@ -14176,6 +14176,8 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
 /* The share button under a card (Sam's icon), and the calendar. */
 .ege-iconbtn__icon--share    { --icon: url("icon/cardtabs/share.png"); }
 .ege-iconbtn__icon--calendar { --icon: url("icon/cardtabs/calendar.png"); }
+/* Sam's Streamline "Card Add 1" (Bold), for a Season or Team Card's pack. */
+.ege-iconbtn__icon--card-add { --icon: url("icon/cardtabs/card-add.svg"); }
 .ege-cardshare { display: inline-flex; align-items: center; justify-content: center; }
 .ege-rip__stage > .ege-cardshare { align-self: center; border-color: var(--fb-cream); color: var(--fb-cream); background: transparent; }
 @media (hover: hover) { .ege-rip__stage > .ege-cardshare:hover { background: var(--fb-cream); color: var(--fb-ink); } }
@@ -14327,3 +14329,60 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
 .ege-editor__switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 320px; }
 .ege-editor__switchname { font-weight: 700; color: var(--fb-cream); }
 .ege-editor__switch .fb-switch { border-color: var(--fb-cream); }
+
+/* --- Player Packs and Team Packs ---------------------------------------------
+
+   A pack bought off a Season Card or a Team Card (Sam, 2026-12-01;
+   data/player-packs.js), printed in the team's colours, which the page sets
+   on it: --team, a lighter --teamHi, its second colour --teamLit, --deep
+   for the bars and --badge, the colour at 60% on white. In the middle his
+   headshot cropped round on --badge with a white ring (Sam), flat, no
+   shadow; on a Team Pack the team's mark on its own, big, no circle. */
+.ege-pack.ege-pack--focus {
+  --foil: linear-gradient(135deg, var(--deep) 0%, var(--team) 20%, var(--teamHi) 36%, var(--team) 52%,
+                          var(--teamLit) 68%, var(--team) 84%, var(--deep) 100%);
+  --pack-deep: var(--deep);
+  --pack-hi: var(--teamLit);
+}
+.ege-pack__badge {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 15%;
+  width: 72cqw;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 2cqw solid #fff;
+  border-radius: 50% !important;   /* the site squares every corner */
+  background: var(--badge, #f4efe6);
+  pointer-events: none;
+  user-select: none;
+}
+.ege-pack__badge img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 12%;
+  box-sizing: border-box;
+}
+/* A Team Pack's mark: no circle, filling where the circle was, a little
+   bigger than it was inside it (Sam, 2026-12-01). */
+.ege-pack__badge:not(.ege-pack__badge--face) {
+  width: 74cqw;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.ege-pack__badge:not(.ege-pack__badge--face) img { padding: 0; }
+/* A face fills the circle, the top of the photo kept. */
+.ege-pack__badge--face img {
+  object-fit: cover;
+  object-position: 50% 0;
+  padding: 0;
+}
+.ege-pack--focus .ege-pack__name { top: auto; bottom: 15%; font-size: 18cqw; }
+
+/* Buy & Rip under a pack bought off its card, until it is torn. */
+.ege-rip__actions > .ege-rip__buy { display: inline-flex; align-items: center; gap: 4px; }

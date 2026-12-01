@@ -1024,13 +1024,16 @@ EGE.cardStore = (function () {
 
   /* When this player opened each of one kind of pack today, since 7:00 AM
      Central (EGE.cards.cardDay), oldest first, as times in ms: what a pack
-     held to so many a day (perDay) counts. Null when it could not be read. */
+     held to so many a day (perDay) counts. A key ending in % is every key
+     it starts ('player:%', every Player Pack). Null when it could not be
+     read. */
   function openedToday(email, packKey) {
     var c = client();
     if (!c || !email || !packKey) { return Promise.resolve(null); }
     var since = new Date(EGE.cards.cardDay().start).toISOString();
-    return c.from(PACKS).select('opened_at').eq('email', email).eq('pack_key', packKey)
-      .gte('opened_at', since).order('opened_at', { ascending: true }).limit(100)
+    var q = c.from(PACKS).select('opened_at').eq('email', email);
+    q = /%$/.test(packKey) ? q.like('pack_key', packKey) : q.eq('pack_key', packKey);
+    return q.gte('opened_at', since).order('opened_at', { ascending: true }).limit(100)
       .then(function (res) {
         return res.error ? null : (res.data || []).map(function (row) { return new Date(row.opened_at).getTime(); });
       })

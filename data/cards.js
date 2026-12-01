@@ -237,9 +237,18 @@ EGE.cards = (function () {
     blurb: 'Five DUOZ cards of the six’s duos, the last one Epic or better.'
   });
 
+  /* Packs that are not on the shelf but made for one card, a Season Card's
+     Player Pack or a Team Card's Team Pack (data/player-packs.js): a
+     finder gets each key the shelf does not have. */
+  var finders = [];
+
   function pack(key) {
-    return PACKS.filter(function (p) { return p.key === key; })[0] || null;
+    var found = PACKS.filter(function (p) { return p.key === key; })[0] || null;
+    for (var i = 0; !found && key && i < finders.length; i += 1) { found = finders[i](key); }
+    return found;
   }
+
+  function addPackFinder(fn) { finders.push(fn); }
 
   /* The player on the front of a season's packs and the colours they are
      printed in (Sam's pictures, 2026-10-14): the live Season Pack while it
@@ -1163,10 +1172,25 @@ EGE.cards = (function () {
     var artCard = arts && arts.length && random() < ev.artPerPack
       ? arts[Math.floor(random() * arts.length)] : null;
     if (artCard) { out.push(artCard); big = true; legends += 1; }
+    /* A pack with `performances`, [fewest, most], holds that many games
+       (Sam, 2026-12-01: one or two in a Player or Team Pack) and plays
+       for the rest. No plays to fill it with, and it cannot be filled. */
+    var games = null;
+    var plays = null;
+    var gameCount = 0;
+    if (p.performances) {
+      games = pool.filter(function (c) { return c.kind === 'performance'; });
+      plays = pool.filter(function (c) { return c.kind !== 'performance'; });
+      if (!plays.length) { return []; }
+      var fewest = p.performances[0];
+      var most = p.performances[1];
+      gameCount = games.length ? fewest + Math.floor(random() * (most - fewest + 1)) : 0;
+    }
     for (var i = out.length; i < p.size; i += 1) {
       var last = i === p.size - 1;
       var ceiling = legends >= cap ? 'epic' : big ? PACK_CAP : null;
-      var card = drawOne(pool, random, last && !artCard ? p.floor : null, ceiling, odds);
+      var from = games ? (i < gameCount ? games : plays) : pool;
+      var card = drawOne(from, random, last && !artCard ? p.floor : null, ceiling, odds);
       /* A Mystic out of a Halloween or Air Raid Pack is its card art
          `artShare` of the time, and out of a Halloween Pack a Legendary or
          better that isn't art, now and then in costume. */
@@ -2147,6 +2171,7 @@ EGE.cards = (function () {
     rarity: rarity,
     rankOf: rankOf,
     pack: pack,
+    addPackFinder: addPackFinder,
     packCover: packCover,
     sellPrice: sellPrice,
     readPlay: readPlay,

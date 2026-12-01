@@ -590,8 +590,11 @@ EGE.cardsView = (function () {
      pack's name in chrome, and a foot band with the count and the year. */
   function packArt(pack) {
     var cover = EGE.cards.packCover(pack);
-    var year = pack.season || (pack.seasonOnly ? EGE.currentSeason : null) || (pack.game ? pack.game.season : null);
-    var art = el('div', 'ege-pack ege-pack--' + (pack.season ? 'year' : pack.key) +
+    var year = pack.season || (pack.seasonOnly ? EGE.currentSeason : null) || (pack.game ? pack.game.season : null) ||
+      pack.year || null;
+    /* A Player or Team Pack's key has its player or team in it. */
+    var kind = pack.season ? 'year' : pack.focus ? (pack.focus.team ? 'teampack' : 'playerpack') : pack.key;
+    var art = el('div', 'ege-pack ege-pack--' + kind +
       (cover ? ' ege-pack--' + cover.theme : '') + (cover && cover.image ? ' ege-pack--cover' : ''));
     /* A Game Pack is printed in its two teams' colours (data/game-packs.js). */
     if (cover && cover.colors) {
@@ -634,6 +637,19 @@ EGE.cardsView = (function () {
         pair.appendChild(mark);
       });
       body.appendChild(pair);
+    }
+    /* A Player or Team Pack's circle in the middle: his face, cropped
+       round, or the team's mark, on the team's colour. */
+    if (cover && cover.badge) {
+      var badge = el('span', 'ege-pack__badge' + (cover.badge.face ? ' ege-pack__badge--face' : ''));
+      var pic = el('img');
+      pic.src = cover.badge.src;
+      pic.alt = '';
+      pic.decoding = 'async';
+      pic.draggable = false;
+      pic.addEventListener('error', function () { pic.remove(); });
+      badge.appendChild(pic);
+      body.appendChild(badge);
     }
     if (cover && cover.image) {
       var photo = el('img', 'ege-pack__player');
@@ -717,8 +733,9 @@ EGE.cardsView = (function () {
   function packWait(pack) {
     if (!pack.perDay) { return null; }
     var day = EGE.cards.cardDay();
-    var times = (state.opened[pack.key] || []).filter(function (t) { return t >= day.start; });
-    state.opened[pack.key] = times;
+    var key = pack.dayKey || pack.key;
+    var times = (state.opened[key] || []).filter(function (t) { return t >= day.start; });
+    state.opened[key] = times;
     return times.length < pack.perDay ? null : day.end;
   }
 
@@ -946,7 +963,7 @@ EGE.cardsView = (function () {
   /* Puts a sealed pack in front of the player. Its cards are rolled now
      but nothing is paid until it is torn open (tearOpen pays through
      `pay`); closing it sealed costs nothing and hands nothing over. */
-  function buyPack(pack, button) {
+  function buyPack(pack, button, offer) {
     say('', false);
     if (!packOpen(pack)) {
       say('The ' + EGE.cards.eventOf(pack.event).name + ' is over, and its pack with it.', true);
@@ -978,7 +995,8 @@ EGE.cardsView = (function () {
     var paid = false;
 
     openRip({
-      pack: pack, cards: cards, isNew: isNew, sellable: true,
+      pack: pack, cards: cards, isNew: isNew, sellable: true, offer: Boolean(offer),
+      title: pack.focus ? pack.title : null,
       pay: function () {
         return EGE.cardStore.openPack(pack.key, cards).then(function (res) {
           if (!res.ok) { return res; }
@@ -988,7 +1006,10 @@ EGE.cardsView = (function () {
              is turned over. */
           paid = true;
           state.hold = true;
-          if (pack.perDay) { (state.opened[pack.key] = state.opened[pack.key] || []).push(Date.now()); }
+          if (pack.perDay) {
+            var dayKey = pack.dayKey || pack.key;
+            (state.opened[dayKey] = state.opened[dayKey] || []).push(Date.now());
+          }
           walletChanged(null, res.diamonds);
           renderPacks();
           return res;
@@ -996,6 +1017,39 @@ EGE.cardsView = (function () {
       },
       onClose: function () { if (paid) { reveal(cards, isNew); } }
     });
+  }
+
+  /* Whether another of a pack can be filled now. A Player or Team Pack
+     needs only one play out (data/player-packs.js); its cards repeat. */
+  function fillable(pack) {
+    if (pack.focus) { return Boolean(EGE.playerPacks && EGE.playerPacks.ready(pack)); }
+    return EGE.cards.pullable(pack.key).length >= pack.size;
+  }
+
+  /* The button under a Season Card or a Team Card that buys its Player or
+     Team Pack (Sam, 2026-12-01, his Streamline icon): the sealed pack with
+     Buy & Rip under it. Short of diamonds, or past the day's Player Packs,
+     it is the sealed pack with why under it and nothing to press. */
+  function packButton(pack) {
+    var b = iconButton('ege-pcard__pack', 'card-add', pack.name + ' \u00b7 ' + pack.diamonds + ' diamonds');
+    var ready = fillable(pack);
+    b.disabled = !state.loaded || !ready;
+    if (!ready) {
+      b.title = pack.focus.team ? 'No ' + pack.title + ' plays out yet'
+        : 'No plays of ' + pack.title.replace(/ \d{4}$/, '') + ' from ' + pack.focus.season + ' yet';
+    }
+    b.addEventListener('click', function () {
+      var wait = packWait(pack);
+      var why = wait ? pack.perDay + ' ' + pack.name + 's opened today. More at ' + clockText(wait) + '.'
+        : state.diamonds !== null && state.diamonds < pack.diamonds ? 'Not enough diamonds for a ' + pack.name + '.'
+        : null;
+      if (why) {
+        openRip({ pack: pack, cards: [], isNew: [], offer: true, blocked: why, title: pack.title });
+        return;
+      }
+      buyPack(pack, b, true);
+    });
+    return b;
   }
 
   /* --- ripping one open ------------------------------------------------- */
@@ -1147,7 +1201,7 @@ EGE.cardsView = (function () {
     var again = rip.node.querySelector('.ege-rip__again');
     if (again && rip.pack) {
       var affordable = state.diamonds !== null && state.diamonds >= rip.pack.diamonds &&
-        packOpen(rip.pack) && EGE.cards.pullable(rip.pack.key).length >= rip.pack.size;
+        packOpen(rip.pack) && fillable(rip.pack) && !packWait(rip.pack);
       again.hidden = rip.again ? false : !affordable;
     }
     rip.node.querySelector('.ege-rip__hint').textContent = rip.summary ||
@@ -1220,7 +1274,7 @@ EGE.cardsView = (function () {
         var again = mine.node.querySelector('.ege-rip__again');
         if (again) {
           again.hidden = !(state.diamonds !== null && state.diamonds >= mine.pack.diamonds &&
-            packOpen(mine.pack) && EGE.cards.pullable(mine.pack.key).length >= mine.pack.size);
+            packOpen(mine.pack) && fillable(mine.pack) && !packWait(mine.pack));
         }
       }
     }
@@ -1238,6 +1292,7 @@ EGE.cardsView = (function () {
   }
 
   function tearOpen() {
+    if (rip.blocked) { return; }
     var packNode = rip.node.querySelector('.ege-rip__pack');
     if (!packNode || packNode.classList.contains('is-torn') || packNode.classList.contains('is-paying')) { return; }
 
@@ -1247,15 +1302,19 @@ EGE.cardsView = (function () {
       var mine = rip;
       var pay = rip.pay;
       packNode.classList.add('is-paying');
+      var offered = mine.node.querySelector('.ege-rip__buy');
+      if (offered) { offered.disabled = true; }
       mine.node.querySelector('.ege-rip__hint').textContent = 'Opening\u2026';
       pay().then(function (res) {
         if (rip !== mine) { return; }
         packNode.classList.remove('is-paying');
+        if (offered) { offered.disabled = false; }
         if (!res.ok) {
           mine.node.querySelector('.ege-rip__hint').textContent = res.message;
           return;
         }
         mine.pay = null;
+        if (offered) { offered.hidden = true; }
         mine.node.querySelector('.ege-rip__hint').textContent = '';
         tearOpen();
       });
@@ -1292,6 +1351,7 @@ EGE.cardsView = (function () {
        of its card. */
     rip.summary = options.extras && options.extras.length ? options.extras.join(' \u00b7 ') + '.' : '';
     rip.pay = options.pay || null;
+    rip.blocked = options.blocked || null;
     rip.sellable = Boolean(options.sellable);
     rip.picked = [];
 
@@ -1342,7 +1402,7 @@ EGE.cardsView = (function () {
     });
     stage.appendChild(row);
 
-    stage.appendChild(el('p', 'ege-rip__hint', ''));
+    stage.appendChild(el('p', 'ege-rip__hint', options.blocked || ''));
 
     /* Quick selling straight out of the pack: once every card is over,
        tap the ones you do not want and sell them together. */
@@ -1355,6 +1415,17 @@ EGE.cardsView = (function () {
     }
 
     var actions = el('div', 'ege-rip__actions');
+    /* A pack bought off its card (`offer`) has not shown its price yet:
+       its Buy & Rip is under it, and tearing it pays just the same. */
+    if (options.pack && options.offer) {
+      var buyRip = el('button', 'fb-btn fb-btn--primary ege-rip__buy');
+      buyRip.type = 'button';
+      buyRip.appendChild(document.createTextNode('Buy & Rip \u00b7 '));
+      buyRip.appendChild(price(options.pack.diamonds));
+      buyRip.disabled = Boolean(options.blocked);
+      buyRip.addEventListener('click', tearOpen);
+      actions.appendChild(buyRip);
+    }
     var flipAll = el('button', 'fb-btn ege-rip__flipall', 'Turn them all over');
     flipAll.type = 'button';
     flipAll.hidden = true;
@@ -3024,6 +3095,7 @@ EGE.cardsView = (function () {
       var pack = EGE.cards.pack(spun ? row.pack_key.slice(5) : row.pack_key);
       var cards = EGE.cards.packOrder((row.cards || []).map(EGE.cards.byId).filter(Boolean));
       return { title: game ? 'Game Pack \u00b7 ' + EGE.gamePacks.title(game)
+                 : pack && pack.focus ? pack.name + ' \u00b7 ' + pack.title
                  : (spun ? 'Daily Spin \u00b7 ' : '') + (pack ? pack.name : 'Pack'),
                email: row.email, when: row.opened_at, cards: cards };
     }).slice(0, RECENT_MAX);
@@ -5403,6 +5475,8 @@ EGE.cardsView = (function () {
     var cal = iconButton('ege-pcard__cal', 'calendar', 'Week by week');
     cal.addEventListener('click', function () { upClose(true); });
     row.appendChild(cal);
+    var playerPack = whose.mine && EGE.playerPacks ? EGE.playerPacks.forSeason(sc.season, player.slug) : null;
+    if (playerPack) { row.appendChild(packButton(playerPack)); }
     if (whose.mine) { row.appendChild(editButton(pc)); }
     row.appendChild(shareButtons(function () { return playerCardFace(pc, pc.earned, photo, style); },
       player.name + ' ' + sc.season + ' season card'));
@@ -5628,6 +5702,10 @@ EGE.cardsView = (function () {
 
     var actions = el('div', 'ege-rip__actions');
     actions.appendChild(cal);
+    var playerPack = o.mine && !buy && EGE.playerPacks ? EGE.playerPacks.forSeason(sc.season, player.slug) : null;
+    if (playerPack) {
+      actions.appendChild(packButton(playerPack));
+    }
     var first = null;
     if (buy) {
       var cancel = el('button', 'fb-btn', 'Cancel');
@@ -6285,6 +6363,8 @@ EGE.cardsView = (function () {
       }
     });
     row.appendChild(see);
+    var teamPack = whose.mine && EGE.playerPacks ? EGE.playerPacks.forTeam(tc.key) : null;
+    if (teamPack) { row.appendChild(packButton(teamPack)); }
     row.appendChild(shareButtons(function () { return teamCardFace(tc, earned); }, team.short + ' team card'));
     body.appendChild(row);
 
@@ -7459,7 +7539,9 @@ EGE.cardsView = (function () {
       EGE.cardStore.pulledFrom(player.email, EGE.cards.HALLOWEEN.pack),
       Promise.all(EGE.cards.PACKS.filter(function (p) { return p.perDay; }).map(function (p) {
         return EGE.cardStore.openedToday(player.email, p.key).then(function (times) { return [p.key, times]; });
-      })),
+      }).concat(EGE.playerPacks ? [EGE.cardStore.openedToday(player.email, 'player:%').then(function (times) {
+        return ['player', times];
+      })] : [])),
       EGE.cardStore.gamePacks(player.email),
       EGE.cardStore.wantLists(),
       EGE.cardStore.teamCardAwards(player.email),
