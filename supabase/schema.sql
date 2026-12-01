@@ -1408,6 +1408,15 @@ begin
     raise exception 'That is 20 Air Raid Packs today. More open at 7:00 AM Central.';
   end if;
 
+  -- Three Player Packs a day, of anybody (Sam, 2026-12-01; perDay in
+  -- data/player-packs.js, change both), on the same 7:00 AM Central day.
+  if p_pack like 'player:%' and (
+    select count(*) from public.card_packs
+     where email = v_email and pack_key like 'player:%'
+       and opened_at >= public.card_spin_ends(public.card_spin_day() - 1)) >= 3 then
+    raise exception 'That is 3 Player Packs today. More open at 7:00 AM Central.';
+  end if;
+
   update public.player_diamonds
      set diamonds = diamonds - v_price, updated_at = now()
    where email = v_email;

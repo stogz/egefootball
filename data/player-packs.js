@@ -9,6 +9,11 @@
    - A Team Card's Team Pack: 25 diamonds, five NFL cards of THAT team, any
      season, each one a card more on the Team Card (data/team-cards.js).
 
+   Three Player Packs a day at most, of anybody (Sam, 2026-12-01), the day
+   turning over at 7:00 AM Central with the Daily Spin's; Team Packs have no
+   limit. Each pack's cover is a circle on the team's colour, centred: his
+   headshot on a Player Pack, the team's mark on a Team Pack.
+
    Both hold one or two performances (games) and plays for the rest (Sam:
    "a limited amount of performance cards to balance things out"), since a
    game is worth far more FPTS than a play. A player or a team with no plays
@@ -31,7 +36,7 @@ window.EGE = window.EGE || {};
 EGE.playerPacks = (function () {
   'use strict';
 
-  var PLAYER = { diamonds: 30, size: 5, performances: [1, 2] };
+  var PLAYER = { diamonds: 30, size: 5, performances: [1, 2], perDay: 3 };
   var TEAM = { diamonds: 25, size: 5, performances: [1, 2] };
 
   function published(card) { return EGE.isPublished(card.season, card.week); }
@@ -54,7 +59,10 @@ EGE.playerPacks = (function () {
     function white(hex) { return /^#?f{6}$/i.test(String(hex || '')); }
     var lit = second && !white(second) ? second : null;
     var base = main && !white(main) ? main : lit || '#2f4a2b';
-    return { team: base, teamHi: mix(base, 0.3), teamLit: lit && lit !== base ? lit : '#dfe4ea', deep: mix(base, -0.6) };
+    return { team: base, teamHi: mix(base, 0.3), teamLit: lit && lit !== base ? lit : '#dfe4ea', deep: mix(base, -0.6),
+             /* The circle: the colour at 60% on white, as the Diamonds
+                page's faces are (Sam, 2026-12-01). */
+             badge: mix(base, 0.4) };
   }
 
   /* --- a Season Card's Player Pack ---------------------------------------- */
@@ -104,15 +112,14 @@ EGE.playerPacks = (function () {
       diamonds: PLAYER.diamonds,
       size: PLAYER.size,
       performances: PLAYER.performances,
+      /* Every Player Pack counts toward the one daily limit. */
+      perDay: PLAYER.perDay,
+      dayKey: 'player',
       year: season,
       focus: { season: season, slug: slug, six: Boolean(six) },
       pool: function () { return playerPool(season, slug); },
-      cover: {
-        theme: 'focus',
-        logo: nfl ? EGE.nfl.logo(team.nfl) : school ? school.logo : null,
-        image: who ? who.headshot || null : null,
-        colors: look
-      },
+      /* His face in a circle, no team mark (Sam, 2026-12-01). */
+      cover: { theme: 'focus', badge: { src: (who && who.headshot) || 'icon/cards/nfl-standin.png', face: true }, colors: look },
       blurb: 'Five ' + name + ' cards from ' + season + ', one or two of them games.'
     };
   }
@@ -138,7 +145,7 @@ EGE.playerPacks = (function () {
       performances: TEAM.performances,
       focus: { team: key },
       pool: function () { return teamPool(key); },
-      cover: { theme: 'focus', logo: EGE.nfl.logo(key), colors: colours(t.color, t.accent) },
+      cover: { theme: 'focus', badge: { src: EGE.nfl.logo(key), face: false }, colors: colours(t.color, t.accent) },
       blurb: 'Five ' + t.name + ' cards, one or two of them games.'
     };
   }

@@ -3244,7 +3244,12 @@ with **Buy & Rip** and its price under it.
 - Each holds one or two games (performances), plays for the rest, on the
   standard odds with no floor; cards can repeat. A player or team with no
   plays out has no pack (the button is greyed). Printed in the team's
-  colours with its mark, a Player Pack with his headshot.
+  colours, with a circle in the middle on the colour at 60%: his headshot
+  on a Player Pack (no team mark), the team's mark on a Team Pack.
+- Three Player Packs a day at most, of anybody, the day turning over at
+  7:00 AM Central (`perDay` in data/player-packs.js and `open_card_pack()`).
+  Past that, or short of diamonds, the button shows the sealed pack with why
+  under it. Team Packs have no limit.
 - data/player-packs.js builds them (`performances` in `rollPack`);
   `open_card_pack()` charges 30 or 25, checks each card is his from that
   season (or an NFL card) and refuses more than two games. Change both.

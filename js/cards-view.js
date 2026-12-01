@@ -638,6 +638,19 @@ EGE.cardsView = (function () {
       });
       body.appendChild(pair);
     }
+    /* A Player or Team Pack's circle in the middle: his face, cropped
+       round, or the team's mark, on the team's colour. */
+    if (cover && cover.badge) {
+      var badge = el('span', 'ege-pack__badge' + (cover.badge.face ? ' ege-pack__badge--face' : ''));
+      var pic = el('img');
+      pic.src = cover.badge.src;
+      pic.alt = '';
+      pic.decoding = 'async';
+      pic.draggable = false;
+      pic.addEventListener('error', function () { pic.remove(); });
+      badge.appendChild(pic);
+      body.appendChild(badge);
+    }
     if (cover && cover.image) {
       var photo = el('img', 'ege-pack__player');
       photo.src = cover.image;
@@ -720,8 +733,9 @@ EGE.cardsView = (function () {
   function packWait(pack) {
     if (!pack.perDay) { return null; }
     var day = EGE.cards.cardDay();
-    var times = (state.opened[pack.key] || []).filter(function (t) { return t >= day.start; });
-    state.opened[pack.key] = times;
+    var key = pack.dayKey || pack.key;
+    var times = (state.opened[key] || []).filter(function (t) { return t >= day.start; });
+    state.opened[key] = times;
     return times.length < pack.perDay ? null : day.end;
   }
 
@@ -992,7 +1006,10 @@ EGE.cardsView = (function () {
              is turned over. */
           paid = true;
           state.hold = true;
-          if (pack.perDay) { (state.opened[pack.key] = state.opened[pack.key] || []).push(Date.now()); }
+          if (pack.perDay) {
+            var dayKey = pack.dayKey || pack.key;
+            (state.opened[dayKey] = state.opened[dayKey] || []).push(Date.now());
+          }
           walletChanged(null, res.diamonds);
           renderPacks();
           return res;
@@ -1011,8 +1028,9 @@ EGE.cardsView = (function () {
 
   /* The button under a Season Card or a Team Card that buys its Player or
      Team Pack (Sam, 2026-12-01, his Streamline icon): the sealed pack with
-     Buy & Rip under it. `tell` shows a refusal where it can be seen. */
-  function packButton(pack, tell) {
+     Buy & Rip under it. Short of diamonds, or past the day's Player Packs,
+     it is the sealed pack with why under it and nothing to press. */
+  function packButton(pack) {
     var b = iconButton('ege-pcard__pack', 'card-add', pack.name + ' \u00b7 ' + pack.diamonds + ' diamonds');
     var ready = fillable(pack);
     b.disabled = !state.loaded || !ready;
@@ -1021,8 +1039,12 @@ EGE.cardsView = (function () {
         : 'No plays of ' + pack.title.replace(/ \d{4}$/, '') + ' from ' + pack.focus.season + ' yet';
     }
     b.addEventListener('click', function () {
-      if (state.diamonds !== null && state.diamonds < pack.diamonds) {
-        (tell || say)('Not enough diamonds for a ' + pack.name + '.', true);
+      var wait = packWait(pack);
+      var why = wait ? pack.perDay + ' ' + pack.name + 's opened today. More at ' + clockText(wait) + '.'
+        : state.diamonds !== null && state.diamonds < pack.diamonds ? 'Not enough diamonds for a ' + pack.name + '.'
+        : null;
+      if (why) {
+        openRip({ pack: pack, cards: [], isNew: [], offer: true, blocked: why, title: pack.title });
         return;
       }
       buyPack(pack, b, true);
@@ -1179,7 +1201,7 @@ EGE.cardsView = (function () {
     var again = rip.node.querySelector('.ege-rip__again');
     if (again && rip.pack) {
       var affordable = state.diamonds !== null && state.diamonds >= rip.pack.diamonds &&
-        packOpen(rip.pack) && fillable(rip.pack);
+        packOpen(rip.pack) && fillable(rip.pack) && !packWait(rip.pack);
       again.hidden = rip.again ? false : !affordable;
     }
     rip.node.querySelector('.ege-rip__hint').textContent = rip.summary ||
@@ -1252,7 +1274,7 @@ EGE.cardsView = (function () {
         var again = mine.node.querySelector('.ege-rip__again');
         if (again) {
           again.hidden = !(state.diamonds !== null && state.diamonds >= mine.pack.diamonds &&
-            packOpen(mine.pack) && fillable(mine.pack));
+            packOpen(mine.pack) && fillable(mine.pack) && !packWait(mine.pack));
         }
       }
     }
@@ -1270,6 +1292,7 @@ EGE.cardsView = (function () {
   }
 
   function tearOpen() {
+    if (rip.blocked) { return; }
     var packNode = rip.node.querySelector('.ege-rip__pack');
     if (!packNode || packNode.classList.contains('is-torn') || packNode.classList.contains('is-paying')) { return; }
 
@@ -1328,6 +1351,7 @@ EGE.cardsView = (function () {
        of its card. */
     rip.summary = options.extras && options.extras.length ? options.extras.join(' \u00b7 ') + '.' : '';
     rip.pay = options.pay || null;
+    rip.blocked = options.blocked || null;
     rip.sellable = Boolean(options.sellable);
     rip.picked = [];
 
@@ -1378,7 +1402,7 @@ EGE.cardsView = (function () {
     });
     stage.appendChild(row);
 
-    stage.appendChild(el('p', 'ege-rip__hint', ''));
+    stage.appendChild(el('p', 'ege-rip__hint', options.blocked || ''));
 
     /* Quick selling straight out of the pack: once every card is over,
        tap the ones you do not want and sell them together. */
@@ -1398,6 +1422,7 @@ EGE.cardsView = (function () {
       buyRip.type = 'button';
       buyRip.appendChild(document.createTextNode('Buy & Rip \u00b7 '));
       buyRip.appendChild(price(options.pack.diamonds));
+      buyRip.disabled = Boolean(options.blocked);
       buyRip.addEventListener('click', tearOpen);
       actions.appendChild(buyRip);
     }
@@ -5679,7 +5704,7 @@ EGE.cardsView = (function () {
     actions.appendChild(cal);
     var playerPack = o.mine && !buy && EGE.playerPacks ? EGE.playerPacks.forSeason(sc.season, player.slug) : null;
     if (playerPack) {
-      actions.appendChild(packButton(playerPack, function (text) { status.textContent = text; }));
+      actions.appendChild(packButton(playerPack));
     }
     var first = null;
     if (buy) {
@@ -7514,7 +7539,9 @@ EGE.cardsView = (function () {
       EGE.cardStore.pulledFrom(player.email, EGE.cards.HALLOWEEN.pack),
       Promise.all(EGE.cards.PACKS.filter(function (p) { return p.perDay; }).map(function (p) {
         return EGE.cardStore.openedToday(player.email, p.key).then(function (times) { return [p.key, times]; });
-      })),
+      }).concat(EGE.playerPacks ? [EGE.cardStore.openedToday(player.email, 'player:%').then(function (times) {
+        return ['player', times];
+      })] : [])),
       EGE.cardStore.gamePacks(player.email),
       EGE.cardStore.wantLists(),
       EGE.cardStore.teamCardAwards(player.email),
