@@ -11764,28 +11764,6 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-dstack__coin img { width: 70%; height: 70%; object-fit: contain; }
 .ege-dstack__coin.is-shield { background: #013369; }
 .ege-dstack__coin.is-shield img { width: 60%; height: 60%; }
-/* Season Cards: the circles side by side, the portraits (cut-outs wider
-   than their circles) overlapping above every circle, the best paid in
-   front. */
-.ege-dstack--seats { position: relative; isolation: isolate; }
-.ege-dstack.ege-dstack--seats > * + * { margin-left: 4px; }
-.ege-dstack__seat { display: block; width: 48px; height: 48px; }
-.ege-dstack__ground {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: 50% !important;
-  background: var(--fb-sand);
-}
-.ege-dstack__portrait {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: auto;
-  max-width: none;
-  height: 100%;
-  transform: translateX(-50%);
-}
 
 /* The pop-up behind a week's card row: the head in ink with what and when
    and the total, then the payments, scrolling inside. */
@@ -12024,8 +12002,6 @@ html.ege-dpop-open body { overflow: hidden; }
   .ege-dsix__face.is-small .ege-topperf__logo.ege-game__logo { width: 15px; height: 15px; }
   .ege-dstack__coin { width: 42px; height: 42px; }
   .ege-dstack > * + * { margin-left: -14px; }
-  .ege-dstack__seat { width: 42px; height: 42px; }
-  .ege-dstack.ege-dstack--seats > * + * { margin-left: 2px; }
   .ege-dpop-back { align-items: end; padding: max(40px, env(safe-area-inset-top)) 0 0; }
   .ege-dpop { width: 100%; max-height: 88vh; max-height: 88dvh; border-width: 4px 0 0; box-shadow: none; }
   .ege-dpop__body { padding-bottom: env(safe-area-inset-bottom); }
