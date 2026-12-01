@@ -11708,10 +11708,301 @@ html.ege-noscroll body { overflow: hidden; }
 
 /* --- the diamonds page ----------------------------------------------------------
 
-   Where an account's diamonds came from (js/diamonds-view.js). A white box a
-   week, the way Recent Pulls are, two across while there is room, each a
-   heading with the week's total and a row per game: the face, who and the
-   score, why it paid, and what. */
+   Where an account's diamonds came from (js/diamonds-view.js; laid out again
+   2026-12-01). A tile for each of the six, six across while there is room,
+   then a wider tile for each kind of card; each opens a pop-up of every
+   payment behind it, a row a payment: the face (or the week), who and the
+   score, why it paid, and what. The bets are white boxes a game, the way
+   Recent Pulls are, two across while there is room, under a line of their
+   running total. */
+
+.ege-dtiles {
+  display: grid;
+  gap: 12px;
+}
+.ege-dtiles--six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ege-dtiles--cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.ege-dtiles__label { margin-top: 10px; }
+
+.ege-dtile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 14px 12px;
+  border: var(--fb-border-thin) solid var(--fb-ink);
+  background: #fff;
+  color: var(--fb-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 var(--fb-ink);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+@media (hover: hover) {
+  .ege-dtile:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--fb-ink); }
+}
+.ege-dtile:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--fb-ink); }
+.ege-dtile:focus-visible { outline: 3px solid var(--fb-accent); outline-offset: 2px; }
+
+.ege-dtile--six { flex-direction: column; gap: 6px; text-align: center; }
+.ege-dtile .ege-dtile__face {
+  width: 64px;
+  height: 64px;
+}
+.ege-dtile__name {
+  font-weight: 800;
+  font-size: .9375rem;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.ege-dtile__total {
+  font-family: var(--fb-font-display);
+  font-size: 1.5rem;
+  line-height: 1.05;
+  color: var(--fb-diamond-deep);
+}
+.ege-dtile__total .ege-gem { --coin-height: .62em; }
+
+.ege-dtile--card { gap: 14px; padding: 12px 16px 12px 12px; }
+.ege-dtile__art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  background: var(--fb-ink);
+}
+.ege-dtile__art > img { width: 38px; height: 38px; object-fit: contain; }
+.ege-dtile__art--gem { color: var(--fb-diamond); }
+.ege-dtile__art--gem .ege-gem { --coin-height: 26px; }
+.ege-dtile__art--teams {
+  display: flex;
+  width: auto;
+  min-width: 56px;
+  padding: 0 6px;
+  gap: 0;
+}
+.ege-dtile__coin {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--fb-ink);
+  border-radius: 50% !important;
+}
+.ege-dtile__coin + .ege-dtile__coin { margin-left: -12px; }
+.ege-dtile__coin img { width: 28px; height: 28px; object-fit: contain; }
+.ege-dtile__words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ege-dtile--card .ege-dtile__name { white-space: normal; }
+
+/* The pop-up behind a tile: the head in ink with whose and the total, small
+   totals under it, then the payments a season at a time, scrolling inside. */
+html.ege-dpop-open,
+html.ege-dpop-open body { overflow: hidden; }
+.ege-dpop-back {
+  z-index: 80;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.ege-dpop {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(86vh, 900px);
+  max-height: min(86dvh, 900px);
+  background: var(--fb-cream);
+  outline: 0;
+}
+.ege-dpop__head { flex: none; }
+.ege-dpop__face {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-color: var(--fb-cream);
+}
+.ege-dpop__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ege-dpop__total {
+  font-family: var(--fb-font-display);
+  font-size: 1.25rem;
+  color: var(--fb-diamond);
+  white-space: nowrap;
+}
+.ege-dpop__total .ege-gem { --coin-height: .62em; }
+.ege-dpop__head .fb-modal__close { flex: none; }
+
+.ege-dpop__splits {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: var(--fb-border-thin) solid var(--fb-ink);
+}
+.ege-dpop__split {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 4px;
+  border: var(--fb-border-thin) solid var(--fb-ink);
+  background: #fff;
+  font-size: var(--fb-small);
+  font-weight: 700;
+}
+.ege-dpop__split:not(:has(img)) { padding-left: 9px; }
+.ege-dpop__splitimg {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  object-fit: contain;
+  border-radius: 50% !important;
+}
+.ege-dpop__split .ege-price { color: var(--fb-diamond-deep); font-weight: 800; }
+.ege-dpop__split .ege-gem { --coin-height: .7em; }
+
+.ege-dpop__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+}
+.ege-dpop__season {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  background: var(--fb-ink);
+  color: var(--fb-cream);
+}
+.ege-dpop__seasonname {
+  font-size: var(--fb-label);
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.ege-dpop__seasontotal {
+  font-family: var(--fb-font-display);
+  font-size: 1rem;
+  color: var(--fb-diamond);
+}
+.ege-dpop__seasontotal .ege-gem { --coin-height: .67em; }
+.ege-dpop__season + .ege-dgame { border-top: 0; }
+.ege-dpop__empty { margin: 0; padding: 18px 16px; }
+
+/* The week a game was, where a face would be. */
+.ege-dpop__wk {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 40px;
+  height: 40px;
+  border: var(--fb-border-thin) solid var(--fb-ink);
+  background: var(--fb-tint-wash);
+  line-height: 1;
+}
+.ege-dpop__wklabel { font-size: .5625rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--fb-muted); }
+.ege-dpop__wknum { font-family: var(--fb-font-display); font-size: 1.0625rem; }
+
+/* A face that is a mark (a team's, the NFL shield) rather than a person. */
+.ege-dgame__face--mark,
+.ege-dgame__face--shield {
+  object-fit: contain;
+  object-position: center;
+  padding: 4px;
+}
+.ege-dgame__face--shield { background: #013369; }
+
+/* Bets: up in green, down in red, a push in the muted ink. */
+.ege-dnet.is-up { color: #1f6b3f; }
+.ege-dnet.is-down { color: #a3301e; }
+.ege-dnet.is-push { color: var(--fb-muted); font-family: var(--fb-font-body); font-size: .875rem; font-weight: 800; }
+.ege-dweek__head .ege-dnet.is-up { color: #7fe0a4; }
+.ege-dweek__head .ege-dnet.is-down { color: #ff9c86; }
+.ege-dnethead .ege-ovr__label { color: var(--fb-diamond); }
+.ege-dnethead.is-up .ege-ovr__value { color: #7fe0a4; }
+.ege-dnethead.is-down .ege-ovr__value { color: #ff9c86; }
+.ege-dnethead .ege-gem { --coin-height: .62em; }
+
+/* The running total: a 2px line over a wash of it, the zero a hairline. */
+.ege-dchart {
+  position: relative;
+  height: 150px;
+  margin-left: 48px;
+  border: var(--fb-border-thin) solid var(--fb-ink);
+  background: #fff;
+  touch-action: pan-y;
+}
+.ege-dchart__plot { position: absolute; inset: 14px 14px; }
+.ege-dchart__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ege-dchart__zero { stroke: rgba(29, 36, 22, .28); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ege-dchart__area { fill: var(--fb-diamond-deep); fill-opacity: .1; stroke: none; }
+.ege-dchart__line {
+  fill: none;
+  stroke: var(--fb-diamond-deep);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.ege-dchart__cross { stroke: rgba(29, 36, 22, .4); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ege-dchart__dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid #fff;
+  border-radius: 50% !important;
+  background: var(--fb-diamond-deep);
+  pointer-events: none;
+}
+.ege-dchart__dot[hidden] { display: none; }
+.ege-dchart__axis {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc(100% + 22px);
+  width: 44px;
+  pointer-events: none;
+}
+.ege-dchart__tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  font-size: var(--fb-label);
+  font-weight: 700;
+  color: var(--fb-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ege-dchart__tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  background: var(--fb-ink);
+  color: var(--fb-cream);
+  font-size: var(--fb-small);
+  white-space: nowrap;
+  transform: translateX(-12px);
+  pointer-events: none;
+}
+.ege-dchart__tip.is-left { transform: translateX(calc(-100% + 12px)); }
+.ege-dchart__tip[hidden] { display: none; }
+.ege-dchart__tiphead { font-weight: 800; }
+.ege-dchart__tipline .ege-gem { --coin-height: .7em; }
 
 .ege-dgames {
   display: grid;
@@ -11786,23 +12077,37 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-dgame__paid .ege-gem { --coin-height: .67em; }
 .ege-dgames__more { align-self: flex-start; }
 
-.ege-dothers {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: var(--fb-border-thin) solid var(--fb-ink);
-  background: #fff;
-}
 .ege-dother__pip { width: 40px; text-align: center; font-size: 1.25rem; line-height: 1; }
 
 /* The balance in the nav, while its page is open. */
 .ege-credits--diamonds.is-active { background: rgba(127, 220, 245, .16); }
 
+@media (max-width: 900px) {
+  .ege-dtiles--six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 620px) {
   .ege-dgame,
   .ege-dother { gap: 10px; padding: 9px 11px; }
   .ege-dgame__face { width: 34px; height: 34px; }
   .ege-dother__pip { width: 34px; }
+  .ege-dpop__wk { width: 34px; height: 34px; }
+  .ege-dtiles { gap: 10px; }
+  .ege-dtile--six { padding: 12px 6px; }
+  .ege-dtile .ege-dtile__face { width: 52px; height: 52px; }
+  .ege-dtile__total { font-size: 1.25rem; }
+  .ege-dtile__art { width: 48px; height: 48px; }
+  .ege-dtile__art > img { width: 32px; height: 32px; }
+  .ege-dtile__coin { width: 34px; height: 34px; }
+  .ege-dtile__coin img { width: 24px; height: 24px; }
+  .ege-dpop-back { align-items: end; padding: max(40px, env(safe-area-inset-top)) 0 0; }
+  .ege-dpop { width: 100%; max-height: 88vh; max-height: 88dvh; border-width: 4px 0 0; box-shadow: none; }
+  .ege-dpop__body { padding-bottom: env(safe-area-inset-bottom); }
+  .ege-dchart { height: 120px; margin-left: 40px; }
+  .ege-dchart__plot { inset: 12px 10px; }
+  .ege-dchart__axis { right: calc(100% + 18px); width: 38px; }
+  .ege-dtiles--cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ege-dtile--card { flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px; }
+  .ege-dtile__art--teams { width: auto; height: 48px; }
 }
 
 /* --- on a phone ----------------------------------------------------------- */

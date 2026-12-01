@@ -2055,7 +2055,7 @@ EGE.cards = (function () {
      page proposes what every prize would be before the spin -- one card of
      each rarity, a Base Pack's three and a Pro Pack's five, rolled the way
      packs are (rollSpinOffer), and data/nfl-cards.js adds a Rare NFL card
-     and an NFL Pack's four -- the same trust a pack's contents run on.
+     and an NFL Pack's five -- the same trust a pack's contents run on.
      Odds and the diamonds are repeated there; change both together. */
   var SPIN = {
     diamonds: 5,

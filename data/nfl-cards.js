@@ -585,20 +585,21 @@ EGE.nflCards = (function () {
 
   /* --- the NFL Pack ------------------------------------------------------ */
 
-  /* Four NFL cards for 22 diamonds (Sam, 2026-11-06), the last one Rare or
-     better like the event packs', on the standard odds. open_card_pack in
-     supabase/schema.sql charges for it and takes only NFL cards in it. The
-     NFL shield is Sam's. */
+  /* Five NFL cards for 20 diamonds (Sam, 2026-12-01; it was four for 22),
+     the last one Rare or better like the event packs', on the standard
+     odds. open_card_pack in supabase/schema.sql charges for it and takes
+     only NFL cards in it, and spin_card_wheel takes the Daily Spin's NFL
+     Pack at this size; change them together. The NFL shield is Sam's. */
   var PACK = {
     key: 'nfl',
     name: 'NFL Pack',
-    diamonds: 22,
-    size: 4,
+    diamonds: 20,
+    size: 5,
     floor: 'rare',
     nfl: true,
     pool: pullable,
     cover: { theme: 'nfl', logo: 'icon/packs/nfl-shield.webp' },
-    blurb: 'Four cards of the six’s NFL teammates, the last one Rare or better.'
+    blurb: 'Five cards of the six’s NFL teammates, the last one Rare or better.'
   };
 
   /* --- NFL Player Cards ----------------------------------------------------
@@ -1237,17 +1238,17 @@ EGE.nflCards = (function () {
     EGE.cards.packCover = function (p) { return p && p.cover ? p.cover : sixCover(p); };
 
     /* The Daily Spin's NFL prizes (Sam, 2026-11-07): a Rare NFL card and
-       an NFL Pack's four, proposed with the rest. No wheel without them
+       an NFL Pack's five, proposed with the rest. No wheel without them
        once the NFL cards are read; spin_card_wheel asks for both. */
     var sixSpin = EGE.cards.rollSpinOffer;
     EGE.cards.rollSpinOffer = function (rng) {
       var offer = sixSpin(rng);
       var random = rng || Math.random;
       var rare = offer ? EGE.cards.drawFrom(pullable(), random, 'rare', 'rare') : null;
-      var four = rare ? EGE.cards.rollPack(PACK.key, random) : [];
-      if (!rare || four.length !== PACK.size) { return null; }
+      var pack = rare ? EGE.cards.rollPack(PACK.key, random) : [];
+      if (!rare || pack.length !== PACK.size) { return null; }
       offer['nfl-rare'] = rare.id;
-      offer.nfl = four.map(function (c) { return c.id; });
+      offer.nfl = pack.map(function (c) { return c.id; });
       return offer;
     };
   }

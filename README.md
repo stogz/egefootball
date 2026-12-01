@@ -2174,25 +2174,44 @@ the card's), so Sam's Iconic pays 59 as a Holo II; `merge_holo_card()` turns
 down more than 180 for one (`HOLO2_BONUS_MAX`).
 
 **The diamond balance in the nav opens the diamonds page** (`#diamonds`,
-`js/diamonds-view.js`). Recent Games is a box a week, newest first, six at a
-time with Show more: every game that week that paid the account anything,
-one row a game, split into what it paid as their own game (`game-w{week}`)
-and what it paid through their Player Card on that player
-(`pc-{slug}-w{week}`, with the rank it was paid at), and the week's total.
-A row opens that game in the player's game log. The panel's head has the
-balance and the live season's split.
+`js/diamonds-view.js`), laid out the way Sam asked on 2026-12-01. Every
+total on it is all time, every season, and comes from what was paid, never
+a sum done again:
 
-Other Earnings, under it, is everything else that paid, newest first, ten
-at a time (Sam, 2026-10-20): holos made (`card_merges.diamonds`), Library
-and Gold Rush sets completed, the Gold Rush's final reward included (the
-diamonds in each `card_set_claims` / `card_event_claims` reward), and cards
-sold on the market (each `card_listings` sale's price, with who bought
-it). Its head splits them into Holos, Sets and Market, and it only shows
-once one of them has paid. Quick sales and the Daily Spin are not on it.
+- **The six** on top, a tile each with all that player has paid the
+  account: its own games (`game-w{week}`, only ever its own player) and the
+  bonuses its Player Card on that player paid (`pc-{slug}-w{week}`). Its
+  pop-up lists them a season at a time, newest first, a row a game (the
+  week, the score, why it paid and the rank its Player Card paid at), with
+  "Your games" and "Player Card" totals when it is both. A row opens that
+  game in the player's game log.
+- **Cards** under them, one tile for each kind: **Team Cards** (every win,
+  `tc-{team}-w{week}`, with the best earners' marks on it; the pop-up has
+  each team's total), **Season Cards** (every week one paid,
+  `nsc-{card season}-{slug}-w{week}`, the six's included; each card's
+  total), the **NFL Player Cards** that paid before they were taken out
+  (`npc-w{week}`, only while there are any) and **Holos, Sets & Market**
+  (holos made, `card_merges.diamonds`; Library and event sets completed,
+  the diamonds in each `card_set_claims` / `card_event_claims` reward; cards
+  sold on the market, each `card_listings` sale's price; only once one of
+  them has paid). Quick sales and the Daily Spin are not on it.
+- **Bets**: every live bet settled, from `live_bet_log`. The head has what
+  bets have won and lost in all, a line under it climbs and falls with that
+  running total one game at a time (hover or touch a game for it), and
+  under that the games, newest first, four at a time, each bet with its
+  stake, price and what it came to (a win the profit after the 10% tax, a
+  loss the stake, a push nothing).
 
-The page reads what is already kept, so it shows what was paid, not a sum
-done again, and needed nothing new in the database beyond
-`card_merges.diamonds`.
+`live_bet_log` is filled by a trigger on `live_bets` the moment
+`live_settle()` settles a bet: the game it was on and the bet as its menu
+had it (`{ kind, half, line, label, who, pick }`), so it outlives the game,
+whose bets go with it when a resim, an undo or PLAY LIVE again takes it off.
+Bets settled before it existed are copied in once, for the games still on.
+
+The awards and the bet log are kept in the browser (`EGE.localCache`) and
+only the rows stamped since the last read (less ten minutes) are read again,
+with the whole ledger read again once a week; both go through
+`pagedRows()`, past Supabase's 1000-row cap.
 
 ### Where the cards come from
 
@@ -2302,6 +2321,7 @@ the Block O; Sam, 2026-10-20). A high school has no mark.
 | Season | 12 | 3 | the live season only, the last card Uncommon or better |
 | Pro | 20 | 5 | any season, the last card Rare or better, 1.5x odds on Legendary and up |
 | Season, a past year | 14 | 3 | that one past season only, the last card Uncommon or better |
+| NFL | 20 | 5 | the six's NFL teammates' cards only, the last card Rare or better |
 
 Base, Season and Pro are twice what they were in credits, because a credit
 buys two diamonds.
@@ -3196,7 +3216,7 @@ Walker 2027 card pays his 2027 week 2 game in 2030 week 2, and again in
   numbers; change both together. Table `nfl_season_cards` (`ege` marks the
   six's).
 - Awards are `nsc-{card season}-{slug}-w{week}` in the live season, one row
-  a week on the Diamonds page ("Season Cards").
+  a week in the Diamonds page's Season Cards pop-up.
 - On the Players page they are the SEASON tab.
 
 ### Today's Cards and the Market
@@ -3269,7 +3289,7 @@ the sim's rosters for the season now (on a team, a free agent or retired),
 read only when somebody needs one, the way the League page finds a box
 score's players.
 
-**The NFL Pack**: 22 diamonds, 4 cards, the last one Rare or better, on the
+**The NFL Pack**: 20 diamonds, 5 cards (22 for 4 until 2026-12-01), the last one Rare or better, on the
 standard odds, in the shop after the Pro Pack. Its cover is navy foil with
 Sam's NFL shield (`icon/packs/nfl-shield.webp`). Only the NFL Pack holds NFL
 cards and it holds nothing else (`open_card_pack()` checks both ways). NFL
@@ -3285,8 +3305,8 @@ Rare 80, Epic 160, Legendary 280, Mystic 450, Iconic 1,400, GOAT 5,600, at
 six's: a fifth of his game's fantasy points times his position's share
 (`PAY_SHARE`) times the rank's bonus, doubled in the playoffs. All of a
 week's NFL Player Cards are paid together as one award, `npc-w{week}`, at
-most 30 (`pay_nfl_card_bonuses()`), on the Diamonds page as one **NFL
-Player Cards** row a week. In a simulated league, an account that had opened
+most 30 (`pay_nfl_card_bonuses()`), one row a week in the Diamonds page's
+**NFL Player Cards** pop-up. In a simulated league, an account that had opened
 60 NFL Packs held about 25 NFL Player Cards earning 2–4 diamonds a week
 between them. Weeks out before an account's first payment are settled at
 nothing, like the six's Player Cards.
@@ -3323,8 +3343,8 @@ only) and prices each one, so only a game the team won is ever paid. One
 award a win, `tc-{team}-w{week}`, paid once at the rank held when it is
 first paid; a win while the card is below Uncommon goes in at nothing, and
 the wins out before an account's first payment are settled at nothing (a
-`tc-start` row). The Diamonds page shows each win as its own row with the
-team's mark, the score and the rank it paid at. Somebody else's Team Cards
+`tc-start` row). The Diamonds page's Team Cards pop-up shows each win as its
+own row with the team's mark, the score and the rank it paid at. Somebody else's Team Cards
 show what they have earned through `player_card_earnings()` (`tc:PIT`).
 `RANKS` and `winPay` are written out in the SQL too; change both together.
 
@@ -4393,8 +4413,9 @@ Built so far:
 - `js/cards-view.js` — the Cards tab: packs, buying diamonds, the rip, the
   collection, trades and the library.
 - `js/diamonds-view.js` — the diamonds page (`#diamonds`), opened from the
-  diamond balance in the nav: the latest games that paid diamonds, and the
-  holos, sets and market sales that did.
+  diamond balance in the nav: what each of the six, each kind of card and
+  the rest have paid, each opening a pop-up of every payment, and the live
+  bets won and lost.
 - `js/sounds.js` and `sound/` — the pack rip, card flip and big-pull
   sounds, and how loud each one plays.
 - `js/showcase.js` — the showcase on a player page, and editing your own.

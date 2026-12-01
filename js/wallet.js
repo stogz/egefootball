@@ -628,16 +628,114 @@ EGE.wallet = (function () {
       .catch(function () { return []; });
   }
 
+  /* Every row of a query, a thousand at a time: Supabase hands back at most
+     1000 rows a request and quietly leaves the rest off (allRows in
+     js/cards.js does the same for the collection). `query` makes the
+     request afresh each time, asked with count: 'exact'; `order` is the
+     columns that keep the pages in the same order. */
+  var PAGE = 1000;
+
+  function pagedRows(query, order) {
+    var rows = [];
+    function page() {
+      var q = query();
+      order.forEach(function (col) { q = q.order(col, { ascending: true }); });
+      return q.range(rows.length, rows.length + PAGE - 1).then(function (res) {
+        if (res.error) { return { data: null, error: res.error }; }
+        var got = res.data || [];
+        rows = rows.concat(got);
+        var more = typeof res.count === 'number' ? rows.length < res.count : got.length === PAGE;
+        return got.length && more ? page() : { data: rows, error: null };
+      });
+    }
+    return page();
+  }
+
+  /* A ledger that only ever grows (diamond_awards, live_bet_log), kept in
+     this browser (EGE.localCache) so the diamonds page reads only the rows
+     added since it last did, not all of them every time: the free plan
+     counts every byte Supabase sends. `read(since)` asks for the rows
+     stamped at or after `since` (an ISO time; null for every row), `at`
+     is a row's stamp and `id` what makes it that row. A row is asked for
+     again for ten minutes after the newest one kept, so one written by
+     somebody else's slower transaction a moment before is not missed, and
+     the whole ledger is read again once a week whatever happens. Null
+     when it could not be read. */
+  var LEDGER_VERSION = 1;
+  var LEDGER_OVERLAP = 10 * 60000;
+  var LEDGER_FULL = 7 * 86400000;
+
+  function keptLedger(key, read, at, id) {
+    var store = EGE.localCache;
+    return (store ? store.get(key) : Promise.resolve(undefined)).then(function (kept) {
+      var good = kept && kept.version === LEDGER_VERSION && Array.isArray(kept.rows) &&
+        typeof kept.full === 'number' && Date.now() - kept.full < LEDGER_FULL;
+      return read(good ? kept.since : null).then(function (res) {
+        if (!res || res.error) { return null; }
+        var rows = good ? kept.rows.slice() : [];
+        var where = {};
+        rows.forEach(function (row, i) { where[id(row)] = i; });
+        (res.data || []).forEach(function (row) {
+          var k = id(row);
+          if (where[k] == null) { where[k] = rows.length; rows.push(row); }
+          else { rows[where[k]] = row; }
+        });
+        var newest = rows.reduce(function (n, row) {
+          var t = Date.parse(at(row));
+          return isNaN(t) ? n : Math.max(n, t);
+        }, 0);
+        if (store) {
+          store.set(key, {
+            version: LEDGER_VERSION,
+            full: good ? kept.full : Date.now(),
+            since: newest ? new Date(newest - LEDGER_OVERLAP).toISOString() : null,
+            rows: rows
+          });
+        }
+        return rows;
+      });
+    }).catch(function () { return null; });
+  }
+
+  /* Every diamond_awards row of one account that paid anything, every
+     season. */
+  function diamondAwardRows(c, email) {
+    return keptLedger('diamond-awards:' + email.toLowerCase(), function (since) {
+      return pagedRows(function () {
+        var q = c.from(DIAMOND_AWARDS).select('season, award_key, diamonds, note, awarded_at', { count: 'exact' })
+          .eq('email', email).gt('diamonds', 0);
+        return since ? q.gte('awarded_at', since) : q;
+      }, ['season', 'award_key']);
+    }, function (row) { return row.awarded_at; }, function (row) { return row.season + '|' + row.award_key; });
+  }
+
+  /* Every live bet of one account that has been settled (live_bet_log:
+     the bet, the game it was on, the stake and what it paid). Null when
+     it could not be read: before the schema has the log, or offline. */
+  function betRows(c, email) {
+    return keptLedger('bet-log:' + email.toLowerCase(), function (since) {
+      return pagedRows(function () {
+        var q = c.from('live_bet_log')
+          .select('bet_id, game_id, season, week, home, away, market, pick, bet, stake, x, payout, settled_at',
+                  { count: 'exact' })
+          .eq('email', email);
+        return since ? q.gte('settled_at', since) : q;
+      }, ['bet_id']);
+    }, function (row) { return row.settled_at; }, function (row) { return String(row.bet_id); });
+  }
+
   /* Where one account's diamonds came from, for the diamonds page: every
-     diamond_awards row that paid anything -- its own games (game-w{week})
-     and its Player Cards' bonuses (pc-{slug}-w{week}), every season -- and
-     the rest, each read from where it is already kept: the holo merges that
-     paid (card_merges.diamonds), the Library sets and Gold Rush sets
-     claimed (card_set_claims and card_event_claims, whose `reward` says the
-     diamonds), and its cards sold on the market (card_listings, status
-     'sold', for their price). Null when the awards could not be read; any
-     of the rest that cannot be read -- a table the schema has not got yet --
-     comes back as none rather than failing the page. */
+     diamond_awards row that paid anything -- its own games (game-w{week}),
+     its Player Cards' bonuses (pc-{slug}-w{week}), its Team Cards' wins,
+     its Season Cards' weeks, every season -- and the rest, each read from
+     where it is already kept: the holo merges that paid
+     (card_merges.diamonds), the Library sets and Gold Rush sets claimed
+     (card_set_claims and card_event_claims, whose `reward` says the
+     diamonds), its cards sold on the market (card_listings, status 'sold',
+     for their price) and its settled live bets (live_bet_log). Null when
+     the awards could not be read; any of the rest that cannot be read -- a
+     table the schema has not got yet -- comes back as none rather than
+     failing the page (the bets as null: not read, rather than none). */
   function diamondHistory(email) {
     var c = client();
     if (!c || !email) { return Promise.resolve(null); }
@@ -645,8 +743,7 @@ EGE.wallet = (function () {
     function rows(res) { return res && !res.error ? (res.data || []) : []; }
 
     return Promise.all([
-      c.from(DIAMOND_AWARDS).select('season, award_key, diamonds, note, awarded_at')
-        .eq('email', email).gt('diamonds', 0),
+      diamondAwardRows(c, email),
       c.from('card_merges').select('card_id, diamonds, merged_at')
         .eq('email', email).gt('diamonds', 0)
         .order('merged_at', { ascending: false }).limit(100),
@@ -654,15 +751,17 @@ EGE.wallet = (function () {
       c.from('card_event_claims').select('event_key, set_key, reward, claimed_at').eq('email', email),
       c.from('card_listings').select('card_id, rarity, price, buyer_email, resolved_at')
         .eq('email', email).eq('status', 'sold')
-        .order('resolved_at', { ascending: false }).limit(100)
+        .order('resolved_at', { ascending: false }).limit(100),
+      betRows(c, email)
     ]).then(function (all) {
-      if (all[0].error) { return null; }
+      if (!all[0]) { return null; }
       return {
-        awards: all[0].data || [],
+        awards: all[0],
         merges: rows(all[1]),
         sets: rows(all[2]),
         eventSets: rows(all[3]),
-        sales: rows(all[4])
+        sales: rows(all[4]),
+        bets: all[5]
       };
     }).catch(function () { return null; });
   }

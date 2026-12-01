@@ -1251,11 +1251,12 @@ begin
   v_price := case p_pack when 'base' then 10 when 'season' then 12 when 'pro' then 20 end;
   v_size  := case p_pack when 'base' then 3 when 'season' then 3 when 'pro' then 5 end;
 
-  -- The NFL Pack (Sam, 2026-11-06): 22 diamonds, four cards of the six's
-  -- NFL teammates and nothing else. No other pack holds one.
+  -- The NFL Pack: 20 diamonds, five cards of the six's NFL teammates and
+  -- nothing else (Sam, 2026-12-01; it was 22 for four). No other pack holds
+  -- one.
   if p_pack = 'nfl' then
-    v_price := 22;
-    v_size := 4;
+    v_price := 20;
+    v_size := 5;
     foreach v_card in array coalesce(p_cards, '{}') loop
       if not public.is_nfl_card_id(v_card) then
         raise exception 'Not an NFL card: %', v_card;
@@ -3267,7 +3268,7 @@ $$;
 
 -- Spins. p_offer is every prize the page proposes:
 --   { "uncommon": id, "rare": id, "legendary": id, "nfl-rare": NFL id,
---     "base": [three ids], "pro": [five ids], "nfl": [four NFL ids] }
+--     "base": [three ids], "pro": [five ids], "nfl": [five NFL ids] }
 -- The odds are SPIN's in data/cards.js (Sam, 2026-11-07: the NFL Rare card
 -- with the everyday prizes, the NFL Pack with the jackpots); change both.
 -- Returns { day, next_at, prize, cards, won, diamonds }: `won` the diamonds
@@ -3310,7 +3311,7 @@ begin
     raise exception 'The wheel could not be filled. Reload the page and spin again.';
   end if;
   if jsonb_array_length(p_offer -> 'base') <> 3 or jsonb_array_length(p_offer -> 'pro') <> 5
-     or jsonb_array_length(p_offer -> 'nfl') <> 4
+     or jsonb_array_length(p_offer -> 'nfl') <> 5
      or exists (select 1 from jsonb_array_elements(p_offer -> 'base') c
                  where jsonb_typeof(c) <> 'string' or not public.is_card_id(c #>> '{}')
                     or public.is_nfl_card_id(c #>> '{}'))
@@ -6792,5 +6793,125 @@ $$;
 
 revoke all on function public.site_pulse() from public;
 grant execute on function public.site_pulse() to anon, authenticated;
+
+notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------------
+-- Every settled live bet, kept (Sam, 2026-12-01)
+--
+-- The diamonds page has a bets history: each bet's stake and what it paid,
+-- and what bets have won or lost in all. live_bets cannot hold that: its
+-- rows go with their game (on delete cascade), and a game is taken off and
+-- put on again by a resim, an undo or PLAY LIVE again, long after its bets
+-- were paid. So each bet is copied here the moment live_settle settles it,
+-- with the game it was on and the bet as the menu offered it (the market's
+-- kind, line and label, and the one pick, without the rest of the menu), and
+-- this row stays whatever happens to the game.
+--
+-- A bet refunded because its game was taken off before the whistle never
+-- settled, so it is not here: it cost nothing. A push is here, paying its
+-- stake back.
+--
+-- Each player reads their own rows. Nobody writes one: the trigger does.
+-- Bets settled before this existed are copied in once, for every game still
+-- on; those on games already taken off are gone.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.live_bet_log (
+  bet_id     bigint      primary key,
+  email      text        not null,
+  game_id    text        not null,
+  season     integer     not null,
+  week       integer     not null,
+  home       text        not null,
+  away       text        not null,
+  market     text        not null,
+  pick       text        not null,
+  bet        jsonb       not null default '{}'::jsonb,
+  stake      integer     not null,
+  x          numeric(5,2) not null,
+  payout     integer     not null,
+  placed_at  timestamptz not null,
+  settled_at timestamptz not null
+);
+
+create index if not exists live_bet_log_by_email on public.live_bet_log (email, settled_at);
+
+alter table public.live_bet_log enable row level security;
+
+drop policy if exists "bet log read by its owner" on public.live_bet_log;
+create policy "bet log read by its owner"
+  on public.live_bet_log for select to authenticated
+  using (email = auth.jwt() ->> 'email');
+
+revoke all on public.live_bet_log from anon;
+revoke insert, update, delete on public.live_bet_log from authenticated;
+grant select on public.live_bet_log to authenticated;
+
+-- The bet a market and pick of game `p_game` were, out of its menus (the
+-- pregame one in live_games.bets, the halftime one in live_feeds.half_bets):
+-- { kind, half, line, label, who, pick }, the pick being the menu's own
+-- entry for it ({ id, t, line, n, pos, e, ... }). Empty when the menu no
+-- longer has it.
+create or replace function public.live_bet_entry(p_game text, p_market text, p_pick text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((
+    select jsonb_strip_nulls(jsonb_build_object(
+             'kind', m -> 'kind', 'half', m -> 'half', 'line', m -> 'line', 'label', m -> 'label',
+             'who', m -> 'who',
+             'pick', (select p from jsonb_array_elements(case when jsonb_typeof(m -> 'picks') = 'array'
+                                                              then m -> 'picks' else '[]'::jsonb end) p
+                       where p ->> 'id' = p_pick limit 1)))
+      from (select g.bets -> 'markets' as list from public.live_games g where g.id = p_game
+            union all
+            select f.half_bets -> 'markets' from public.live_feeds f where f.game_id = p_game) menus,
+           jsonb_array_elements(case when jsonb_typeof(menus.list) = 'array' then menus.list else '[]'::jsonb end) m
+     where m ->> 'id' = p_market
+     limit 1), '{}'::jsonb);
+$$;
+
+revoke all on function public.live_bet_entry(text, text, text) from public, anon, authenticated;
+
+create or replace function public.live_bet_logged()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.live_bet_log (bet_id, email, game_id, season, week, home, away, market, pick, bet,
+                                   stake, x, payout, placed_at, settled_at)
+  select new.id, new.email, new.game_id, g.season, g.week, g.home, g.away, new.market, new.pick,
+         public.live_bet_entry(new.game_id, new.market, new.pick),
+         new.stake, new.x, coalesce(new.payout, 0), new.placed_at, new.settled_at
+    from public.live_games g
+   where g.id = new.game_id
+  on conflict (bet_id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists live_bets_logged on public.live_bets;
+create trigger live_bets_logged
+  after update of settled_at on public.live_bets
+  for each row
+  when (old.settled_at is null and new.settled_at is not null)
+  execute function public.live_bet_logged();
+
+-- The bets settled before the log was kept, on games still on.
+insert into public.live_bet_log (bet_id, email, game_id, season, week, home, away, market, pick, bet,
+                                 stake, x, payout, placed_at, settled_at)
+select b.id, b.email, b.game_id, g.season, g.week, g.home, g.away, b.market, b.pick,
+       public.live_bet_entry(b.game_id, b.market, b.pick),
+       b.stake, b.x, coalesce(b.payout, 0), b.placed_at, b.settled_at
+  from public.live_bets b
+  join public.live_games g on g.id = b.game_id
+ where b.settled_at is not null
+on conflict (bet_id) do nothing;
 
 notify pgrst, 'reload schema';
