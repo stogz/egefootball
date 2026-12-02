@@ -585,15 +585,16 @@ EGE.nflCards = (function () {
 
   /* --- the NFL Pack ------------------------------------------------------ */
 
-  /* Five NFL cards for 20 diamonds (Sam, 2026-12-01; it was four for 22),
-     the last one Rare or better like the event packs', on the standard
-     odds. open_card_pack in supabase/schema.sql charges for it and takes
-     only NFL cards in it, and spin_card_wheel takes the Daily Spin's NFL
-     Pack at this size; change them together. The NFL shield is Sam's. */
+  /* Five NFL cards for 12 diamonds (Sam, 2026-12-02; it was 20, and four
+     for 22 before 2026-12-01), the last one Rare or better like the event
+     packs', on the standard odds. open_card_pack in supabase/schema.sql
+     charges for it and takes only NFL cards in it, and spin_card_wheel
+     takes the Daily Spin's NFL Pack at this size; change them together.
+     The NFL shield is Sam's. */
   var PACK = {
     key: 'nfl',
     name: 'NFL Pack',
-    diamonds: 20,
+    diamonds: 12,
     size: 5,
     floor: 'rare',
     nfl: true,

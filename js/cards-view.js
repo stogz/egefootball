@@ -6218,10 +6218,10 @@ EGE.cardsView = (function () {
 
     var top = el('div', 'ege-plcard__top');
     top.appendChild(el('span', 'ege-plcard__kind', 'Team'));
-    var count = el('span', 'ege-plcard__fpts');
-    count.appendChild(el('b', null, whole(tc.cards)));
-    count.appendChild(document.createTextNode(tc.cards === 1 ? ' CARD' : ' CARDS'));
-    top.appendChild(count);
+    var fpts = el('span', 'ege-plcard__fpts');
+    fpts.appendChild(el('b', null, whole(tc.points)));
+    fpts.appendChild(document.createTextNode(' FPTS'));
+    top.appendChild(fpts);
     node.appendChild(top);
 
     /* The team's mark on its colour, fading into its second one. */
@@ -6263,18 +6263,19 @@ EGE.cardsView = (function () {
       : 'Pays for wins from Uncommon';
     plate.appendChild(earn);
 
-    /* To the next rank; before any card, to the first one that pays. */
+    /* To the next rank in FPTS; before any card, to the first one that
+       pays. */
     var next = rank ? tc.next : tc.ladder[1];
-    var from = rank ? rank.cards : 0;
+    var from = rank ? rank.points : 0;
     var bar = el('div', 'ege-plcard__bar');
     var fill = el('span', 'ege-plcard__fill');
     fill.style.width = (next
-      ? Math.max(0, Math.min(100, (tc.cards - from) / Math.max(1, next.cards - from) * 100))
+      ? Math.max(0, Math.min(100, (tc.points - from) / Math.max(1, next.points - from) * 100))
       : 100) + '%';
     bar.appendChild(fill);
     plate.appendChild(bar);
     plate.appendChild(el('div', 'ege-plcard__togo', next
-      ? whole(Math.max(0, next.cards - tc.cards)) + ' to ' + next.name
+      ? whole(Math.max(0, Math.ceil(next.points - tc.points))) + ' to ' + next.name
       : 'As high as it goes'));
     node.appendChild(plate);
 
@@ -6312,21 +6313,21 @@ EGE.cardsView = (function () {
     body.appendChild(el('h4', 'ege-item__name', team.name));
     var record = EGE.teamCards.record(tc.key);
     body.appendChild(el('span', 'fb-meta', tc.cards
-      ? [cardsWord(tc.cards), tc.players + (tc.players === 1 ? ' player' : ' players'),
+      ? [whole(tc.points) + ' FPTS from ' + cardsWord(tc.cards), tc.players + (tc.players === 1 ? ' player' : ' players'),
          record.games.length ? EGE.teamCards.recordText(record) + ' this season' : null].filter(Boolean).join(' · ')
       : (whose.mine ? 'No ' + team.short + ' cards yet.' : whose.first + ' has no ' + team.short + ' cards yet.')));
 
     var next = rank ? tc.next : tc.ladder[1];
-    var from = rank ? rank.cards : 0;
+    var from = rank ? rank.points : 0;
     var meter = el('div', 'fb-meter ege-pcard__meter');
     var fill = el('div', 'fb-meter__fill');
-    fill.style.width = (next ? Math.max(0, Math.min(100, (tc.cards - from) / Math.max(1, next.cards - from) * 100)) : 100) + '%';
+    fill.style.width = (next ? Math.max(0, Math.min(100, (tc.points - from) / Math.max(1, next.points - from) * 100)) : 100) + '%';
     fill.style.background = rank ? rank.color : '#8b9097';
     meter.appendChild(fill);
     body.appendChild(meter);
     body.appendChild(el('p', 'ege-pcard__next', next
-      ? whole(Math.max(0, next.cards - tc.cards)) + ' more ' + (next.cards - tc.cards === 1 ? 'card' : 'cards') +
-        ' to ' + next.name + ' (' + whole(next.cards) + ').'
+      ? whole(Math.max(0, Math.ceil(next.points - tc.points))) + ' more FPTS to ' + next.name +
+        ' (' + whole(next.points) + ').'
       : rank.name + '. As high as it goes.'));
 
     var pays = el('p', 'ege-pcard__bonus');
@@ -6394,10 +6395,12 @@ EGE.cardsView = (function () {
     fact('Rank', rank
       ? rank.name + (rank.perWin ? ' · ' + perWinText(rank) : ' · no pay until Uncommon')
       : 'Unranked');
-    fact('Cards', cardsWord(tc.cards) + ' · ' + tc.players + (tc.players === 1 ? ' player' : ' players'));
+    fact('Points', whole(tc.points) + ' FPTS from ' + cardsWord(tc.cards) + ' · ' +
+      tc.players + (tc.players === 1 ? ' player' : ' players'));
     var next = rank ? tc.next : tc.ladder[1];
     fact('Next rank', next
-      ? whole(Math.max(0, next.cards - tc.cards)) + ' more to ' + next.name + ' (' + whole(next.cards) + ')'
+      ? whole(Math.max(0, Math.ceil(next.points - tc.points))) + ' more FPTS to ' + next.name +
+        ' (' + whole(next.points) + ')'
       : rank.name + '. As high as it goes.');
     if (earned !== null && earned !== undefined) {
       var paid = fact('Earned', whole(earned));
@@ -6823,7 +6826,8 @@ EGE.cardsView = (function () {
     }
     var owned = state.pcView ? state.pcOther.owned : state.owned;
     if (state.pcKind === 'team') {
-      /* A Team Card for every team the six have played for, best first. */
+      /* A Team Card for every team the six have played for, the highest
+         rank first, then the furthest on toward the next. */
       var teams = EGE.teamCards && EGE.nflCards && EGE.nflCards.loaded() ? EGE.teamCards.teamCards(owned) : null;
       if (!teams) {
         holder.appendChild(el('p', 'fb-meta', 'Loading\u2026'));
@@ -6836,7 +6840,7 @@ EGE.cardsView = (function () {
       return;
     }
     if (state.pcKind === 'season') {
-      /* Every Season Card, the six's and NFL players', best first. */
+      /* Every Season Card, the six's and NFL players', ordered the same. */
       var seasons = seasonPcs(whose, owned);
       if (!seasons.length) {
         holder.appendChild(el('p', 'fb-meta', whose.mine ? 'No Season Cards yet. They are in the Shop.'
@@ -6846,20 +6850,24 @@ EGE.cardsView = (function () {
       renderCarousel(holder, seasons.map(function (pc) { return playerCardEl(pc, whose); }), spot);
       return;
     }
-    /* The six's career Player Cards, most FPTS first (Sam, 2026-11-18). */
+    /* The six's career Player Cards, the highest rank first and, within a
+       rank, the furthest on toward the next (Sam, 2026-12-02;
+       EGE.cards.byLadder). */
     renderCarousel(holder, EGE.players.map(function (player) {
       return EGE.cards.playerCard(player, owned);
     }).sort(function (a, b) {
-      return b.points - a.points || (a.player.name < b.player.name ? -1 : 1);
+      return EGE.cards.byLadder(a, b) || (a.player.name < b.player.name ? -1 : 1);
     }).map(function (pc) { return playerCardEl(pc, whose); }), spot);
   }
 
-  /* The account's Season Cards, most FPTS first (the cards of him from
-     that season), then the bigger season. */
+  /* The account's Season Cards, the highest rank first and, within a rank,
+     the furthest on toward the next (on the cards of him from that season),
+     then the bigger season. */
   function seasonPcs(whose, owned) {
     return (whose.seasonCards || []).map(function (row) { return seasonPc(row, whose, owned); }).filter(Boolean)
       .sort(function (a, b) {
-        return b.points - a.points || b.seasonCard.fpts - a.seasonCard.fpts || b.seasonCard.season - a.seasonCard.season;
+        return EGE.cards.byLadder(a, b) || b.seasonCard.fpts - a.seasonCard.fpts ||
+          b.seasonCard.season - a.seasonCard.season;
       });
   }
 
@@ -7539,9 +7547,10 @@ EGE.cardsView = (function () {
       EGE.cardStore.pulledFrom(player.email, EGE.cards.HALLOWEEN.pack),
       Promise.all(EGE.cards.PACKS.filter(function (p) { return p.perDay; }).map(function (p) {
         return EGE.cardStore.openedToday(player.email, p.key).then(function (times) { return [p.key, times]; });
-      }).concat(EGE.playerPacks ? [EGE.cardStore.openedToday(player.email, 'player:%').then(function (times) {
-        return ['player', times];
-      })] : [])),
+      }).concat(EGE.playerPacks ? ['player', 'team'].map(function (day) {
+        /* Every Player Pack shares one day's limit, every Team Pack another. */
+        return EGE.cardStore.openedToday(player.email, day + ':%').then(function (times) { return [day, times]; });
+      }) : [])),
       EGE.cardStore.gamePacks(player.email),
       EGE.cardStore.wantLists(),
       EGE.cardStore.teamCardAwards(player.email),

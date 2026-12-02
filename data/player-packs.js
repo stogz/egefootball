@@ -3,16 +3,18 @@
    Packs made for one card (Sam, 2026-12-01), bought from the card itself
    rather than the Shop's shelf:
 
-   - A Season Card's Player Pack: 30 diamonds, five of HIS cards from THAT
-     season, the only cards that rank a Season Card up (data/nfl-cards.js
-     seasonRank). One of the six's or an NFL teammate's.
+   - A Season Card's Player Pack: 30 diamonds, four of HIS cards from THAT
+     season (Sam, 2026-12-02; it was five), the only cards that rank a
+     Season Card up (data/nfl-cards.js seasonRank). One of the six's or an
+     NFL teammate's.
    - A Team Card's Team Pack: 25 diamonds, five NFL cards of THAT team, any
-     season, each one a card more on the Team Card (data/team-cards.js).
+     season, each one's FPTS more on the Team Card (data/team-cards.js).
 
-   Three Player Packs a day at most, of anybody (Sam, 2026-12-01), the day
-   turning over at 7:00 AM Central with the Daily Spin's; Team Packs have no
-   limit. Each pack's cover is a circle on the team's colour, centred: his
-   headshot on a Player Pack, the team's mark on a Team Pack.
+   Three Player Packs a day at most, of anybody (Sam, 2026-12-01), and five
+   Team Packs a day, of any team (Sam, 2026-12-02), the day turning over at
+   7:00 AM Central with the Daily Spin's. Each pack's cover is a circle on
+   the team's colour, centred: his headshot on a Player Pack, the team's
+   mark on a Team Pack.
 
    Both hold one or two performances (games) and plays for the rest (Sam:
    "a limited amount of performance cards to balance things out"), since a
@@ -25,8 +27,9 @@
      team:KC                       a Chiefs Team Pack
 
    open_card_pack in supabase/schema.sql charges the price, checks every
-   card is his and from that season (or an NFL card, for a Team Pack), and
-   that no more than two are games. Change PLAYER and TEAM there too.
+   card is his and from that season (or an NFL card, for a Team Pack), that
+   no more than two are games, and holds each to its day's limit. Change
+   PLAYER and TEAM there too.
 
    Depends on: data/cards.js, data/nfl-cards.js, data/nfl.js, data/players.js.
    ========================================================================== */
@@ -36,8 +39,8 @@ window.EGE = window.EGE || {};
 EGE.playerPacks = (function () {
   'use strict';
 
-  var PLAYER = { diamonds: 30, size: 5, performances: [1, 2], perDay: 3 };
-  var TEAM = { diamonds: 25, size: 5, performances: [1, 2] };
+  var PLAYER = { diamonds: 30, size: 4, performances: [1, 2], perDay: 3 };
+  var TEAM = { diamonds: 25, size: 5, performances: [1, 2], perDay: 5 };
 
   function published(card) { return EGE.isPublished(card.season, card.week); }
 
@@ -120,7 +123,7 @@ EGE.playerPacks = (function () {
       pool: function () { return playerPool(season, slug); },
       /* His face in a circle, no team mark (Sam, 2026-12-01). */
       cover: { theme: 'focus', badge: { src: (who && who.headshot) || 'icon/cards/nfl-standin.png', face: true }, colors: look },
-      blurb: 'Five ' + name + ' cards from ' + season + ', one or two of them games.'
+      blurb: 'Four ' + name + ' cards from ' + season + ', one or two of them games.'
     };
   }
 
@@ -143,6 +146,9 @@ EGE.playerPacks = (function () {
       diamonds: TEAM.diamonds,
       size: TEAM.size,
       performances: TEAM.performances,
+      /* Every Team Pack counts toward the one daily limit. */
+      perDay: TEAM.perDay,
+      dayKey: 'team',
       focus: { team: key },
       pool: function () { return teamPool(key); },
       cover: { theme: 'focus', badge: { src: EGE.nfl.logo(key), face: false }, colors: colours(t.color, t.accent) },

@@ -1,10 +1,9 @@
 /* ==========================================================================
    EGE Football — Team Cards
    Every NFL card you hold of one team, together (Sam, 2026-11-06): a Team
-   Card that climbs as you collect that team's teammates' cards, and once it
-   is Uncommon pays diamonds every time the team wins, more the bigger the
-   win. It gives a Common performance or a small play a reason to stay in
-   the collection rather than be quick sold.
+   Card that climbs on the fantasy points of that team's teammates' cards
+   you hold, and once it is Uncommon pays diamonds every time the team
+   wins, more the bigger the win.
 
    Which team a card is
    --------------------
@@ -14,12 +13,13 @@
 
    How it climbs
    -------------
-   On the cards held of the team, each copy one, a holo three and a Holo II
-   nine (the copies it was made from, so merging never costs a Team Card
-   anything). A Common card counts as much as a Mystic: what it rewards is
-   keeping cards. The first card makes it, at Common, which pays nothing;
-   RANKS has the rest. A team the six have played for that you have no card
-   of yet shows grey.
+   On the fantasy points of the cards held of the team (Sam, 2026-12-02;
+   it counted the cards until then), as a Player Card climbs: every copy's
+   FPTS, a holo's three copies' and a Holo II's nine (the points the merge
+   put on it, so merging never costs a Team Card anything). A play that
+   lost points counts as nothing. The first card makes it, at Common, which
+   pays nothing; RANKS has the rest. A team the six have played for that
+   you have no card of yet shows grey.
 
    What it pays
    ------------
@@ -40,8 +40,9 @@
    (tc-pit-w5), paid once at the rank held when it is first paid. A win
    while the card was below Uncommon goes in at nothing, and the first time
    an account is paid at all every win already out goes in at nothing (a
-   tc-start row), so climbing later never back-pays. RANKS and winPay are
-   written out in the SQL as well: change both together.
+   tc-start row), so climbing later never back-pays. Each rank's perWin
+   and winPay are written out in the SQL as well: change both together
+   (the FPTS a rank takes are only here).
 
    Depends on: data/nfl.js, data/cards.js, data/nfl-cards.js, data/games.js.
    ========================================================================== */
@@ -51,24 +52,27 @@ window.EGE = window.EGE || {};
 EGE.teamCards = (function () {
   'use strict';
 
-  /* How hard and how much (the PR that added this has the working). An NFL
-     Pack is four cards, and the teams the six have been with longest hold
-     about one NFL card in six each, a team they left early one in twenty.
-     In a simulated league, one player alone opening NFL Packs (median):
-     the busiest team's Team Card is Uncommon after about 14 packs, Rare 35,
-     Epic 72, Legendary 130 and Mystic 215; a one-in-eight team's is Epic
-     after about 110; a trade or two cuts that a lot. The ladder is the
-     six's Player Cards' shape: Iconic three times Mystic, GOAT four times
-     Iconic. */
+  /* How hard and how much. The FPTS each rank takes are a Season Card's
+     of one of the six's backs or receivers (half his Player Card's,
+     PLAYER_RANKS in data/cards.js), which keeps about the pace the card
+     counts had (2026-12-02, a simulated 2024-26 league): an NFL Pack's
+     card is worth about 9 FPTS and a Team Pack about 36, where the ladder
+     wanted 10, 25, 50, 90, 150, 450 and 1,800 cards. From nothing, a Team
+     Card is Uncommon after 2 or 3 Team Packs, Rare 6, Epic 11 or 12,
+     Legendary 19 or 20, Mystic about 30 and Iconic about 95 (as before,
+     within a pack or two); the busiest team's, opening NFL Packs alone,
+     Uncommon after about 8, Rare 22, Epic 43, Legendary 75 and Mystic 120
+     (a little sooner than before, since an NFL Pack's last card is Rare or
+     better). */
   var RANKS = [
-    { key: 'common',    cards: 1,    perWin: 0 },
-    { key: 'uncommon',  cards: 10,   perWin: 2 },
-    { key: 'rare',      cards: 25,   perWin: 5 },
-    { key: 'epic',      cards: 50,   perWin: 10 },
-    { key: 'legendary', cards: 90,   perWin: 15 },
-    { key: 'mystic',    cards: 150,  perWin: 20 },
-    { key: 'iconic',    cards: 450,  perWin: 30 },
-    { key: 'goat',      cards: 1800, perWin: 40 }
+    { key: 'common',    points: 0,     perWin: 0 },
+    { key: 'uncommon',  points: 75,    perWin: 2 },
+    { key: 'rare',      points: 200,   perWin: 5 },
+    { key: 'epic',      points: 400,   perWin: 10 },
+    { key: 'legendary', points: 700,   perWin: 15 },
+    { key: 'mystic',    points: 1100,  perWin: 20 },
+    { key: 'iconic',    points: 3500,  perWin: 30 },
+    { key: 'goat',      points: 14000, perWin: 40 }
   ];
 
   /* A win by MARGIN_AT pays a rank's perWin; the margin counts up to
@@ -83,7 +87,7 @@ EGE.teamCards = (function () {
     var r = RANKS.filter(function (one) { return one.key === key; })[0];
     if (!r) { return null; }
     var look = EGE.cards.playerRank(key);
-    return { key: r.key, name: look.name, color: look.color, cards: r.cards, perWin: r.perWin };
+    return { key: r.key, name: look.name, color: look.color, points: r.points, perWin: r.perWin };
   }
 
   function ladder() {
@@ -108,8 +112,9 @@ EGE.teamCards = (function () {
     return card.holo2 ? HOLO_OF * HOLO_OF : card.holo ? HOLO_OF : 1;
   }
 
-  /* Every team the account holds an NFL card of: { DET: { cards, distinct,
-     players } }. `cards` counts holos as their copies. */
+  /* Every team the account holds an NFL card of: { DET: { points, cards,
+     distinct, players } }. `points` is their FPTS, a holo's its copies'
+     (its own points are), and `cards` counts holos as their copies. */
   function holdings(owned) {
     var out = {};
     Object.keys(owned || {}).forEach(function (id) {
@@ -117,12 +122,14 @@ EGE.teamCards = (function () {
       var card = EGE.cards.byId(id);
       var q = owned[id] || 0;
       if (!card || !card.nfl || !card.simTeam || q <= 0) { return; }
-      var h = out[card.simTeam] || (out[card.simTeam] = { cards: 0, seen: {}, who: {} });
+      var h = out[card.simTeam] || (out[card.simTeam] = { points: 0, cards: 0, seen: {}, who: {} });
+      h.points += Math.max(0, card.points || 0) * q;
       h.cards += q * copiesOf(card);
       h.seen[card.baseId || card.id] = true;
       h.who[card.slug] = true;
     });
     Object.keys(out).forEach(function (key) {
+      out[key].points = Math.round(out[key].points * 100) / 100;
       out[key].distinct = Object.keys(out[key].seen).length;
       out[key].players = Object.keys(out[key].who).length;
       delete out[key].seen;
@@ -134,13 +141,15 @@ EGE.teamCards = (function () {
   /* One team's Team Card for `owned`, shaped as a Player Card is: rank null
      before its first card. */
   function teamCard(key, owned, held) {
-    var h = (held || holdings(owned))[key] || { cards: 0, distinct: 0, players: 0 };
+    var h = (held || holdings(owned))[key] || { points: 0, cards: 0, distinct: 0, players: 0 };
     var steps = ladder();
     var at = -1;
-    steps.forEach(function (r, i) { if (h.cards >= r.cards) { at = i; } });
+    if (h.cards > 0) {
+      steps.forEach(function (r, i) { if (h.points >= r.points) { at = i; } });
+    }
     return {
       team: teamOf(key), key: key, isTeam: true,
-      cards: h.cards, distinct: h.distinct, players: h.players, ladder: steps,
+      points: h.points, cards: h.cards, distinct: h.distinct, players: h.players, ladder: steps,
       rank: at === -1 ? null : steps[at],
       next: at + 1 < steps.length ? steps[at + 1] : null
     };
@@ -152,17 +161,17 @@ EGE.teamCards = (function () {
     return EGE.nflCards && EGE.nflCards.loaded() ? EGE.nflCards.teams().map(function (t) { return t.key; }) : [];
   }
 
-  /* Every Team Card for `owned`, best first, then the teams with no card
-     yet in the sets' order. */
+  /* Every Team Card for `owned`, the highest rank first and, within a
+     rank, the furthest on to the next (Sam, 2026-12-02), then the teams
+     with no card yet in the sets' order. */
   function teamCards(owned) {
     var held = holdings(owned);
     var keys = teamKeys();
     Object.keys(held).forEach(function (key) { if (keys.indexOf(key) === -1) { keys.push(key); } });
     var order = {};
     keys.forEach(function (key, i) { order[key] = i; });
-    function rankAt(tc) { return tc.rank ? RANKS.map(function (r) { return r.key; }).indexOf(tc.rank.key) : -1; }
     return keys.map(function (key) { return teamCard(key, owned, held); }).sort(function (a, b) {
-      return rankAt(b) - rankAt(a) || b.cards - a.cards || order[a.key] - order[b.key];
+      return EGE.cards.byLadder(a, b) || order[a.key] - order[b.key];
     });
   }
 

@@ -1947,6 +1947,26 @@ EGE.cards = (function () {
     };
   }
 
+  /* Where a Player Card stands (or a Season or Team Card, shaped the same:
+     { points, rank, next }), as one number to sort on: its rank's place on
+     the ladder, plus how far it has come from that rank toward the next,
+     0 up to 1. -1 before its first card. */
+  function ladderPlace(pc) {
+    if (!pc || !pc.rank) { return -1; }
+    var at = PLAYER_RANKS.map(function (r) { return r.key; }).indexOf(pc.rank.key);
+    if (!pc.next) { return at; }
+    var from = pc.rank.points || 0;
+    var part = ((pc.points || 0) - from) / Math.max(1, pc.next.points - from);
+    return at + Math.max(0, Math.min(0.999999, part));
+  }
+
+  /* The Players page's order (Sam, 2026-12-02): the highest rank first and,
+     within a rank, the one furthest on toward the next, then the most
+     FPTS. */
+  function byLadder(a, b) {
+    return ladderPlace(b) - ladderPlace(a) || (b.points || 0) - (a.points || 0);
+  }
+
   /* The bonus one game pays at a rank. A playoff game pays twice it, the
      same 2x as the game's own diamonds (data/economy.js). */
   function playerBonus(player, stats, season, rankKey, playoff) {
@@ -2189,6 +2209,8 @@ EGE.cards = (function () {
     rollReward: rollReward,
     counts: counts,
     PLAYER_RANKS: PLAYER_RANKS,
+    ladderPlace: ladderPlace,
+    byLadder: byLadder,
     playerRank: playerRank,
     RANK_SCALE: RANK_SCALE,
     ladderFor: ladderFor,
