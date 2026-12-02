@@ -275,10 +275,12 @@ EGE.showcase = (function () {
         draw();
       }
 
-      /* Your Player Cards first, then your cards: any of them goes in the
-         slot. */
+      /* Your Player Cards first, in the Players page's order (the highest
+         rank, then the furthest on), then your cards: any of them goes in
+         the slot. */
       var pcs = EGE.players.map(function (p) { return EGE.cards.playerCard(p, owned); })
-        .filter(function (pc) { return pc.copies > 0 && editing.indexOf(PC + pc.player.slug) === -1; });
+        .filter(function (pc) { return pc.copies > 0 && editing.indexOf(PC + pc.player.slug) === -1; })
+        .sort(EGE.cards.byLadder);
       [[pcs, 'Player Cards', PC, '']].forEach(function (kind) {
         if (!kind[0].length) { return; }
         body.appendChild(el('h4', 'ege-showcase__pickhead', kind[1]));

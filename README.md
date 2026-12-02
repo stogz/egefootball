@@ -3104,10 +3104,12 @@ Tapping a side card brings it to the middle
 (`renderCarousel` in js/cards-view.js).
 
 **Tabs.** CAREER, SEASON and TEAM sit beside the whose-cards picker (Sam,
-2026-11-18). CAREER is the six's Player Cards, most FPTS first (Sam,
-2026-11-18); SEASON every Season Card (the six's and NFL players'), most
-FPTS (from the cards of him from that season) first;
-TEAM the Team Cards. NFL players have no career Player Card any more: they
+2026-11-18). CAREER is the six's Player Cards; SEASON every Season Card
+(the six's and NFL players'); TEAM the Team Cards. Each puts the highest
+rank first and, within a rank, the card furthest on toward the next rank,
+then the most FPTS (Sam, 2026-12-02; `EGE.cards.byLadder`); Team Cards of
+teams you have no card of come last, in the sets' order. The showcase's
+Player Card picker uses the same order. NFL players have no career Player Card any more: they
 were taken out on 2026-11-18 (Sam), so an NFL player's card is a Season
 Card, and `pay_nfl_card_bonuses` is no longer called.
 
@@ -3236,28 +3238,30 @@ Bought off the card itself, not the Shop: the Streamline "Card Add" button
 Team Card's cards button, on your own cards only. It opens the sealed pack
 with **Buy & Rip** and its price under it.
 
-- **Player Pack**: 30 diamonds, five of his cards from that Season Card's
-  season, the only cards that rank it up. One of the six's or an NFL
-  teammate's. Key `player:{season}:{slug}`.
+- **Player Pack**: 30 diamonds, four of his cards from that Season Card's
+  season (Sam, 2026-12-02; it was five), the only cards that rank it up.
+  One of the six's or an NFL teammate's. Key `player:{season}:{slug}`.
 - **Team Pack**: 25 diamonds, five NFL cards of that team, any season, each
-  a card more on the Team Card. Key `team:{KEY}`.
+  card's FPTS more on the Team Card. Key `team:{KEY}`.
 - Each holds one or two games (performances), plays for the rest, on the
   standard odds with no floor; cards can repeat. A player or team with no
   plays out has no pack (the button is greyed). Printed in the team's
   colours, with a circle in the middle on the colour at 60%: his headshot
   on a Player Pack (no team mark, no shadow); a Team Pack has the team's mark
   on its own, no circle.
-- Three Player Packs a day at most, of anybody, the day turning over at
-  7:00 AM Central (`perDay` in data/player-packs.js and `open_card_pack()`).
-  Past that, or short of diamonds, the button shows the sealed pack with why
-  under it. Team Packs have no limit.
+- Three Player Packs a day at most, of anybody, and five Team Packs a day,
+  of any team (Sam, 2026-12-02), the day turning over at 7:00 AM Central
+  (`perDay` in data/player-packs.js and `open_card_pack()`). Past that, or
+  short of diamonds, the button shows the sealed pack with why under it.
 - data/player-packs.js builds them (`performances` in `rollPack`);
   `open_card_pack()` charges 30 or 25, checks each card is his from that
-  season (or an NFL card) and refuses more than two games. Change both.
+  season (or an NFL card), refuses more than two games and holds each to
+  its day's limit. Change both.
 - About how many Player Packs each rank of one of the six's Season Cards
-  takes from nothing (2031 cards, about 36-53 FPTS a pack): Uncommon 2,
-  Rare 4-5, Epic 8-9, Legendary 13-15, Mystic 20-23, Iconic 63-73. A Team
-  Card from nothing: Uncommon 2 Team Packs, Rare 5, Epic 10, Mystic 30.
+  takes from nothing (2031 cards, about 32-46 FPTS a four-card pack):
+  Uncommon 2, Rare 5, Epic 9-10, Legendary 15-17, Mystic 23-27, Iconic
+  71-85. A Team Card from nothing (about 36 FPTS a Team Pack): Uncommon
+  2-3 Team Packs, Rare 6, Epic 11-12, Legendary 19-20, Mystic about 30.
 
 ### Today's Cards and the Market
 
@@ -3329,7 +3333,7 @@ the sim's rosters for the season now (on a team, a free agent or retired),
 read only when somebody needs one, the way the League page finds a box
 score's players.
 
-**The NFL Pack**: 20 diamonds, 5 cards (22 for 4 until 2026-12-01), the last one Rare or better, on the
+**The NFL Pack**: 12 diamonds, 5 cards (20 until 2026-12-02, 22 for 4 until 2026-12-01), the last one Rare or better, on the
 standard odds, in the shop after the Pro Pack. Its cover is navy foil with
 Sam's NFL shield (`icon/packs/nfl-shield.webp`). Only the NFL Pack holds NFL
 cards and it holds nothing else (`open_card_pack()` checks both ways). NFL
@@ -3354,28 +3358,34 @@ nothing, like the six's Player Cards.
 **Team Cards** (Sam, 2026-11-06; `data/team-cards.js`): the Player Cards
 page's third switch, **TEAM**. Every NFL card you hold of one team counts
 toward its Team Card: the team the teammate played that game for, so a
-Steelers game stays a Steelers card after he moves on. Each copy counts one,
-a holo three and a Holo II nine, and a Common counts as much as a Mystic, so
-a card you would have quick sold still moves it. The first card makes it,
-at Common; every team the six have played for shows, grey until you have
-one of its cards. Once it is Uncommon it pays for every win the team has,
-regular season and playoffs, more the bigger the win:
+Steelers game stays a Steelers card after he moves on. It climbs on those
+cards' fantasy points, as a Player Card does (Sam, 2026-12-02; it counted
+cards until then): every copy's FPTS, a holo's three copies' and a Holo
+II's nine. The first card makes it, at Common; every team the six have
+played for shows, grey until you have one of its cards. Once it is Uncommon
+it pays for every win the team has, regular season and playoffs, more the
+bigger the win:
 
     per win × (margin up to 25, + 5) / 15, rounded, never under 1
 
 so the rank's number on a 10-point win, less on a close one, twice it on a
 win by 25 or more, and twice that again in the playoffs.
 
-| Rank | Cards | A 10-point win | A field goal | 25+ |
+| Rank | FPTS | A 10-point win | A field goal | 25+ |
 | --- | --- | --- | --- | --- |
-| Common | 1 | 0 | 0 | 0 |
-| Uncommon | 10 | 2 | 1 | 4 |
-| Rare | 25 | 5 | 3 | 10 |
-| Epic | 50 | 10 | 5 | 20 |
-| Legendary | 90 | 15 | 8 | 30 |
-| Mystic | 150 | 20 | 11 | 40 |
-| Iconic | 450 | 30 | 16 | 60 |
-| GOAT | 1,800 | 40 | 21 | 80 |
+| Common | first card | 0 | 0 | 0 |
+| Uncommon | 75 | 2 | 1 | 4 |
+| Rare | 200 | 5 | 3 | 10 |
+| Epic | 400 | 10 | 5 | 20 |
+| Legendary | 700 | 15 | 8 | 30 |
+| Mystic | 1,100 | 20 | 11 | 40 |
+| Iconic | 3,500 | 30 | 16 | 60 |
+| GOAT | 14,000 | 40 | 21 | 80 |
+
+The FPTS are a Season Card's ladder for one of the six's backs or
+receivers, which keeps about the pace the card counts (10, 25, 50, 90,
+150, 450, 1,800) had: an NFL Pack's card is worth about 9 FPTS and a Team
+Pack about 36.
 
 `pay_team_card_wins()` pays them: the page sends the rank of each Team Card
 and Postgres finds the wins itself in `sim_box_scores` (published weeks
@@ -3386,7 +3396,8 @@ the wins out before an account's first payment are settled at nothing (a
 `tc-start` row). The Diamonds page's Team Cards pop-up for a week shows each
 win as its own row with the team's mark, the score and the rank it paid at. Somebody else's Team Cards
 show what they have earned through `player_card_earnings()` (`tc:PIT`).
-`RANKS` and `winPay` are written out in the SQL too; change both together.
+Each rank's pay a win and `winPay` are written out in the SQL too; change
+both together. The FPTS a rank takes are only in `RANKS`.
 
 **NFL sets** (Library: NFL, NFL Teammates, NFL Seasons). None names a
 teammate, since who the six play with changes, so the same sets work for

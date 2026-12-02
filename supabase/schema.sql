@@ -1251,11 +1251,11 @@ begin
   v_price := case p_pack when 'base' then 10 when 'season' then 12 when 'pro' then 20 end;
   v_size  := case p_pack when 'base' then 3 when 'season' then 3 when 'pro' then 5 end;
 
-  -- The NFL Pack: 20 diamonds, five cards of the six's NFL teammates and
-  -- nothing else (Sam, 2026-12-01; it was 22 for four). No other pack holds
-  -- one.
+  -- The NFL Pack: 12 diamonds, five cards of the six's NFL teammates and
+  -- nothing else (Sam, 2026-12-02; it was 20, and 22 for four before
+  -- 2026-12-01). No other pack holds one.
   if p_pack = 'nfl' then
-    v_price := 20;
+    v_price := 12;
     v_size := 5;
     foreach v_card in array coalesce(p_cards, '{}') loop
       if not public.is_nfl_card_id(v_card) then
@@ -1268,12 +1268,12 @@ begin
   end if;
 
   -- A Season Card's Player Pack (Sam, 2026-12-01; data/player-packs.js):
-  -- 30 diamonds, five of one player's cards from one season,
-  -- player:{season}:{slug} -- one of the six's ('p:'/'h:') or an NFL
-  -- teammate's ('n:'/'nt:').
+  -- 30 diamonds, four of one player's cards from one season (Sam,
+  -- 2026-12-02; it was five), player:{season}:{slug} -- one of the six's
+  -- ('p:'/'h:') or an NFL teammate's ('n:'/'nt:').
   if p_pack ~ '^player:[0-9]{4}:[a-z0-9]+(-[a-z0-9]+)*$' then
     v_price := 30;
-    v_size := 5;
+    v_size := 4;
     foreach v_card in array coalesce(p_cards, '{}') loop
       if split_part(v_card, ':', 1) not in ('p', 'h', 'n', 'nt')
          or split_part(v_card, ':', 2) <> split_part(p_pack, ':', 2)
@@ -1415,6 +1415,15 @@ begin
      where email = v_email and pack_key like 'player:%'
        and opened_at >= public.card_spin_ends(public.card_spin_day() - 1)) >= 3 then
     raise exception 'That is 3 Player Packs today. More open at 7:00 AM Central.';
+  end if;
+
+  -- Five Team Packs a day, of any team (Sam, 2026-12-02; perDay in
+  -- data/player-packs.js, change both), on the same day.
+  if p_pack like 'team:%' and (
+    select count(*) from public.card_packs
+     where email = v_email and pack_key like 'team:%'
+       and opened_at >= public.card_spin_ends(public.card_spin_day() - 1)) >= 5 then
+    raise exception 'That is 5 Team Packs today. More open at 7:00 AM Central.';
   end if;
 
   update public.player_diamonds
