@@ -10524,7 +10524,9 @@ html.ege-noscroll body { overflow: hidden; }
   overflow-y: auto;
   padding: 6px 8px 10px 6px;
 }
-.ege-tradegrid--tall { max-height: none; }
+/* The showcase picker's one long grid: the overlay scrolls it, on a phone
+   too, where the trade builder's sides are boxes of their own. */
+.ege-tradegrid.ege-tradegrid--tall { max-height: none; }
 .ege-tradegrid > .ege-tcard { cursor: pointer; }
 .ege-tradegrid > .ege-tcard:focus-visible { outline: 3px solid var(--fb-accent); outline-offset: 3px; }
 .ege-tradegrid > .ege-tcard.is-picked {
@@ -11284,9 +11286,11 @@ html.ege-noscroll body { overflow: hidden; }
   .ege-rip__stage .ege-plcard__spark { animation: none; }
 }
 
-/* The showcase picker: Player Cards first, then cards, each under a heading. */
-.ege-showcase__pickhead { margin: 18px 0 10px; font-size: 1rem; }
+/* The showcase picker: Player, Season and Team Cards first, then cards, in
+   one grid drawn a few rows at a time, each kind under a heading across it. */
+.ege-showcase__pickhead { grid-column: 1 / -1; margin: 16px 0 4px; font-size: 1rem; }
 .ege-showcase__pickhead:first-child { margin-top: 0; }
+.ege-showcase__picknote { grid-column: 1 / -1; margin: 0; }
 .ege-plcard.is-off { opacity: .4; filter: grayscale(.6); cursor: default; }
 
 /* The bin at the end of the collection's filters: resets them all. */
