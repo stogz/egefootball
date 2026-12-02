@@ -20,7 +20,11 @@
    the 2031 class is made the same way, but every prospect goes by a real
    college player's name, with his headshot (build/class-2031.js), and the
    2032 class is made the 2031 class's way with other players
-   (build/class-2032.js). After 2032 the sim makes its own classes.
+   (build/class-2032.js). From 2033 every class is made by Sam's formula
+   (build/draft-class.js): real college players' names and headshots, a
+   made-up position, school and skills, and an overall and a ceiling of
+   his own, some classes stronger than others. A year with no class
+   written gets one the sim makes up on draft day.
 
    Each team's board is the prospect's grade, his position's worth, how
    badly the team needs the position and how well he fits its schemes, with
@@ -109,10 +113,17 @@ function ceilingOf(pr, season, drawn) {
 /* A prospect with an `ovr` comes in at exactly that on draft night (Sam
    set Keelon Russell and Malachi Toney at 84 for 2028): the teams grade
    him, and his ceiling is drawn, the way a player rated that goes, and he
-   still has a few points to grow (FIXED_ROOM). */
+   still has a few points to grow (FIXED_ROOM).
+   A class made with every prospect's overall and ceiling already in it
+   (build/draft-class.js, 2033 on: both `ovr` and `ceiling`) is different:
+   those are what he really is, which the teams do not know, so he is
+   graded where the class has him (`grade`), and a steal stays a steal. */
 const FIXED_ROOM = 3;
 
-function fixedGrade(pr) { return typeof pr.ovr === 'number' ? Math.min(pr.grade, gradeFor(pr.ovr, pr.pos)) : pr.grade; }
+function fixedGrade(pr) {
+  if (typeof pr.ovr !== 'number' || typeof pr.ceiling === 'number') { return pr.grade; }
+  return Math.min(pr.grade, gradeFor(pr.ovr, pr.pos));
+}
 
 /* How a prospect's skills lean: the lean he was made with (`style`, the
    made-up 2030, 2031 and 2032 classes), or else from his id alone. */
@@ -415,5 +426,5 @@ function runDraft(league, order, rng, place, plan) {
   return results;
 }
 
-module.exports = { runDraft, toPlayer, preview, gradeFor, madeClass, makeName, rookiePay, pickOverall, picksInOrder, realClass, expected,
-                   restorePicks, ROUNDS, MIN_ROUNDS };
+module.exports = { runDraft, toPlayer, preview, gradeFor, madeClass, makeName, rookiePay, pickOverall, ceilingAt, picksInOrder, realClass,
+                   expected, restorePicks, ROUNDS, MIN_ROUNDS, CEILING_SD };

@@ -695,6 +695,33 @@ free agency has signed:
    State, Southern Miss, Louisiana Tech, Middle Tennessee, FIU, UAB and New
    Mexico State rosters, and seven of the Ohio pictures the 2031 class
    left. `lift` puts the class level with 2031.
+   **From 2033 every class is made by Sam's formula** (Sam, 2026-12-02:
+   "Create the next three draft classes with this formula"), one builder
+   for every year: `node nfl-sim/build/draft-class.js 2036 --list
+   class.md`. Each prospect goes by a real 2026 college player's name and
+   wears his ESPN headshot, which is nowhere else on the site, in the NFL
+   or in an earlier class (`build/draft-classes.json`: batches of
+   pictures, each seen on its team's ESPN roster page as a real headshot,
+   with the years that may use them). His position suits the build in the
+   picture and the positions take turns by their share of a real class;
+   his school is never his own, the first round from the top programs and
+   the late rounds more and more from small ones. How good he is is drawn
+   for his spot on the board and written into the class: his overall on
+   draft night (`ovr`) and his ceiling (`ceiling`), so a late pick can be
+   a star and an early one a bust. The teams only see his spot (`grade`,
+   which `fixedGrade` leaves alone for these classes). Each class has a
+   shape (`shapeFor`): weak, average or strong, never the same as the
+   class before, which lifts every overall and ceiling (weak 0 to 0.8,
+   average 1.2 to 1.9, strong 2.3 to 3; 2028 to 2032 were all 1.5) and
+   puts its best prospect at 79 to 84 on draft night, an 84 being a
+   prospect the whole country knows about; and it is loaded at two
+   positions and short at one, none of them the class before's. `shapes`
+   in draft-classes.json sets any of that by hand. 2033 is strong (best
+   84, loaded at IOL and S, short at OT), 2034 weak (best 80, DI and CB,
+   short at RB) and 2035 strong (best 83, TE and OT, short at QB), all
+   from the offense on 31 smaller FBS rosters. A new class needs a new
+   batch of pictures: offense rosters have few players of 225 to 275
+   pounds, and each class needs about 80 of them (EDGE, LB, TE).
    **A class the sim drew itself wears the written one's pictures**
    (`lib/photos.js`). A draft with no class written for its year draws its
    own (`madeClass`: made-up names, ids `sim:{year}:d{n}`) and those have
@@ -711,7 +738,7 @@ free agency has signed:
    then anything left. The Teams pages have the faces from the next
    **Update rosters now**, and the first step after that saves them in
    the world, where they stay.
-   After 2032 the sim makes its own classes. Every prospect's ceiling is drawn for his
+   After 2035 the sim makes its own classes, until another is written. Every prospect's ceiling is drawn for his
    draft slot from what the players taken there in 2019–2022 became (a top-ten
    pick is an 88 on average, a seventh-rounder a 71, about 6.5 either way),
    leaning on how good he really became for the 2024 and 2025 classes. Teams
@@ -1197,6 +1224,9 @@ nfl-sim/
                          2031-sources.json), made-up positions, skills and schools
     class-2032.js        the 2032 class, made the 2031 class's way with other players
                          (class-2032-sources.json)
+    draft-class.js       the 2033 class on, by Sam's formula: real players' names and
+                         headshots (draft-classes.json), made-up positions, schools,
+                         skills, overalls and ceilings, some classes stronger than others
     benchmarks.js        real 2023 league averages and games
     evidence.js          each player's seasons
     ratings.js           season scores and the overall curve
@@ -1208,7 +1238,7 @@ nfl-sim/
     bundle.js            js/nfl-sim.js, the sim for the admin page
   data/                  what the sim starts from (committed)
     league-2023.json     teams and players, Week 1 of 2023
-    prospects.json       the 2024-2026 draft classes and the 2027-2030 classes
+    prospects.json       the 2024-2026 draft classes and the 2027-2035 classes
     draft-orders.json    draft orders set by hand (2024's, from the mock draft doc) and the
                          real pick trades made before the 2023 kickoff (2024, 2025)
     schedules.json       the real 2023-2026 regular seasons, with dates and Eastern kickoffs
