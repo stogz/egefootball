@@ -6,7 +6,8 @@
    one of the six's career Player Card by his slug ('andrew-parr'), or a
    Season Card's 's:{season}:{slug}' (Sam, 2026-11-18: each Season Card its
    own). NFL players have no career card any more ('n:' keys are left over
-   from them and ignored).
+   from them and ignored). A Team Card's name ('t:{team}', Sam,
+   2026-12-02) is on the card alone, so it is ignored here too.
 
      nickname  on the card for anybody who sees it. On the owner's own
                browser a career card's also stands in for the player's name
