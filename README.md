@@ -2855,6 +2855,12 @@ page under the header. Anybody can see it, signed in or not. On your own page,
 up. Only cards you own can go up, and a card traded away comes down on its
 own. A player with nothing up has no Showcase panel for anybody else.
 
+The picker draws the way the Cards page's binder does (Sam, 2026-12-02):
+its first few rows, then a few more each time you scroll near the end of
+what is drawn, never the whole collection at once. Your collection, photos
+and earnings are read the first time you open it and kept for every slot
+until you save or cancel.
+
 Any of the slots can hold one of your Player Cards, Season Cards or Team
 Cards instead (Season and Team Cards: Sam, 2026-12-02): the picker lists
 your Player Cards first, then your Season Cards, then the Team Cards of
