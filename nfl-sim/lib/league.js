@@ -22,6 +22,7 @@ const { marketPay } = require('./value');
 const { centreOn } = require('./schemes');
 const { archetypeOf } = require('./skills');
 const { fillPicks } = require('./picks');
+const { fillPhotos } = require('./photos');
 
 const PROJECT_WORLD = '/mnt/project-files/nfl-sim/world';
 
@@ -43,12 +44,14 @@ function loadLeague(world) {
 }
 
 /* What every load does to the league as saved: pay filled in, the picks
-   out to 2030 and beyond (lib/picks.js), the six read from the site, the
-   lookups built. */
+   out to 2030 and beyond (lib/picks.js), the six read from the site, a
+   face for every player of a class the sim drew itself (lib/photos.js),
+   the lookups built. */
 function ready(league) {
   fillPay(league);
   fillPicks(league);
   syncSix(league);
+  fillPhotos(league);
   index(league);
   centreOn(league);
   return league;

@@ -695,6 +695,22 @@ free agency has signed:
    State, Southern Miss, Louisiana Tech, Middle Tennessee, FIU, UAB and New
    Mexico State rosters, and seven of the Ohio pictures the 2031 class
    left. `lift` puts the class level with 2031.
+   **A class the sim drew itself wears the written one's pictures**
+   (`lib/photos.js`). A draft with no class written for its year draws its
+   own (`madeClass`: made-up names, ids `sim:{year}:d{n}`) and those have
+   no pictures. A draft run from a page that still has the sim from before
+   its class merged does that, the likeliest reason the 2032 draft's
+   players had none. Sam (2026-12-02): "add headshot to all of the players ... use
+   their headshots for the fictional players" -- the pictures of college
+   players who never made it to the league. So on every load
+   (`lib/league.js ready`) each drawn player with no picture gets one from
+   the class written for his year that nobody in the league wears:
+   `espn` and `collegePhoto`, nothing else of his changes. He takes a
+   picture the written class gave his own position, the best of his class
+   the best one, then one from a position with a build near his (`NEAR`),
+   then anything left. The Teams pages have the faces from the next
+   **Update rosters now**, and the first step after that saves them in
+   the world, where they stay.
    After 2032 the sim makes its own classes. Every prospect's ceiling is drawn for his
    draft slot from what the players taken there in 2019–2022 became (a top-ten
    pick is an 88 on average, a seventh-rounder a 71, about 6.5 either way),
@@ -1145,6 +1161,7 @@ nfl-sim/
     value.js             what players, picks and contracts are worth; the cap
     rosters.js           needs, contracts, free agency, depth, cutdowns
     draft.js             draft classes, ceilings, the draft
+    photos.js            faces for a class the sim drew itself, from its year's written class
     draft-plan.js        a draft written by hand, draft orders set by hand, every team's picks
     mock-draft.js        the League's Mock Draft: the next class's grades, archetypes, big board and mock
     picks.js             how far out the picks go (2030, then six drafts ahead)
