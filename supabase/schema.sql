@@ -1596,10 +1596,31 @@ create policy "card showcases are public"
   on public.card_showcases for select
   using (true);
 
+-- Whether an account holds any NFL card (or a holo of one): what a Team
+-- Card on the showcase ('tc:{team}'), or a name or photo on one ('t:{team}'),
+-- needs. Which team a card is only the page knows (its simTeam, worked out
+-- from the box scores: data/team-cards.js), so the page offers the Team
+-- Cards of teams you hold cards of, and Postgres holds to this.
+create or replace function public.holds_nfl_card(p_email text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.player_cards
+                  where email = p_email and quantity > 0
+                    and public.is_nfl_card_id(regexp_replace(card_id, ':holo2?$', '')));
+$$;
+
+revoke all on function public.holds_nfl_card(text) from public, anon, authenticated;
+
 -- A card that has left a collection leaves its owner's showcase too, and a
 -- Player Card ('pc:{slug}', which shares the six slots) once no card of
 -- that player is left, an NFL Player Card ('npc:{slug}') once no NFL card
--- of that teammate is.
+-- of that teammate is, a Team Card ('tc:{team}') once no NFL card at all
+-- is (the page leaves one with no card of its team out). A Season Card
+-- ('sc:{season}:{slug}') never leaves a collection, so it stays.
 create or replace function public.prune_showcase(p_email text)
 returns void
 language sql
@@ -1609,7 +1630,9 @@ as $$
   update public.card_showcases s
      set cards = coalesce(array(
            select c from unnest(s.cards) with ordinality as t(c, n)
-            where exists (select 1 from public.player_cards pc
+            where t.c like 'sc:%'
+               or (t.c like 'tc:%' and public.holds_nfl_card(s.email))
+               or exists (select 1 from public.player_cards pc
                            where pc.email = s.email and pc.quantity > 0
                              and (pc.card_id = t.c
                                   or (t.c like 'pc:%' and split_part(pc.card_id, ':', 3) = substr(t.c, 4))
@@ -1779,7 +1802,11 @@ $$;
 -- player owns can go up, and a card traded away comes down on its own.
 -- A slot can hold a Player Card instead, as 'pc:{slug}', for any player
 -- they hold a card of, or an NFL Player Card, as 'npc:{slug}', for any NFL
--- teammate they hold an NFL card of (Sam, 2026-11-06).
+-- teammate they hold an NFL card of (Sam, 2026-11-06). Or a Season Card,
+-- as 'sc:{season}:{slug}', for one they own, or a Team Card, as
+-- 'tc:{team}' (Sam, 2026-12-02): which team an NFL card is only the page
+-- knows, so Postgres asks for an NFL card of any team and the page offers
+-- only the Team Cards with cards behind them.
 -- ---------------------------------------------------------------------------
 
 -- The table itself is created with the trades, which prune it.
@@ -1830,6 +1857,14 @@ begin
       if not public.holds_nfl_player(v_email, substr(v_card, 5)) then
         raise exception 'You need an NFL card of that player to show his NFL Player Card.';
       end if;
+    elsif v_card ~ '^sc:[0-9]{4}:[a-z0-9]+(-[a-z0-9]+)*$' then
+      if not public.holds_season_card(v_email, 's:' || substr(v_card, 4)) then
+        raise exception 'You need that Season Card to show it.';
+      end if;
+    elsif v_card ~ '^tc:[A-Z]{2,3}$' then
+      if not public.holds_nfl_card(v_email) then
+        raise exception 'You need an NFL card of that team to show its Team Card.';
+      end if;
     elsif not public.is_any_card_id(v_card) then
       raise exception 'Not a card: %', v_card;
     end if;
@@ -1838,7 +1873,7 @@ begin
     raise exception 'Each card goes up once.';
   end if;
   if not public.owns_cards(v_email, array(select c from unnest(v_cards) c
-                                           where c not like 'pc:%' and c not like 'npc:%')) then
+                                           where c !~ '^(pc|npc|sc|tc):')) then
     raise exception 'You can only show cards you have.';
   end if;
 
@@ -2595,6 +2630,10 @@ drop function if exists public.set_player_card_showcase(text[]);
 -- There are hundreds of NFL teammates, so to keep the table small an
 -- account has at most six of those up, each under about 60 KB: a dozen
 -- accounts at their most is a few megabytes more.
+--
+-- Season Cards ('s:{season}:{slug}') and Team Cards ('t:{team}', Sam,
+-- 2026-12-02) take one each too, twelve of each up at most, each under
+-- about 60 KB.
 -- ===========================================================================
 
 create table if not exists public.card_photos (
@@ -2717,6 +2756,10 @@ revoke all on function public.holds_six_face(text, text) from public, anon, auth
 -- style it; 24 Season Cards styled at most. ('n:{slug}' rows are from the
 -- NFL career Player Cards that were taken out, and are left alone.)
 --
+-- A Team Card takes a name too (Sam, 2026-12-02), 't:{team}' ('t:KC'), on
+-- the card only: no avatar, and nothing past the card. Any NFL card lets an
+-- account name one (only the page knows which team a card is), 32 at most.
+--
 -- show_name and show_face (Sam, 2026-11-18) are the editor's two switches:
 -- off, the nickname stays on the card only, and the avatar is not used on
 -- the League page.
@@ -2757,6 +2800,7 @@ as $$
 declare
   v_email    text := auth.jwt() ->> 'email';
   v_season   boolean := coalesce(p_slug ~ '^s:[0-9]{4}:[a-z0-9]+(-[a-z0-9]+)*$', false);
+  v_team     boolean := coalesce(p_slug ~ '^t:[A-Z]{2,3}$', false);
   v_nickname text := nullif(btrim(regexp_replace(coalesce(p_nickname, ''), '\s+', ' ', 'g')), '');
   v_name     text;
   v_espn     text;
@@ -2764,10 +2808,17 @@ begin
   if v_email is null then
     raise exception 'sign in first';
   end if;
-  if p_slug is null or (p_slug !~ '^[a-z]+(-[a-z]+)*$' and not v_season) then
+  if p_slug is null or (p_slug !~ '^[a-z]+(-[a-z]+)*$' and not v_season and not v_team) then
     raise exception 'Not a player: %', p_slug;
   end if;
-  if v_season then
+  if v_team then
+    if not public.holds_nfl_card(v_email) then
+      raise exception 'You need a card of that team to change its Team Card.';
+    end if;
+    if p_avatar is not null then
+      raise exception 'A Team Card takes a name and a photo.';
+    end if;
+  elsif v_season then
     if not public.holds_season_card(v_email, p_slug) then
       raise exception 'You need that Season Card to change it.';
     end if;
@@ -2799,6 +2850,10 @@ begin
      and (select count(*) from public.card_styles where email = v_email and slug like 's:%') >= 24 then
     raise exception 'You can change 24 Season Cards. Reset one first.';
   end if;
+  if v_team and not exists (select 1 from public.card_styles where email = v_email and slug = p_slug)
+     and (select count(*) from public.card_styles where email = v_email and slug like 't:%') >= 32 then
+    raise exception 'You can change 32 Team Cards. Reset one first.';
+  end if;
 
   insert into public.card_styles (email, slug, name, espn, nickname, avatar, show_name, show_face, updated_at)
   values (v_email, p_slug, v_name, v_espn, v_nickname, p_avatar, coalesce(p_show_name, true),
@@ -2822,14 +2877,24 @@ as $$
 declare
   v_email  text := auth.jwt() ->> 'email';
   v_season boolean := coalesce(p_slug ~ '^s:[0-9]{4}:[a-z0-9]+(-[a-z0-9]+)*$', false);
+  v_team   boolean := coalesce(p_slug ~ '^t:[A-Z]{2,3}$', false);
 begin
   if v_email is null then
     raise exception 'sign in first';
   end if;
-  if p_slug is null or (p_slug !~ '^[a-z]+(-[a-z]+)*$' and not v_season) then
+  if p_slug is null or (p_slug !~ '^[a-z]+(-[a-z]+)*$' and not v_season and not v_team) then
     raise exception 'Not a player: %', p_slug;
   end if;
-  if v_season then
+  if v_team then
+    if not public.holds_nfl_card(v_email) then
+      raise exception 'You need a card of that team to put a photo on its Team Card.';
+    end if;
+    -- Twelve Team Card photos up at most, like the Season Cards.
+    if (select count(*) from public.card_photos
+         where email = v_email and slug like 't:%' and slug <> p_slug) >= 12 then
+      raise exception 'You can have twelve Team Card photos up. Take one down first.';
+    end if;
+  elsif v_season then
     if not public.holds_season_card(v_email, p_slug) then
       raise exception 'You need that Season Card to put a photo on it.';
     end if;
@@ -2845,8 +2910,8 @@ begin
     raise exception 'That is not a picture the page can show.';
   end if;
   -- About 100 KB of picture; the page sends a third of that. A Season
-  -- Card's about 60 KB.
-  if length(p_photo) > (case when v_season then 80000 else 140000 end) then
+  -- Card's or a Team Card's about 60 KB.
+  if length(p_photo) > (case when v_season or v_team then 80000 else 140000 end) then
     raise exception 'That picture is too big. Try a smaller one.';
   end if;
 
@@ -2893,13 +2958,24 @@ grant execute on function public.set_card_photo(text, text) to authenticated;
 grant execute on function public.clear_card_photo(text, text) to authenticated;
 
 -- { "players": [slug, ...], "nfl": [slug, ...], "cards": { card_id: quantity },
---   "earned": { slug: diamonds }, "photos": { slug: data url } } for the
--- players this account has put up, and nothing else of its collection or
--- its awards. "nfl" are the NFL Player Cards up ('npc:{slug}'), whose
--- NFL cards are among "cards" and whose photos are under 'n:{slug}'.
--- "earned" is what each of the six's Player Cards has paid it, every
--- season, which the card prints; "photos" the custom pictures on them
--- (card_photos, further down).
+--   "earned": { slug: diamonds }, "photos": { slug: data url },
+--   "styles": { slug: { nickname } }, "seasons": [Season Card, ...],
+--   "season_earned": { 'season:slug': diamonds }, "teams": [team, ...] }
+-- for the Player Cards, Season Cards and Team Cards this account has put
+-- up, and nothing else of its collection or its awards. "nfl" are the NFL
+-- Player Cards up ('npc:{slug}'), whose NFL cards are among "cards" and
+-- whose photos are under 'n:{slug}'. "earned" is what each of the six's
+-- Player Cards has paid it, every season, which the card prints, and each
+-- Team Card's as 'tc:{team}'; "photos" the custom pictures on them
+-- (card_photos, further down) and "styles" their names.
+--
+-- A Season Card up ('sc:{season}:{slug}', Sam, 2026-12-02) comes with its
+-- row of nfl_season_cards (readable signed in only), the cards of him from
+-- its season (its rank is theirs), what it has paid and its own photo and
+-- name ('s:{season}:{slug}'). A Team Card up ('tc:{team}') brings every
+-- NFL card of the account's, since only the page can tell which team each
+-- is (about 30 bytes a card, a few thousand at the most), with its photo
+-- and name under 't:{team}'.
 create or replace function public.showcased_player_cards(p_email text)
 returns jsonb
 language sql
@@ -2915,35 +2991,69 @@ as $$
         from public.player_cards pc
        where pc.email = s.email and pc.quantity > 0
          and (split_part(pc.card_id, ':', 3) = any(s.player_cards)
-              or (split_part(pc.card_id, ':', 3) = any(s.nfl_cards)
+              or split_part(pc.card_id, ':', 2) || ':' || split_part(pc.card_id, ':', 3) = any(s.season_cards)
+              or ((cardinality(s.team_cards) > 0 or split_part(pc.card_id, ':', 3) = any(s.nfl_cards))
                   and public.is_nfl_card_id(regexp_replace(pc.card_id, ':holo2?$', ''))))), '{}'::jsonb),
     'earned', coalesce((
       select jsonb_object_agg(e.slug, e.total)
-        from (select regexp_replace(da.award_key, '^pc-(.+)-w[0-9]+$', '\1') as slug,
+        from (select case when da.award_key ~ '^tc-'
+                          then 'tc:' || upper(regexp_replace(da.award_key, '^tc-([a-z]+)-w[0-9]+$', '\1'))
+                          else regexp_replace(da.award_key, '^pc-(.+)-w[0-9]+$', '\1') end as slug,
                      sum(da.diamonds) as total
                 from public.diamond_awards da
-               where da.email = s.email and da.award_key ~ '^pc-.+-w[0-9]+$'
+               where da.email = s.email
+                 and (da.award_key ~ '^pc-.+-w[0-9]+$'
+                      or (cardinality(s.team_cards) > 0 and da.award_key ~ '^tc-[a-z]{2,3}-w[0-9]{1,2}$'))
                group by 1) e
-       where e.slug = any(s.player_cards)), '{}'::jsonb),
+       where e.slug = any(s.player_cards)
+          or (e.slug like 'tc:%' and substr(e.slug, 4) = any(s.team_cards))), '{}'::jsonb),
     'photos', coalesce((
       select jsonb_object_agg(ph.slug, ph.photo)
         from public.card_photos ph
        where ph.email = s.email
-         and (ph.slug = any(s.player_cards) or ph.slug = any(array(select 'n:' || x from unnest(s.nfl_cards) x)))),
+         and (ph.slug = any(s.player_cards)
+              or (ph.slug like 'n:%' and substr(ph.slug, 3) = any(s.nfl_cards))
+              or (ph.slug like 's:%' and substr(ph.slug, 3) = any(s.season_cards))
+              or (ph.slug like 't:%' and substr(ph.slug, 3) = any(s.team_cards)))),
       '{}'::jsonb),
     'styles', coalesce((
       select jsonb_object_agg(st.slug, jsonb_strip_nulls(jsonb_build_object('nickname', st.nickname)))
         from public.card_styles st
        where st.email = s.email
-         and (st.slug = any(s.player_cards) or st.slug = any(array(select 'n:' || x from unnest(s.nfl_cards) x)))),
-      '{}'::jsonb))
+         and (st.slug = any(s.player_cards)
+              or (st.slug like 'n:%' and substr(st.slug, 3) = any(s.nfl_cards))
+              or (st.slug like 's:%' and substr(st.slug, 3) = any(s.season_cards))
+              or (st.slug like 't:%' and substr(st.slug, 3) = any(s.team_cards)))),
+      '{}'::jsonb),
+    'seasons', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'season', sc.season, 'slug', sc.slug, 'espn', sc.espn, 'name', sc.name, 'pos', sc.pos,
+               'team', sc.team, 'games', sc.games, 'points', sc.points, 'pays', sc.pays, 'price', sc.price,
+               'ege', sc.ege) order by sc.season desc, sc.slug)
+        from public.nfl_season_cards sc
+       where lower(sc.email) = lower(s.email)
+         and sc.season || ':' || sc.slug = any(s.season_cards)), '[]'::jsonb),
+    'season_earned', coalesce((
+      select jsonb_object_agg(e.card, e.total)
+        from (select regexp_replace(da.award_key, '^nsc-([0-9]{4})-(.+)-w[0-9]+$', '\1:\2') as card,
+                     sum(da.diamonds) as total
+                from public.diamond_awards da
+               where da.email = s.email and cardinality(s.season_cards) > 0
+                 and da.award_key ~ '^nsc-[0-9]{4}-.+-w[0-9]+$'
+               group by 1) e
+       where e.card = any(s.season_cards)), '{}'::jsonb),
+    'teams', to_jsonb(s.team_cards))
     from (select p_email as email,
-                 coalesce((select array(select substr(c, 4) from unnest(cs.cards) with ordinality as t(c, n)
-                                         where c like 'pc:%' order by n)
-                             from public.card_showcases cs where cs.email = p_email), '{}') as player_cards,
-                 coalesce((select array(select substr(c, 5) from unnest(cs.cards) with ordinality as t(c, n)
-                                         where c like 'npc:%' order by n)
-                             from public.card_showcases cs where cs.email = p_email), '{}') as nfl_cards) s;
+                 array(select substr(c, 4) from unnest(v.cards) with ordinality as t(c, n)
+                        where c like 'pc:%' order by n) as player_cards,
+                 array(select substr(c, 5) from unnest(v.cards) with ordinality as t(c, n)
+                        where c like 'npc:%' order by n) as nfl_cards,
+                 array(select substr(c, 4) from unnest(v.cards) with ordinality as t(c, n)
+                        where c like 'sc:%' order by n) as season_cards,
+                 array(select substr(c, 4) from unnest(v.cards) with ordinality as t(c, n)
+                        where c like 'tc:%' order by n) as team_cards
+            from (select coalesce((select cs.cards from public.card_showcases cs where cs.email = p_email),
+                                  '{}') as cards) v) s;
 $$;
 
 grant execute on function public.showcased_player_cards(text) to anon, authenticated;

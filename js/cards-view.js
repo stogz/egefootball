@@ -5110,14 +5110,20 @@ EGE.cardsView = (function () {
      Season Card, which has its own ('s:{season}:{slug}', photoKey) rather
      than his career card's. The photo saves the way it always
      has (set_card_photo); the rest is card_styles (js/card-looks.js), kept
-     on Save. */
+     on Save.
+
+     A Team Card (Sam, 2026-12-02: "change the name and picture for team
+     cards") takes a name and a photo, 't:{team}', on the card alone: no
+     circle and no switches, since nothing past the card shows a team's
+     face or name in its place. */
 
   function editButton(pc) {
     /* A pencil, an icon button like the two beside it. */
     var b = iconButton('ege-pcard__edit', null, 'Edit this card');
     b.appendChild(EGE.icon('edit'));
-    b.disabled = !pc.copies;
-    if (!pc.copies) { b.title = 'Collect a ' + pc.player.first + ' card first.'; }
+    var held = pc.isTeam ? pc.cards : pc.copies;
+    b.disabled = !held;
+    if (!held) { b.title = 'Collect a ' + (pc.isTeam ? pc.team.short : pc.player.first) + ' card first.'; }
     b.addEventListener('click', function () { openCardEditor(pc); });
     return b;
   }
@@ -5135,6 +5141,11 @@ EGE.cardsView = (function () {
   function styleOf(pc, d) {
     var style = { nickname: String(d.nickname || '').replace(/\s+/g, ' ').trim(), avatar: d.avatar || null,
                   show_name: d.show_name !== false, show_face: d.show_face !== false };
+    if (pc.isTeam) {
+      if (style.nickname === pc.team.short) { style.nickname = ''; }
+      style.avatar = null;
+      return style;
+    }
     if (style.nickname === pc.player.name) { style.nickname = ''; }
     if (pc.nfl) {
       style.name = pc.player.name;
@@ -5148,8 +5159,16 @@ EGE.cardsView = (function () {
   }
 
   function earnedFor(pc) {
+    if (pc.isTeam) { return teamEarned({ mine: true }, pc.key); }
     if (pc.seasonCard) { return seasonEarned(pc.seasonCard.season, pc.player.slug); }
     return pc.nfl ? null : earnedFrom(pc.player.slug);
+  }
+
+  /* The card as the editor shows it: a Team Card's face or a Player
+     Card's. */
+  function editorFace(pc, photo, nickname) {
+    return pc.isTeam ? teamCardFace(pc, earnedFor(pc), photo, { nickname: nickname })
+      : playerCardFace(pc, earnedFor(pc), photo, { nickname: nickname });
   }
 
   function openCardEditor(pc, draft) {
@@ -5164,11 +5183,10 @@ EGE.cardsView = (function () {
     stage.appendChild(wrap);
 
     var photo = state.photos ? state.photos[photoKey(pc)] || null : null;
-    var team = cardTeam(pc);
 
     function paint() {
       preview.innerHTML = '';
-      preview.appendChild(playerCardFace(pc, earnedFor(pc), photo, { nickname: d.nickname.trim() }));
+      preview.appendChild(editorFace(pc, photo, d.nickname.trim()));
     }
 
     function section(label) {
@@ -5178,46 +5196,51 @@ EGE.cardsView = (function () {
       return box;
     }
 
-    /* The nickname. */
-    var nickBox = section('Nickname');
+    /* The nickname: a Team Card's name, in place of the team's own. */
+    var nickLabel = pc.isTeam ? 'Name' : 'Nickname';
+    var nickBox = section(nickLabel);
     var input = el('input', 'fb-input ege-editor__nick');
     input.type = 'text';
     input.maxLength = EGE.cardLooks.NICKNAME_MAX;
     input.value = d.nickname;
-    input.placeholder = player.name;
+    input.placeholder = pc.isTeam ? pc.team.short : player.name;
     input.autocomplete = 'off';
-    input.setAttribute('aria-label', 'Nickname');
+    input.setAttribute('aria-label', nickLabel);
     noAutocorrect(input);
     input.addEventListener('input', function () { d.nickname = input.value; paint(); });
     nickBox.appendChild(input);
 
-    /* The photo, and the circle cut from it for the League page. */
+    /* The photo, and the circle cut from it for the League page (a Team
+       Card's photo has no circle). */
     var picBox = section('Photo');
     var pics = el('div', 'ege-editor__pics');
-    var circle = el('button', 'ege-editor__avatar' + (d.avatar ? '' : ' is-empty'));
-    circle.type = 'button';
-    circle.title = d.avatar ? 'Move the circle' : 'Cut a circle out of the photo';
-    circle.setAttribute('aria-label', circle.title);
-    circle.style.setProperty('--ground', team.ground || '#2f4a2b');
-    var face = el('img');
-    face.src = d.avatar || photo || player.headshot;
-    face.alt = '';
-    circle.appendChild(face);
-    circle.disabled = !photo && !d.avatar;
-    circle.addEventListener('click', function () {
-      if (!photo) { return; }
-      var img = new Image();
-      img.onload = function () {
-        cropPhoto(pc, { img: img, url: photo, keep: true, data: true }, null, { circle: true, draft: d, only: true });
-      };
-      img.src = photo;
-    });
-    pics.appendChild(circle);
+    if (!pc.isTeam) {
+      var circle = el('button', 'ege-editor__avatar' + (d.avatar ? '' : ' is-empty'));
+      circle.type = 'button';
+      circle.title = d.avatar ? 'Move the circle' : 'Cut a circle out of the photo';
+      circle.setAttribute('aria-label', circle.title);
+      circle.style.setProperty('--ground', cardTeam(pc).ground || '#2f4a2b');
+      var face = el('img');
+      face.src = d.avatar || photo || player.headshot;
+      face.alt = '';
+      circle.appendChild(face);
+      circle.disabled = !photo && !d.avatar;
+      circle.addEventListener('click', function () {
+        if (!photo) { return; }
+        var img = new Image();
+        img.onload = function () {
+          cropPhoto(pc, { img: img, url: photo, keep: true, data: true }, null, { circle: true, draft: d, only: true });
+        };
+        img.src = photo;
+      });
+      pics.appendChild(circle);
+    }
     var up = EGE.icon.add(el('button', 'fb-btn fb-btn--sm', photo ? 'Change' : 'Upload'), 'photo');
     up.type = 'button';
-    var full = pc.seasonCard && !photo && seasonPhotosUp() >= SEASON_PHOTOS;
+    var limited = pc.isTeam ? 't:' : pc.seasonCard ? 's:' : null;
+    var full = Boolean(limited) && !photo && photosUp(limited) >= (pc.isTeam ? TEAM_PHOTOS : SEASON_PHOTOS);
     up.disabled = state.photos === null || full;
-    if (full) { up.title = 'Twelve Season Card photos are up. Take one down first.'; }
+    if (full) { up.title = 'Twelve ' + (pc.isTeam ? 'Team' : 'Season') + ' Card photos are up. Take one down first.'; }
     up.addEventListener('click', function () { choosePhoto(pc, d); });
     pics.appendChild(up);
     if (photo) {
@@ -5241,8 +5264,8 @@ EGE.cardsView = (function () {
        2026-11-18): the nickname across the site (an NFL player's Season
        Card's on the League page that season), the avatar in the League
        page's faces. One of the six's Season Cards keeps both on the card
-       anyway, so it has no switches. */
-    if (!(pc.seasonCard && pc.seasonCard.ege)) {
+       anyway, so it has no switches, and nor has a Team Card. */
+    if (!pc.isTeam && !(pc.seasonCard && pc.seasonCard.ege)) {
       var showBox = section('Elsewhere on the site');
       showBox.appendChild(editorSwitch('Nickname', pc.seasonCard
         ? 'On the League page while it shows ' + pc.seasonCard.season
@@ -6204,7 +6227,10 @@ EGE.cardsView = (function () {
 
   function cardsWord(n) { return whole(n) + (n === 1 ? ' card' : ' cards'); }
 
-  function teamCardFace(tc, earned) {
+  /* Its owner's own name and picture for it (the card editor, Sam,
+     2026-12-02: `custom` a photo, `style.nickname` a name) take the place
+     of the team's mark and its nickname. */
+  function teamCardFace(tc, earned, custom, style) {
     var team = tc.team;
     var rank = tc.rank;
     var key = rank ? rank.key : 'unranked';
@@ -6213,6 +6239,9 @@ EGE.cardsView = (function () {
     outer.style.setProperty('--rarity', rank ? rank.color : '#8b9097');
     outer.style.setProperty('--ground', team.color);
     outer.style.setProperty('--team-accent', team.accent);
+    /* The name it carries is its owner's, so the page's own nicknames
+       (js/card-looks.js) leave it alone. */
+    outer.setAttribute('data-realname', '');
     var node = el('div', 'ege-tcard__face ege-plcard__face');
     outer.appendChild(node);
 
@@ -6224,9 +6253,16 @@ EGE.cardsView = (function () {
     top.appendChild(fpts);
     node.appendChild(top);
 
-    /* The team's mark on its colour, fading into its second one. */
+    /* The team's mark on its colour, fading into its second one, or the
+       owner's photo over it (a cut-out keeps the colour behind it). */
     var frame = el('div', 'ege-plcard__photo ege-plcard__photo--team');
-    if (team.logo) {
+    if (custom) {
+      var pic = el('img');
+      pic.src = custom;
+      pic.alt = '';
+      pic.decoding = 'async';
+      frame.appendChild(pic);
+    } else if (team.logo) {
       var mark = el('img', 'ege-plcard__mark');
       mark.src = team.logo;
       mark.alt = '';
@@ -6239,7 +6275,10 @@ EGE.cardsView = (function () {
 
     /* The nickname: "Tampa Bay Buccaneers" would take two lines. */
     var plate = el('div', 'ege-plcard__plate');
-    plate.appendChild(el('div', 'ege-plcard__name', team.short));
+    var shownName = style && style.nickname ? style.nickname : team.short;
+    var nameNode = el('div', 'ege-plcard__name', shownName);
+    if (shownName.length > 14) { nameNode.classList.add('is-long'); }
+    plate.appendChild(nameNode);
     var record = EGE.teamCards.record(tc.key);
     var where = el('div', 'ege-plcard__team');
     where.appendChild(el('span', null, [team.league, record.games.length ? EGE.teamCards.recordText(record) : null]
@@ -6302,10 +6341,13 @@ EGE.cardsView = (function () {
     var team = tc.team;
     var rank = tc.rank;
     var earned = teamEarned(whose, tc.key);
+    var photo = whose.photos ? whose.photos[photoKey(tc)] || null : null;
+    var style = whose.styles ? whose.styles[photoKey(tc)] || null : null;
     var node = el('article', 'ege-pcard ege-pcard--team');
-    var face = teamCardFace(tc, earned);
+    var face = teamCardFace(tc, earned, photo, style);
     pressable(face, team.name + ' Team Card, ' + (rank ? rank.name : 'unranked') + ', up close', function () {
-      zoomTeam(tc, earned, whose.mine ? null : whose.first);
+      zoomTeam(tc, { earned: earned, photo: photo, style: style, mine: whose.mine,
+                     whose: whose.mine ? null : whose.first });
     });
     node.appendChild(face);
 
@@ -6366,22 +6408,29 @@ EGE.cardsView = (function () {
     row.appendChild(see);
     var teamPack = whose.mine && EGE.playerPacks ? EGE.playerPacks.forTeam(tc.key) : null;
     if (teamPack) { row.appendChild(packButton(teamPack)); }
-    row.appendChild(shareButtons(function () { return teamCardFace(tc, earned); }, team.short + ' team card'));
+    /* Your own: the card editor (a name and a photo). */
+    if (whose.mine) { row.appendChild(editButton(tc)); }
+    row.appendChild(shareButtons(function () { return teamCardFace(tc, earned, photo, style); }, team.short + ' team card'));
     body.appendChild(row);
 
     node.appendChild(body);
     return node;
   }
 
-  /* A Team Card up close, with what it means beside it. */
-  function zoomTeam(tc, earned, whoseFirst) {
+  /* A Team Card up close, with what it means beside it. `opts`: what it
+     has earned, its owner's photo and style for it, `whose` (their first
+     name, or nothing for your own) and `mine` (an Edit button). */
+  function zoomTeam(tc, options) {
+    var opts = options || {};
     var team = tc.team;
     var rank = tc.rank;
+    var earned = opts.earned;
+    var whoseFirst = opts.whose || null;
     var stage = openOverlay(team.name, 'ege-rip__stage--zoom');
 
     var row = el('div', 'ege-rip__cards ege-rip__cards--1');
     var holder = el('div', 'ege-zoom__card');
-    holder.appendChild(teamCardFace(tc, earned));
+    holder.appendChild(teamCardFace(tc, earned, opts.photo || null, opts.style || null));
     row.appendChild(holder);
     stage.appendChild(row);
     tiltCard(holder);
@@ -6410,9 +6459,17 @@ EGE.cardsView = (function () {
     var record = EGE.teamCards.record(tc.key);
     if (record.games.length) { fact('This season', EGE.teamCards.recordText(record)); }
     stage.appendChild(facts);
-    stage.appendChild(shareButtons(function () { return teamCardFace(tc, earned); }, team.short + ' team card'));
+    stage.appendChild(shareButtons(function () {
+      return teamCardFace(tc, earned, opts.photo || null, opts.style || null);
+    }, team.short + ' team card'));
 
     var actions = el('div', 'ege-rip__actions');
+    if (opts.mine && tc.cards) {
+      var edit = EGE.icon.add(el('button', 'fb-btn', 'Edit'), 'edit');
+      edit.type = 'button';
+      edit.addEventListener('click', function () { openCardEditor(tc); });
+      actions.appendChild(edit);
+    }
     var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Done'), 'check');
     done.type = 'button';
     done.addEventListener('click', closeRip);
@@ -6465,7 +6522,9 @@ EGE.cardsView = (function () {
      A Season Card has its own photo (Sam, 2026-11-18), kept under about
      60 KB (SEASON_PHOTO_MAX; set_card_photo refuses 80 KB), twelve up at
      most; its key is 's:{season}:{slug}' (photoKey). NFL players' career
-     Player Cards ('n:{slug}') were taken out the same day.
+     Player Cards ('n:{slug}') were taken out the same day. A Team Card's
+     (Sam, 2026-12-02) is the same size, twelve up at most too, 't:{team}',
+     and goes on with no circle cut from it.
 
      A picture with see-through parts (a PNG cut-out) keeps them, so the
      team colour shows behind it as it does behind a headshot. */
@@ -6476,15 +6535,18 @@ EGE.cardsView = (function () {
   var ZOOM_MAX = 4;
 
   var SEASON_PHOTOS = 12;
+  var TEAM_PHOTOS = 12;
 
   function photoKey(pc) {
+    if (pc.isTeam) { return 't:' + pc.key; }
     return pc.seasonCard ? 's:' + pc.seasonCard.season + ':' + pc.player.slug : pc.player.slug;
   }
 
-  /* Your Season Card photos up, as set_card_photo counts them. */
-  function seasonPhotosUp() {
+  /* Your Season Card photos ('s:') or Team Card photos ('t:') up, as
+     set_card_photo counts them. */
+  function photosUp(prefix) {
     if (!state.photos) { return 0; }
-    return Object.keys(state.photos).filter(function (key) { return key.indexOf('s:') === 0; }).length;
+    return Object.keys(state.photos).filter(function (key) { return key.indexOf(prefix) === 0; }).length;
   }
 
   function loadPhoto(file) {
@@ -6699,11 +6761,16 @@ EGE.cardsView = (function () {
         previewPhoto(pc, opts.photo, loaded, opts.rectView, { draft: opts.draft, avatar: avatar, circleView: here });
         return;
       }
-      var photo = cropToDataUrl(img, rect(), pc.seasonCard ? SEASON_PHOTO_MAX : PHOTO_MAX);
+      var photo = cropToDataUrl(img, rect(), pc.seasonCard || pc.isTeam ? SEASON_PHOTO_MAX : PHOTO_MAX);
       if (!photo) { say('That picture is too big. Try a smaller one.', true); return; }
       loaded.keep = true;
       closeRip();
       loaded.keep = false;
+      /* A Team Card's goes straight on: it has no circle. */
+      if (pc.isTeam) {
+        previewPhoto(pc, photo, loaded, here, { draft: opts.draft || draftFrom(pc) });
+        return;
+      }
       /* Then the circle, out of the same picture. */
       cropPhoto(pc, loaded, opts.circleView || null,
         { circle: true, draft: opts.draft || draftFrom(pc), photo: photo, rectView: here });
@@ -6722,11 +6789,11 @@ EGE.cardsView = (function () {
   function previewPhoto(pc, photo, loaded, view, extra) {
     var more = extra || {};
     var draft = more.draft || draftFrom(pc);
-    var player = pc.player;
-    var stage = openOverlay(player.first + '’s card photo', 'ege-rip__stage--zoom');
+    var stage = openOverlay((pc.isTeam ? pc.team.short + ' ' : pc.player.first + '’s ') + 'card photo',
+      'ege-rip__stage--zoom');
     rip.onClose = function () { if (!loaded.keep) { URL.revokeObjectURL(loaded.url); } };
     var holder = el('div', 'ege-photoprev');
-    holder.appendChild(playerCardFace(pc, earnedFor(pc), photo, { nickname: draft.nickname }));
+    holder.appendChild(editorFace(pc, photo, draft.nickname));
     if (more.avatar) {
       var ring = el('span', 'ege-editor__avatar ege-photoprev__avatar');
       var team = cardTeam(pc);
@@ -7920,10 +7987,14 @@ EGE.cardsView = (function () {
     refreshBadge: refreshBadge,
     cardEl: cardEl,
     playerCardFace: playerCardFace,
+    seasonPc: seasonPc,
+    teamCardFace: teamCardFace,
     describe: describe,
     pressable: pressable,
     zoom: zoom,
     zoomPlayer: zoomPlayer,
+    openSeasonCard: openSeasonCard,
+    zoomTeam: zoomTeam,
     openOverlay: openOverlay,
     closeOverlay: closeRip,
     demoPack: demoPack

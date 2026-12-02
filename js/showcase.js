@@ -3,10 +3,12 @@
    Up to twelve cards, two rows of six (Sam, 2026-11-06), a player picks
    out of their collection to show off on their own page; any of them can
    be one of their Player Cards instead ('pc:{slug}' among the ids; NFL
-   Player Cards, 'npc:{slug}', were taken out on 2026-11-18). Anybody can
-   see it, signed in or not; only the player can change it, and only with
-   cards they own. A card traded away comes down on
-   its own (supabase/schema.sql prunes it when the trade goes through).
+   Player Cards, 'npc:{slug}', were taken out on 2026-11-18), or one of
+   their Season Cards ('sc:{season}:{slug}') or Team Cards ('tc:{team}',
+   Sam, 2026-12-02). Anybody can see it, signed in or not; only the player
+   can change it, and only with cards they own. A card traded away comes
+   down on its own (supabase/schema.sql prunes it when the trade goes
+   through); a Team Card with no card of its team left is left out here.
 
    js/app.js calls render() every time it draws a player page.
 
@@ -21,14 +23,18 @@ EGE.showcase = (function () {
   var SIZE = 12;                    /* set_card_showcase holds to the same */
   var STALE_AFTER = 20 * 1000;
 
-  var cache = {};                   /* email -> { ids, at } */
+  var cache = {};                   /* email -> { ids, players, at } */
   var shown = null;                 /* the player on screen */
   var editing = null;               /* the ids being arranged, while editing */
   var ownCards = null;              /* the editor's own collection, once read */
-  var ownPhotos = null;             /* and their Player Card photos */
-  var ownEarned = null;             /* and what their Player Cards have earned */
+  var ownPhotos = null;             /* and their card photos */
+  var ownEarned = null;             /* and what their Player and Team Cards have earned */
+  var ownSeasons = null;            /* and their Season Cards */
+  var ownSeasonEarned = null;       /* and what those have earned: { all, now } */
   var PC = 'pc:';                   /* a slot holding a Player Card: 'pc:{slug}' */
   var NPC = 'npc:';                 /* or an NFL teammate's: 'npc:{slug}' */
+  var SC = 'sc:';                   /* a Season Card: 'sc:{season}:{slug}' */
+  var TC = 'tc:';                   /* a Team Card: 'tc:{team}' */
   var message = '';
 
   function el(tag, className, text) {
@@ -45,8 +51,15 @@ EGE.showcase = (function () {
     return Boolean(me && player && me.slug === player.slug);
   }
 
+  function nflReady() { return Boolean(EGE.nflCards && EGE.nflCards.loaded()); }
+
+  /* A slot drawn out of the NFL cards: an NFL card, a Team Card or an NFL
+     player's Season Card. */
   function isNfl(id) {
-    return id.indexOf(NPC) === 0 || Boolean(EGE.nflCards && EGE.nflCards.isNflId(id));
+    if (id.indexOf(NPC) === 0 || id.indexOf(TC) === 0) { return true; }
+    var m = /^sc:\d{4}:(.+)$/.exec(id);
+    if (m) { return !EGE.playerBySlug(m[1]); }
+    return Boolean(EGE.nflCards && EGE.nflCards.isNflId(id));
   }
 
   function savedIds(player) {
@@ -54,35 +67,122 @@ EGE.showcase = (function () {
     return hit ? hit.ids : [];
   }
 
+  /* What showcased_player_cards handed over for the player on screen. */
+  function saved() { return (cache[shown.email] || {}).players || {}; }
+
+  /* The cards a slot's rank is worked out from: the editor's own
+     collection once read, else what showcased_player_cards handed over. */
+  function slotCards() { return (editing && ownCards) || saved().cards || {}; }
+
+  /* A card's photo and its name from the card editor (js/card-looks.js),
+     by its key there: the slug, 's:{season}:{slug}' or 't:{team}'. */
+  function looksOf(key) {
+    var photos = editing && ownPhotos ? ownPhotos : saved().photos || {};
+    var styles = editing && EGE.cardLooks ? EGE.cardLooks.all() : saved().styles || {};
+    return { photo: photos[key] || null, style: styles[key] || null };
+  }
+
   /* A slot's Player Card: 'pc:{slug}' worked out from the cards of that
-     player the owner holds (the editor's own collection once read, else
-     what showcased_player_cards handed over), with what it has earned and
-     its photo. Null for a card id, or a player with no cards behind it. */
+     player the owner holds, with what it has earned and its photo. Null
+     for anything else, or a player with no cards behind it. An NFL
+     teammate's career Player Card ('npc:{slug}') was taken out on
+     2026-11-18 (Sam): a slot that still holds one shows nothing. */
   function slotPlayerCard(id) {
-    var saved = (cache[shown.email] || {}).players || {};
-    var photos = editing && ownPhotos ? ownPhotos : saved.photos || {};
-    /* Its nickname from the card editor (js/card-looks.js). */
-    var styles = editing && EGE.cardLooks ? EGE.cardLooks.all() : saved.styles || {};
-    /* An NFL teammate's career Player Card ('npc:{slug}') was taken out on
-       2026-11-18 (Sam): a slot that still holds one shows nothing. */
     if (id.indexOf(PC) !== 0) { return null; }
     var p = EGE.playerBySlug(id.slice(PC.length));
     if (!p) { return null; }
-    var pc = EGE.cards.playerCard(p, (editing && ownCards) || saved.cards || {});
+    var pc = EGE.cards.playerCard(p, slotCards());
     if (!pc.copies) { return null; }
-    var earned = (editing && ownEarned) || saved.earned;
+    var earned = (editing && ownEarned) || saved().earned;
     pc.earned = earned ? (earned[p.slug] || 0) : null;
-    pc.photo = photos[p.slug] || null;
-    pc.style = styles[p.slug] || null;
+    var look = looksOf(p.slug);
+    pc.photo = look.photo;
+    pc.style = look.style;
     return pc;
   }
 
-  function playerCardNode(pc) {
-    var face = EGE.cardsView.playerCardFace(pc, pc.earned, pc.photo, pc.style);
-    face.setAttribute('role', 'img');
-    face.setAttribute('aria-label', pc.player.name + (pc.nfl ? ' NFL' : '') + ' Player Card, ' +
-      (pc.rank ? pc.rank.name : 'unranked') + ', ' + Math.round(pc.points) + ' fantasy points collected');
-    return face;
+  /* A slot's Season Card, 'sc:{season}:{slug}', at the rank the cards of
+     him from that season give it. An NFL player's waits for the NFL cards
+     (render reads them). */
+  function slotSeasonCard(id) {
+    var m = /^sc:(\d{4}):(.+)$/.exec(id);
+    if (!m) { return null; }
+    var rows = (editing && ownSeasons) || saved().seasons || [];
+    var row = rows.filter(function (r) { return String(r.season) === m[1] && r.slug === m[2]; })[0];
+    if (!row || (!row.ege && !nflReady())) { return null; }
+    var earned = editing && ownSeasonEarned ? ownSeasonEarned
+      : saved().seasonEarned ? { all: saved().seasonEarned, now: {} } : null;
+    var pc = EGE.cardsView.seasonPc(row, { seasonEarned: earned }, slotCards());
+    if (!pc) { return null; }
+    var look = looksOf('s:' + m[1] + ':' + m[2]);
+    pc.photo = look.photo;
+    pc.style = look.style;
+    return pc;
+  }
+
+  /* A slot's Team Card, 'tc:{team}', out of the owner's NFL cards of that
+     team (data/team-cards.js); none once they hold no card of it. */
+  function slotTeamCard(id) {
+    if (id.indexOf(TC) !== 0 || !EGE.teamCards || !nflReady()) { return null; }
+    var key = id.slice(TC.length);
+    var tc = EGE.teamCards.teamCard(key, slotCards());
+    if (!tc.cards) { return null; }
+    var earned = (editing && ownEarned) || saved().earned;
+    tc.earned = earned ? (earned[TC + key] || 0) : null;
+    var look = looksOf('t:' + key);
+    tc.photo = look.photo;
+    tc.style = look.style;
+    return tc;
+  }
+
+  function rankText(card) {
+    return (card.rank ? card.rank.name : 'unranked') + ', ' + Math.round(card.points) + ' fantasy points collected';
+  }
+
+  /* What a slot holds, drawn and opened up close: { face(), label, open(),
+     card }, or null when it holds nothing to show (a card no longer held,
+     or one of the NFL cards before they are read). Each opens with what it
+     stands for: a card with who else has it and, on somebody else's page,
+     a Trade for it. */
+  function slotItem(id, mine) {
+    var whose = mine ? null : shown.first;
+    var pc = slotPlayerCard(id);
+    if (pc) {
+      return {
+        face: function () { return EGE.cardsView.playerCardFace(pc, pc.earned, pc.photo, pc.style); },
+        label: pc.player.name + ' Player Card, ' + rankText(pc),
+        open: function () { EGE.cardsView.zoomPlayer(pc, { whose: whose }); }
+      };
+    }
+    var sc = slotSeasonCard(id);
+    if (sc) {
+      return {
+        face: function () { return EGE.cardsView.playerCardFace(sc, sc.earned, sc.photo, sc.style); },
+        label: sc.player.name + ' ' + sc.seasonCard.season + ' Season Card, ' + rankText(sc),
+        open: function () {
+          EGE.cardsView.openSeasonCard(sc, { photo: sc.photo, style: sc.style, whoseFirst: whose });
+        }
+      };
+    }
+    var tc = slotTeamCard(id);
+    if (tc) {
+      return {
+        face: function () { return EGE.cardsView.teamCardFace(tc, tc.earned, tc.photo, tc.style); },
+        label: tc.team.name + ' Team Card, ' + rankText(tc),
+        open: function () {
+          EGE.cardsView.zoomTeam(tc, { earned: tc.earned, photo: tc.photo, style: tc.style, whose: whose });
+        }
+      };
+    }
+    var card = EGE.cards.byId(id);
+    if (!card) { return null; }
+    var viewer = EGE.auth.currentPlayer();
+    return {
+      card: card,
+      face: function () { return EGE.cardsView.cardEl(card, {}); },
+      label: EGE.cardsView.describe(card),
+      open: function () { EGE.cardsView.zoom(card, { tradeWith: viewer && !mine ? shown.email : null }); }
+    };
   }
 
   /* --- drawing ----------------------------------------------------------- */
@@ -96,13 +196,9 @@ EGE.showcase = (function () {
     if (!mine) { editing = null; }
     var loaded = Boolean(cache[player.email]);
     var ids = editing || savedIds(player);
-    /* Cards and Player Cards share the slots, in the order picked. */
-    var items = ids.map(function (id) {
-      var pc = slotPlayerCard(id);
-      if (pc) { return { pc: pc }; }
-      var card = EGE.cards.byId(id);
-      return card ? { card: card } : null;
-    }).filter(Boolean);
+    /* Cards, Player Cards, Season Cards and Team Cards share the slots, in
+       the order picked. */
+    var items = ids.map(function (id) { return slotItem(id, mine); }).filter(Boolean);
 
     /* Somebody else's page with nothing up has no panel at all. */
     panel.hidden = !mine && !items.length;
@@ -110,7 +206,7 @@ EGE.showcase = (function () {
 
     var note = byId('showcaseNote');
     note.textContent = message || (editing
-      ? 'Pick up to ' + SIZE + ' of your cards or Player Cards.'
+      ? 'Pick up to ' + SIZE + ' of your cards.'
       : mine && !items.length ? '' : items.length + ' of ' + SIZE);
 
     var edit = byId('showcaseEdit');
@@ -144,25 +240,10 @@ EGE.showcase = (function () {
       return;
     }
 
-    /* Either kind opens up close on a tap: a Player Card with what it
-       stands for, a card with who else has it and, on somebody else's
-       page, a Trade for it. */
-    var viewer = EGE.auth.currentPlayer();
+    /* Every kind opens up close on a tap. */
     items.forEach(function (item) {
-      if (item.pc) {
-        var pc = item.pc;
-        var face = EGE.cardsView.playerCardFace(pc, pc.earned, pc.photo, pc.style);
-        EGE.cardsView.pressable(face, pc.player.name + (pc.nfl ? ' NFL' : '') + ' Player Card, ' +
-          (pc.rank ? pc.rank.name : 'unranked') + ', ' + Math.round(pc.points) + ' fantasy points collected',
-          function () { EGE.cardsView.zoomPlayer(pc, { whose: mine ? null : player.first }); });
-        grid.appendChild(face);
-        return;
-      }
-      var card = item.card;
-      var node = EGE.cardsView.cardEl(card, {});
-      EGE.cardsView.pressable(node, EGE.cardsView.describe(card), function () {
-        EGE.cardsView.zoom(card, { tradeWith: viewer && !mine ? player.email : null });
-      });
+      var node = item.face();
+      EGE.cardsView.pressable(node, item.label, item.open);
       grid.appendChild(node);
     });
     holder.appendChild(grid);
@@ -170,11 +251,10 @@ EGE.showcase = (function () {
 
   function editSlot(at) {
     var id = editing[at];
-    var pc = id ? slotPlayerCard(id) : null;
-    var card = id && !pc ? EGE.cards.byId(id) : null;
+    var item = id ? slotItem(id, true) : null;
     var slot = el('div', 'ege-showcase__slot');
 
-    if (!card && !pc) {
+    if (!item) {
       var add = el('button', 'ege-showcase__add');
       add.appendChild(EGE.icon('add'));
       add.appendChild(el('span', null, 'Add a card'));
@@ -184,7 +264,12 @@ EGE.showcase = (function () {
       return slot;
     }
 
-    slot.appendChild(pc ? playerCardNode(pc) : EGE.cardsView.cardEl(card, {}));
+    var node = item.face();
+    if (!item.card) {
+      node.setAttribute('role', 'img');
+      node.setAttribute('aria-label', item.label);
+    }
+    slot.appendChild(node);
     var row = el('div', 'ege-showcase__slotactions');
     /* Two icons under the card: another card in its place, or none. */
     var swap = EGE.icon.label(el('button', 'fb-btn fb-btn--sm'), 'refresh', '', 'Replace');
@@ -217,7 +302,8 @@ EGE.showcase = (function () {
         }
         editing = null;
         message = '';
-        /* Read back, so the Player Cards come with their earnings and photos. */
+        /* Read back, so the Player, Season and Team Cards come with their
+           earnings and photos. */
         delete cache[shown.email];
         render(shown);
       });
@@ -239,13 +325,18 @@ EGE.showcase = (function () {
     ownCards = null;
     ownPhotos = null;
     ownEarned = null;
+    ownSeasons = null;
+    ownSeasonEarned = null;
     message = '';
     draw();
   }
 
   /* --- picking a card ----------------------------------------------------- */
 
-  /* Every card the player owns that is not already up, rarest first. */
+  /* Every card the player owns that is not already up: their Player
+     Cards, Season Cards and Team Cards first, each in the Players page's
+     order (the highest rank, then the furthest on), then their cards,
+     rarest first. Any of them goes in the slot. */
   function pick(at) {
     var player = shown;
     var stage = EGE.cardsView.openOverlay(editing[at] ? 'Replace a card' : 'Add a card',
@@ -257,14 +348,24 @@ EGE.showcase = (function () {
     stage.appendChild(panel);
 
     Promise.all([EGE.cardStore.collectionFor(player.email), EGE.cardStore.cardPhotos(player.email),
-                 EGE.cardStore.playerCardEarnings(player.email), EGE.cardStore.loadNflCards()])
+                 EGE.cardStore.playerCardEarnings(player.email), EGE.cardStore.loadNflCards(),
+                 EGE.cardStore.seasonCards(player.email), EGE.cardStore.seasonCardEarnings(player.email)])
     .then(function (all) {
       var got = all[0];
       var photos = all[1] || {};
+      var earned = all[2];
+      var seasons = all[4] || [];
+      var seasonEarned = all[5];
       if (!editing || shown !== player) { return; }
       body.innerHTML = '';
       var owned = got ? got.owned : {};
-      if (got) { ownCards = owned; ownPhotos = photos; ownEarned = all[2]; }
+      if (got) {
+        ownCards = owned;
+        ownPhotos = photos;
+        ownEarned = earned;
+        ownSeasons = seasons;
+        ownSeasonEarned = seasonEarned;
+      }
       var cards = Object.keys(owned).map(EGE.cards.byId).filter(function (card) {
         return card && editing.indexOf(card.id) === -1;
       }).sort(EGE.cards.compare);
@@ -275,27 +376,52 @@ EGE.showcase = (function () {
         draw();
       }
 
-      /* Your Player Cards first, in the Players page's order (the highest
-         rank, then the furthest on), then your cards: any of them goes in
-         the slot. */
-      var pcs = EGE.players.map(function (p) { return EGE.cards.playerCard(p, owned); })
-        .filter(function (pc) { return pc.copies > 0 && editing.indexOf(PC + pc.player.slug) === -1; })
-        .sort(EGE.cards.byLadder);
-      [[pcs, 'Player Cards', PC, '']].forEach(function (kind) {
-        if (!kind[0].length) { return; }
-        body.appendChild(el('h4', 'ege-showcase__pickhead', kind[1]));
+      function isUp(id) { return editing.indexOf(id) !== -1; }
+      function styleFor(key) { return EGE.cardLooks ? EGE.cardLooks.styleFor(key) : null; }
+
+      var players = EGE.players.map(function (p) { return EGE.cards.playerCard(p, owned); })
+        .filter(function (pc) { return pc.copies > 0 && !isUp(PC + pc.player.slug); })
+        .sort(EGE.cards.byLadder)
+        .map(function (pc) {
+          var slug = pc.player.slug;
+          return { id: PC + slug, label: pc.player.name + '\u2019s Player Card',
+                   face: EGE.cardsView.playerCardFace(pc, earned ? earned[slug] || 0 : null, photos[slug] || null,
+                     styleFor(slug)) };
+        });
+      /* As the SEASON tab has them: then the bigger season, the later one. */
+      var seasonCards = (got ? seasons : [])
+        .map(function (row) { return EGE.cardsView.seasonPc(row, { seasonEarned: seasonEarned }, owned); })
+        .filter(function (pc) { return pc && !isUp(SC + pc.seasonCard.season + ':' + pc.player.slug); })
+        .sort(function (a, b) {
+          return EGE.cards.byLadder(a, b) || b.seasonCard.fpts - a.seasonCard.fpts ||
+            b.seasonCard.season - a.seasonCard.season;
+        })
+        .map(function (pc) {
+          var key = pc.seasonCard.season + ':' + pc.player.slug;
+          return { id: SC + key, label: pc.player.name + '\u2019s ' + pc.seasonCard.season + ' Season Card',
+                   face: EGE.cardsView.playerCardFace(pc, pc.earned, photos['s:' + key] || null, styleFor('s:' + key)) };
+        });
+      /* Only the teams you hold cards of. */
+      var teams = (EGE.teamCards && nflReady() ? EGE.teamCards.teamCards(owned) : [])
+        .filter(function (tc) { return tc.cards > 0 && !isUp(TC + tc.key); })
+        .map(function (tc) {
+          return { id: TC + tc.key, label: 'the ' + tc.team.name + ' Team Card',
+                   face: EGE.cardsView.teamCardFace(tc, earned ? earned[TC + tc.key] || 0 : null,
+                     photos['t:' + tc.key] || null, styleFor('t:' + tc.key)) };
+        });
+
+      var kinds = [['Player Cards', players], ['Season Cards', seasonCards], ['Team Cards', teams]]
+        .filter(function (kind) { return kind[1].length; });
+      kinds.forEach(function (kind) {
+        body.appendChild(el('h4', 'ege-showcase__pickhead', kind[0]));
         var pgrid = el('div', 'ege-tradegrid ege-tradegrid--tall');
-        kind[0].forEach(function (pc) {
-          var face = EGE.cardsView.playerCardFace(pc, null, photos[kind[3] + pc.player.slug] || null,
-            EGE.cardLooks ? EGE.cardLooks.styleFor(kind[3] + pc.player.slug) : null);
-          EGE.cardsView.pressable(face, 'Put up ' + pc.player.name + '\u2019s ' + kind[1].replace(/s$/, ''), function () {
-            put(kind[2] + pc.player.slug);
-          });
-          pgrid.appendChild(face);
+        kind[1].forEach(function (one) {
+          EGE.cardsView.pressable(one.face, 'Put up ' + one.label, function () { put(one.id); });
+          pgrid.appendChild(one.face);
         });
         body.appendChild(pgrid);
       });
-      if (pcs.length) { body.appendChild(el('h4', 'ege-showcase__pickhead', 'Cards')); }
+      if (kinds.length) { body.appendChild(el('h4', 'ege-showcase__pickhead', 'Cards')); }
 
       if (!cards.length) {
         body.appendChild(el('p', 'fb-meta', got
@@ -336,8 +462,9 @@ EGE.showcase = (function () {
     ]).then(function (both) {
       cache[player.email] = { ids: both[0], players: both[1], at: Date.now() };
       if (shown === player) { draw(); }
-      /* An NFL teammate's card up there is drawn once those are read. */
-      if ((both[0] || []).some(isNfl) && !(EGE.nflCards && EGE.nflCards.loaded())) {
+      /* An NFL teammate's card, a Team Card or an NFL player's Season Card
+         up there is drawn once the NFL cards are read. */
+      if ((both[0] || []).some(isNfl) && !nflReady()) {
         EGE.cardStore.loadNflCards().then(function () { if (shown === player) { draw(); } });
       }
     });

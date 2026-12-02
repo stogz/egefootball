@@ -407,39 +407,76 @@ EGE.cardStore = (function () {
       .catch(function () { return []; });
   }
 
-  /* The Player Cards a player has put in their showcase ('pc:{slug}'
-     slots, and 'npc:{slug}' for an NFL teammate's), and the cards of those
-     players their rank is worked out from. Public, like the showcase:
+  /* The Player Cards, Season Cards and Team Cards a player has put in
+     their showcase ('pc:{slug}', 'sc:{season}:{slug}' and 'tc:{team}'
+     slots; 'npc:{slug}' for an NFL teammate's is left over), and the cards
+     their ranks are worked out from. Public, like the showcase:
      { players: [slug], nfl: [slug], cards: { id: quantity },
-       earned: { slug: diamonds }, photos: { slug or 'n:'slug: data url } }. */
+       earned: { slug or 'tc:'team: diamonds },
+       photos and styles: { slug, 's:'season':'slug or 't:'team: ... },
+       seasons: [Season Card row], seasonEarned: { 'season:slug': diamonds },
+       teams: [team] }. */
   function showcasePlayersFor(email) {
-    var none = { players: [], nfl: [], cards: {}, earned: null, photos: {}, styles: {} };
+    var none = { players: [], nfl: [], cards: {}, earned: null, photos: {}, styles: {},
+                 seasons: [], seasonEarned: null, teams: [] };
     var c = client();
     if (!c || !email) { return Promise.resolve(none); }
     return c.rpc('showcased_player_cards', { p_email: email })
       .then(function (res) {
         var d = res.error ? null : res.data;
-        return { players: (d && d.players) || [], nfl: (d && d.nfl) || [], cards: (d && d.cards) || {},
-                 earned: (d && d.earned) || null, photos: (d && d.photos) || {}, styles: (d && d.styles) || {} };
+        if (!d || typeof d !== 'object' || Array.isArray(d)) { return none; }
+        return { players: d.players || [], nfl: d.nfl || [], cards: d.cards || {},
+                 earned: d.earned || null, photos: d.photos || {}, styles: d.styles || {},
+                 seasons: d.seasons || [], seasonEarned: d.season_earned || null, teams: d.teams || [] };
       })
       .catch(function () { return none; });
   }
 
   /* --- photos on Player Cards ---------------------------------------------- */
 
-  /* This player's custom Player Card photos: { slug: data url }. Null when
-     they could not be read (before the schema has card_photos). */
+  /* This player's custom card photos: { slug: data url }, a Season Card's
+     under 's:{season}:{slug}' and a Team Card's under 't:{team}'. Null
+     when they could not be read (before the schema has card_photos).
+
+     Each is tens of KB, there can be thirty-odd, and the Cards tab asks
+     again after every pack, so this browser keeps them (EGE.localCache)
+     with the time each went up: the page asks only for those times, then
+     for the photos that are new or changed since. */
   function cardPhotos(email) {
     var c = client();
     if (!c || !email) { return Promise.resolve(null); }
-    return c.from('card_photos').select('slug, photo').eq('email', email)
-      .then(function (res) {
-        if (res.error) { return null; }
+    var store = EGE.localCache || null;
+    var key = 'photos:' + String(email).toLowerCase();
+    return Promise.all([
+      c.from('card_photos').select('slug, updated_at').eq('email', email),
+      store ? store.get(key) : Promise.resolve(undefined)
+    ]).then(function (got) {
+      var res = got[0];
+      if (res.error) { return null; }
+      var rows = res.data || [];
+      var kept = (got[1] && got[1].photos) || {};
+      var stale = rows.filter(function (row) {
+        var k = kept[row.slug];
+        return !(store && k && store.sameStamp(k.at, row.updated_at));
+      }).map(function (row) { return row.slug; });
+      var more = stale.length
+        ? c.from('card_photos').select('slug, photo, updated_at').eq('email', email).in('slug', stale)
+        : Promise.resolve({ data: [] });
+      return more.then(function (fresh) {
+        if (fresh.error) { return null; }
+        var next = {};
+        rows.forEach(function (row) {
+          if (stale.indexOf(row.slug) === -1) { next[row.slug] = kept[row.slug]; }
+        });
+        (fresh.data || []).forEach(function (row) { next[row.slug] = { at: row.updated_at, photo: row.photo }; });
         var map = {};
-        (res.data || []).forEach(function (row) { map[row.slug] = row.photo; });
+        Object.keys(next).forEach(function (slug) { map[slug] = next[slug].photo; });
+        if (store && (stale.length || Object.keys(kept).length !== Object.keys(next).length)) {
+          store.set(key, { photos: next });
+        }
         return map;
-      })
-      .catch(function () { return null; });
+      });
+    }).catch(function () { return null; });
   }
 
   /* What each of this player's Player Cards has paid them, every season:
@@ -454,9 +491,10 @@ EGE.cardStore = (function () {
   }
 
   /* Puts a photo, already cropped and shrunk to a data URL, on this
-     player's Player Card of `slug` ('n:{slug}' for an NFL teammate's);
-     set_card_photo checks they hold a card of his, that it is small
-     enough and, for an NFL one, that no more than six are up. */
+     player's Player Card of `slug` ('s:{season}:{slug}' for a Season
+     Card, 't:{team}' for a Team Card); set_card_photo checks they hold a
+     card of his (an NFL card, for a Team Card), that it is small enough
+     and, for a Season or Team Card, that no more than twelve are up. */
   function setCardPhoto(slug, photo) {
     return call('set_card_photo', { p_slug: slug, p_photo: photo }, function () { return { ok: true }; });
   }
@@ -469,9 +507,9 @@ EGE.cardStore = (function () {
 
   /* --- the Player Card editor's styles ------------------------------------ */
 
-  /* An account's card styles (card_styles): { slug or 's:'season':'slug:
-     { nickname, avatar, name, espn, show_name, show_face } }. Null when
-     they could not be read (before the schema has card_styles). */
+  /* An account's card styles (card_styles): { slug, 's:'season':'slug or
+     't:'team: { nickname, avatar, name, espn, show_name, show_face } }.
+     Null when they could not be read (before the schema has card_styles). */
   function cardStyles(email) {
     var c = client();
     if (!c || !email) { return Promise.resolve(null); }

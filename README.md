@@ -2855,21 +2855,39 @@ page under the header. Anybody can see it, signed in or not. On your own page,
 up. Only cards you own can go up, and a card traded away comes down on its
 own. A player with nothing up has no Showcase panel for anybody else.
 
-Any of the slots can hold one of your Player Cards instead: the picker
-lists your Player Cards first, then your NFL Player Cards, then your cards,
+Any of the slots can hold one of your Player Cards, Season Cards or Team
+Cards instead (Season and Team Cards: Sam, 2026-12-02): the picker lists
+your Player Cards first, then your Season Cards, then the Team Cards of
+teams you hold cards of, each in the Players page's order, then your cards,
 and any of them goes in the slot the same way, with the same Replace and
-Remove. A Player Card is kept as `pc:{slug}` among the showcase's ids, can
-go up once you hold a card of that player, and comes down on its own once
-you hold none. An NFL Player Card is `npc:{slug}` (Sam, 2026-11-06), goes
-up once it is made (30 FPTS) and comes down once you hold no NFL card of
-him; `showcased_player_cards()` hands its cards and photo over with the
-rest.
+Remove. They are kept among the showcase's ids as `pc:{slug}`,
+`sc:{season}:{slug}` and `tc:{team}`:
+
+- A Player Card goes up once you hold a card of that player and comes down
+  on its own once you hold none.
+- A Season Card goes up if you own it, and stays (a Season Card never
+  leaves a collection).
+- A Team Card goes up once you hold an NFL card: which team a card is, only
+  the page knows (from the box scores), so `set_card_showcase` asks for an
+  NFL card of any team, the picker offers only the teams you hold cards of,
+  and a Team Card with no card of its team left is left out of the
+  showcase. It comes down on its own once you hold no NFL card at all.
+
+The old NFL Player Cards (`npc:{slug}`) were taken out on 2026-11-18 and a
+slot still holding one shows nothing. A collection and the Season Cards are
+only readable signed in, so `showcased_player_cards()` hands anybody,
+signed out too, just what the cards up need: the cards of the players up,
+each Season Card's row with the cards of him from its season, every NFL
+card when a Team Card is up (only the page can tell their teams), what
+each has earned, and their photos and names.
 
 **Anything on a showcase opens up close.** A card opens the way it does in
 the collection, with who else has it. A Player Card opens as big as a card up
 close, with whose it is, its rank and what that pays, the points and cards
 behind it, how far it is to the next rank, what it has earned and about what
-it pays a game (`zoomPlayer()` in `js/cards-view.js`).
+it pays a game (`zoomPlayer()` in `js/cards-view.js`). A Season Card opens
+the way it does on the Players page, its calendar too (`openSeasonCard()`),
+and a Team Card with its rank, FPTS and what it has earned (`zoomTeam()`).
 
 ### Admin controls
 
@@ -3109,7 +3127,7 @@ Tapping a side card brings it to the middle
 rank first and, within a rank, the card furthest on toward the next rank,
 then the most FPTS (Sam, 2026-12-02; `EGE.cards.byLadder`); Team Cards of
 teams you have no card of come last, in the sets' order. The showcase's
-Player Card picker uses the same order. NFL players have no career Player Card any more: they
+picker uses the same order for each kind. NFL players have no career Player Card any more: they
 were taken out on 2026-11-18 (Sam), so an NFL player's card is a Season
 Card, and `pay_nfl_card_bonuses` is no longer called.
 
@@ -3148,6 +3166,22 @@ like `card_photos`: the six's slug for a career card, `s:{season}:{slug}`
 for a Season Card, which has its own photo, nickname and avatar. Twelve
 Season Card photos and 24 Season Card styles per account. (`n:{slug}` rows
 are left from the NFL career cards and unused.)
+
+**A Team Card takes a name and a photo too** (Sam, 2026-12-02: "change the
+name and picture for team cards"): the Edit button under your own Team
+Card, or Edit up close, opens the same editor with Name in place of the
+team's nickname and Photo in place of the team's mark (cropped the same
+way, about 60 KB, no circle), and no switches: both stay on the card,
+which anybody sees on your Players page, your showcase and its picture.
+Keyed `t:{team}` (`t:KC`) in `card_photos` and `card_styles`; any NFL card
+lets you change one (only the page knows which team a card is, so the
+Edit button shows only on a Team Card you hold cards of). Twelve Team
+Card photos and 32 named Team Cards per account.
+
+The page keeps every account's card photos it has read in this browser
+(`EGE.localCache`) with the time each went up: `cardPhotos()` asks
+`card_photos` for those times and then only for the photos new or changed
+since, rather than every photo again after every pack.
 
 **Nicknames across the site.** On the owner's own browser a career card's
 nickname replaces the player's real name everywhere it is printed, his own page
