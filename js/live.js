@@ -42,7 +42,9 @@
    first-down line in orange (and once a snap is out, an arrow for what
    it gained; a throw first draws its flight, Sam 2026-11-29), the snap
    being played, every snap so far
-   (newest first, each with the face of whoever it names) and the box
+   (newest first, each with the face of whoever it names and his team's
+   mark; a sort icon and a cog over it let each viewer sort it, hide the
+   minor plays and read it Simplified or Classic, Sam 2026-12-04) and the box
    score as it stands (js/app.js draws it,
    EGE.leagueBoxScore). The NFL Sim tab puts a game on
    (js/nfl-sim-admin.js); the Discord bot's posts go from Supabase.
@@ -409,11 +411,11 @@ EGE.liveView = (function () {
      2026-11-03), or the team's mark where there is no picture of him.
      Clicked, his pop-up (Sam, 2026-11-29). `foul`: whoever drew a flag,
      with the hazard sign at the foot of his face, where the bets put the
-     team's mark. */
-  function face(n, side, info, foul) {
+     team's mark. `plain`: a picture only, for inside another button. */
+  function face(n, side, info, foul, plain) {
     var p = n === undefined || n === null ? null : info[n];
     var key = p ? p.t : side;
-    var open = p && p.n && EGE.openNflLine;
+    var open = !plain && p && p.n && EGE.openNflLine;
     var box = el(open ? 'button' : 'span', 'ege-cast__face');
     if (open) {
       box.type = 'button';
@@ -453,16 +455,40 @@ EGE.liveView = (function () {
 
   /* Whose face a snap shows once it is out: whoever drew its flag, or the
      player it is about. */
-  function playFace(e, info) {
-    if (e.foul) { return face(0, e.foul.t, { 0: e.foul }, true); }
-    return face(e.r !== undefined ? e.r : e.w, e.pre && e.pre.o, info);
+  function playFace(e, info, plain) {
+    if (e.foul) { return face(0, e.foul.t, { 0: e.foul }, true, plain); }
+    return face(e.r !== undefined ? e.r : e.w, e.pre && e.pre.o, info, false, plain);
   }
 
-  /* A snap's words: the short ones (Sam, 2026-11-29: "33-yd dot", the
-     face says who), or a feed made before them, the whole call. A scoring
-     play is all in the colour of the side that scored, not bold. */
-  function said(e, className) {
-    var line = el('p', className, e.say || e.text);
+  /* The team of whoever a snap's face shows, or of the side with the
+     ball where it shows nobody. */
+  function playTeam(e, info) {
+    if (e.foul) { return e.foul.t; }
+    var n = e.r !== undefined ? e.r : e.w;
+    var p = n === undefined ? null : info[n];
+    return p && p.t ? p.t : e.pre && e.pre.o;
+  }
+
+  /* That team's mark, at the bottom right of the play (Sam, 2026-12-04),
+     where the mark beside the clock used to be. */
+  function teamMark(key, size) {
+    var mark = el('span', 'ege-cast__teammark');
+    if (key) { mark.appendChild(logo(key, size)); }
+    return mark;
+  }
+
+  /* A snap's words as this viewer reads the feed (the cog's pop-up,
+     `feed.mode` below): the short ones (Sam, 2026-11-29: "33-yd dot", the
+     face says who), or the whole play with the names (Classic, Sam
+     2026-12-04). A feed made before the short words has only the whole
+     play. */
+  function wordsOf(e, mode) {
+    return (mode || feed.mode) === 'classic' ? e.text || e.say : e.say || e.text;
+  }
+
+  /* A scoring play is all in the colour of the side that scored, not bold. */
+  function said(e, className, tag, mode) {
+    var line = el(tag || 'p', className, wordsOf(e, mode));
     if (e.hl && e.ht) {
       line.classList.add('is-score');
       line.style.color = team(e.ht).color;
@@ -486,6 +512,21 @@ EGE.liveView = (function () {
     var by = e.r !== undefined && info[e.r] && info[e.r].n;
     if (!thrower || !by) { return e.call; }
     return thrower + (e.air.k === 'i' ? ' pass INTERCEPTED by ' : ' pass to ') + by;
+  }
+
+  /* A play with a flag on it, as it went before the penalty is told: its
+     short words ("8-yd rush", "Incomplete"), or in the Classic feed with
+     the names, as the sim's own words have it ("Kenneth Walker 8-yd
+     rush", "Geno Smith pass incomplete to DK Metcalf"). */
+  function calledBack(e, info) {
+    var by = info[e.w] && info[e.w].n;
+    if (feed.mode !== 'classic' || !by) { return e.flag.text; }
+    if (typeof e.flag.run === 'number') {
+      var y = e.flag.run;
+      return by + (y > 0 ? ' ' + y + '-yd rush' : y === 0 ? ' rush for no gain' : ' rush for a ' + -y + '-yd loss');
+    }
+    var to = e.r !== undefined && info[e.r] && info[e.r].n;
+    return by + ' pass incomplete' + (to ? ' to ' + to : '');
   }
 
   /* A hot player's box burns (Sam, 2026-11-10): fire stretched down the
@@ -1099,10 +1140,14 @@ EGE.liveView = (function () {
     var shows = e.hidden || e.r === undefined || inAir ? e.w : e.r;
     /* A flag, once it is told: whoever drew it. */
     var fouled = Boolean(e.foul && !e.hidden && !held);
+    /* The team of whoever the card shows, its mark at the bottom right. */
+    var whose = null;
     if (fouled) {
       who.appendChild(face(0, e.foul.t, { 0: e.foul }, true));
+      whose = e.foul.t;
     } else if (e.call) {
       who.appendChild(face(shows, e.pre && e.pre.o, info));
+      whose = (shows !== undefined && info[shows] && info[shows].t) || (e.pre && e.pre.o);
     }
     var heat = EGE.liveHeat.map(game.entries);
     burn(card, fouled ? 0 : held ? (shows === undefined ? 0 : (heat[game.at - 1] || {})[shows] || 0) : heatOf(e, game.at, heat));
@@ -1134,7 +1179,7 @@ EGE.liveView = (function () {
       /* The play as it went, its penalty still to come. Once there is
          more than the call to say, the card says only the play (Sam,
          2026-11-29). */
-      words.appendChild(el('p', 'ege-cast__text', e.flag.text));
+      words.appendChild(el('p', 'ege-cast__text', calledBack(e, info)));
     } else if (held) {
       var got = el('p', 'ege-cast__call');
       got.appendChild(document.createTextNode(caughtWords(e, info)));
@@ -1145,6 +1190,7 @@ EGE.liveView = (function () {
       (e.more || []).forEach(function (m) { words.appendChild(el('p', 'ege-cast__more', m)); });
     }
     who.appendChild(words);
+    if (whose) { who.appendChild(teamMark(whose, 34)); }
     card.appendChild(who);
     if (state === 'live') {
       /* One bar for the whole snap, the same from "Snap…" through the
@@ -1179,55 +1225,378 @@ EGE.liveView = (function () {
     return card;
   }
 
-  /* Every snap so far, newest first, a line across at each quarter. */
-  function drawFeed() {
-    var box = el('section', 'fb-panel ege-cast__feed');
-    var head = el('div', 'fb-panel__head');
-    head.appendChild(el('h3', null, 'Play by play'));
-    box.appendChild(head);
+  /* --- how the play by play reads (Sam, 2026-12-04) ------------------------
+
+     Two icons in its head. The cog opens a pop-up with the two ways to
+     read the plays: Simplified, a few words with the face saying who
+     ("8-yd rush"), or Classic, the whole play with the names ("Kenneth
+     Walker 8-yd rush", the sim's `text`); the card of the snap being
+     played reads the same way. The sort icon opens a menu: newest first
+     (as it always was), oldest first or by impact, and a switch that
+     hides the minor plays. Each viewer's own, kept on this device
+     (localStorage ege.liveFeed). */
+
+  var FEED_KEY = 'ege.liveFeed';
+  var feed = loadFeed();    /* { mode: 'simple'|'classic', sort: 'new'|'old'|'impact', minor: hide them } */
+  var sorting = false;      /* the sort menu, open */
+  var modes = null;         /* the cog's pop-up, while it is open */
+
+  function loadFeed() {
+    var got = null;
+    try { got = JSON.parse(window.localStorage.getItem(FEED_KEY) || 'null'); } catch (err) { got = null; }
+    if (!got || typeof got !== 'object') { got = {}; }
+    return { mode: got.mode === 'classic' ? 'classic' : 'simple',
+             sort: got.sort === 'old' || got.sort === 'impact' ? got.sort : 'new',
+             minor: got.minor === true };
+  }
+
+  function saveFeed() {
+    try { window.localStorage.setItem(FEED_KEY, JSON.stringify(feed)); } catch (err) { /* for this visit only */ }
+  }
+
+  /* Sorted or thinned out of the usual: the sort icon wears a dot. */
+  function tuned() { return feed.sort !== 'new' || feed.minor; }
+
+  /* What a snap was worth, to sort by impact (Sam, 2026-12-04: "impact
+     (fantasy score)"): the most fantasy points one player on it made or
+     lost. A runner's, a passer's or a catcher's on the site's own scoring,
+     as Top plays counts them (js/top-plays.js); a defender's sack 2, pick
+     3 and forced fumble 3, as the draft counts them (js/live-draft.js,
+     less its tackles and breakups, which come on nearly every snap); a
+     made field goal 3 and an extra point 1, as the halftime post's top
+     performers count them (nfl-sim/lib/live.js points); a touchdown on a
+     pick or a return 6 and a point every 10 yards, as Top plays has it. */
+  var EXTRA_POINTS = { sacks: 2, ints: 3, ff: 3, fgm: 3, xpm: 1 };
+  function impact(e) {
+    var best = 0;
+    var d = e.d || {};
+    Object.keys(d).forEach(function (n) {
+      var l = d[n];
+      var pts = EGE.topPlays ? EGE.topPlays.points(l) : 0;
+      Object.keys(EXTRA_POINTS).forEach(function (k) { pts += (l[k] || 0) * EXTRA_POINTS[k]; });
+      if (l.defTd || l.retTd) {
+        var y = /^(\d+)-yd/.exec(e.hl || '');
+        pts += 6 + (y ? Number(y[1]) : 0) / 10;
+      }
+      best = Math.max(best, Math.abs(pts));
+    });
+    return Math.round(best * 100) / 100;
+  }
+
+  /* A minor play, which the sort menu's switch hides: worth under MINOR
+     points to everybody on it (less than a 15-yd run, a 10-yd catch or a
+     sack), and nothing else in it that turns a game: no score, no
+     turnover, no big play, no blocked punt or onside kick, nobody hurt. */
+  var MINOR = 1.5;
+  var KEY_TAGS = { td: true, fg: true, int: true, fum: true, downs: true, safety: true, big: true };
+  function minor(e) {
+    if (!e.call || KEY_TAGS[e.tag] || /onside|BLOCKED/.test(e.text || '')) { return false; }
+    if ((e.more || []).some(function (m) { return / hurt on the play$/.test(m); })) { return false; }
+    return impact(e) < MINOR;
+  }
+
+  /* A play in the list: the face of whoever it is about, when and where
+     it was snapped, its words, and his team's mark at the bottom right. */
+  function feedItem(i, info, heat) {
+    var e = game.entries[i];
+    var item = el('li', 'ege-cast__item' + (e.tag && TAGS[e.tag] ? ' is-' + e.tag : ''));
+    item.appendChild(playFace(e, info));
+    if (!e.foul) { burn(item, heatOf(e, i, heat)); }
+    var body = el('div', 'ege-cast__body');
+    body.appendChild(el('p', 'ege-cast__meta', quarterText(e.pre.q) + ' ' + clockText(e.pre.c) +
+      (e.pre.dn ? ' · ' + downText(e.pre) : '')));
+    body.appendChild(said(e, 'ege-cast__line'));
+    (e.more || []).forEach(function (m) { body.appendChild(el('p', 'ege-cast__more', m)); });
+    if (e.tag === 'td' || e.tag === 'fg' || e.tag === 'safety') {
+      body.appendChild(el('p', 'ege-cast__score', nick(game.row.away) + ' ' + e.post.s[1] + ', ' + nick(game.row.home) + ' ' + e.post.s[0]));
+    }
+    item.appendChild(body);
+    item.appendChild(teamMark(playTeam(e, info), 24));
+    return item;
+  }
+
+  /* Every snap so far, in the order this viewer picked, the minor ones
+     left out if he asked. Newest first, a line across under each
+     quarter's first snap; oldest first, over it; by impact, the most
+     points first (the newest of a tie first) with no lines, each play
+     having its quarter on it. */
+  function drawList() {
     var list = el('ol', 'ege-cast__list');
     var shown = [];
-    game.entries.forEach(function (e, i) { if (!e.hidden && e.tag !== 'wait' && i < game.at) { shown.push(i); } });
+    game.entries.forEach(function (e, i) {
+      if (e.hidden || e.tag === 'wait' || i >= game.at || (feed.minor && minor(e))) { return; }
+      shown.push(i);
+    });
     var info = people();
     var heat = EGE.liveHeat.map(game.entries);
-    var lastQ = null;
-    /* Where a quarter starts: under its first snap, the list being newest
-       first. */
-    function started() {
-      if (lastQ !== null) { list.appendChild(el('li', 'ege-cast__break', QUARTERS[lastQ] || 'Overtime')); }
-      lastQ = null;
-    }
-    for (var i = shown.length - 1; i >= 0; i -= 1) {
-      var e = game.entries[shown[i]];
-      var q = e.pre && e.pre.q;
-      if (e.tag === 'half' || e.tag === 'end') {
-        started();
-        list.appendChild(el('li', 'ege-cast__break', e.text));
-        continue;
+    function line(text) { list.appendChild(el('li', 'ege-cast__break', text)); }
+    if (feed.sort === 'impact') {
+      var worth = {};
+      shown = shown.filter(function (i) { return game.entries[i].call; });
+      shown.forEach(function (i) { worth[i] = impact(game.entries[i]); });
+      shown.sort(function (a, b) { return worth[b] - worth[a] || b - a; });
+      shown.forEach(function (i) { list.appendChild(feedItem(i, info, heat)); });
+    } else if (feed.sort === 'old') {
+      var was = null;
+      shown.forEach(function (i) {
+        var e = game.entries[i];
+        if (!e.call) { line(e.text); was = null; return; }
+        if (e.pre.q !== was) { line(QUARTERS[e.pre.q] || 'Overtime'); was = e.pre.q; }
+        list.appendChild(feedItem(i, info, heat));
+      });
+    } else {
+      var lastQ = null;
+      /* Where a quarter starts: under its first snap, the list being
+         newest first. */
+      var started = function () {
+        if (lastQ !== null) { line(QUARTERS[lastQ] || 'Overtime'); }
+        lastQ = null;
+      };
+      for (var k = shown.length - 1; k >= 0; k -= 1) {
+        var e = game.entries[shown[k]];
+        if (e.tag === 'half' || e.tag === 'end') {
+          started();
+          line(e.text);
+          continue;
+        }
+        if (lastQ !== null && e.pre.q !== lastQ) { started(); }
+        lastQ = e.pre.q;
+        list.appendChild(feedItem(shown[k], info, heat));
       }
-      if (lastQ !== null && q !== lastQ) { started(); }
-      lastQ = q;
-      var item = el('li', 'ege-cast__item' + (e.tag && TAGS[e.tag] ? ' is-' + e.tag : ''));
-      item.appendChild(playFace(e, info));
-      if (!e.foul) { burn(item, heatOf(e, shown[i], heat)); }
-      var body = el('div', 'ege-cast__body');
-      var meta = el('div', 'ege-cast__meta');
-      meta.appendChild(logo(e.pre.o, 18));
-      meta.appendChild(el('span', null, quarterText(e.pre.q) + ' ' + clockText(e.pre.c) + (e.pre.dn ? ' · ' + downText(e.pre) : '')));
-      body.appendChild(meta);
-      body.appendChild(said(e, 'ege-cast__line'));
-      (e.more || []).forEach(function (m) { body.appendChild(el('p', 'ege-cast__more', m)); });
-      if (e.tag === 'td' || e.tag === 'fg' || e.tag === 'safety') {
-        body.appendChild(el('p', 'ege-cast__score', nick(game.row.away) + ' ' + e.post.s[1] + ', ' + nick(game.row.home) + ' ' + e.post.s[0]));
-      }
-      item.appendChild(body);
-      list.appendChild(item);
+      started();
     }
-    started();
     if (!list.firstChild) { list.appendChild(el('li', 'ege-cast__empty', 'Nothing yet.')); }
-    box.appendChild(list);
+    return list;
+  }
+
+  function drawFeed() {
+    var box = el('section', 'fb-panel ege-cast__feed');
+    box.appendChild(drawFeedHead());
+    box.appendChild(drawList());
     return box;
   }
+
+  /* Its head: the title, then the sort icon and the cog, and the sort
+     menu under them while it is open. */
+  function drawFeedHead() {
+    var head = el('div', 'fb-panel__head ege-cast__feedhead');
+    head.appendChild(el('h3', null, 'Play by play'));
+    var tools = el('div', 'ege-cast__tools');
+    var sort = EGE.icon.label(el('button', 'fb-btn fb-btn--sm ege-cast__tool' + (sorting ? ' is-open' : '') +
+      (tuned() ? ' is-set' : '')), 'sort', null, 'Sort plays');
+    sort.type = 'button';
+    sort.setAttribute('data-feed', 'sort');
+    sort.setAttribute('aria-expanded', sorting ? 'true' : 'false');
+    if (sorting) { sort.setAttribute('aria-controls', 'egeFeedSort'); }
+    sort.addEventListener('click', function (ev) {
+      if (sorting) { shutSort(true); return; }
+      sorting = true;
+      /* From the keyboard (no pointer, detail 0), into the menu. */
+      redrawFeedHead(ev.detail === 0 ? 'sort-' + feed.sort : 'sort');
+    });
+    tools.appendChild(sort);
+    var cog = EGE.icon.label(el('button', 'fb-btn fb-btn--sm ege-cast__tool'), 'settings', null, 'Feed settings');
+    cog.type = 'button';
+    cog.setAttribute('data-feed', 'settings');
+    cog.setAttribute('aria-haspopup', 'dialog');
+    cog.addEventListener('click', function () {
+      if (sorting) { shutSort(false); }
+      openModes();
+    });
+    tools.appendChild(cog);
+    head.appendChild(tools);
+    if (sorting) { head.appendChild(drawSortMenu()); }
+    return head;
+  }
+
+  /* The sort menu: Impact, Newest or Oldest, as a switch the site's way,
+     and Hide minor plays under it. Each takes at once. */
+  var SORTS = [['impact', 'Impact'], ['new', 'Newest'], ['old', 'Oldest']];
+  function drawSortMenu() {
+    var menu = el('div', 'ege-cast__sortmenu');
+    menu.id = 'egeFeedSort';
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', 'Sort plays');
+    var pick = el('div', 'ege-switch ege-cast__sortby');
+    pick.setAttribute('role', 'radiogroup');
+    pick.setAttribute('aria-label', 'Sort by');
+    SORTS.forEach(function (s) {
+      var option = el('label', 'ege-switch__option');
+      var input = el('input');
+      input.type = 'radio';
+      input.name = 'egeFeedSort';
+      input.value = s[0];
+      input.checked = feed.sort === s[0];
+      input.setAttribute('data-feed', 'sort-' + s[0]);
+      input.addEventListener('change', function () { if (input.checked) { setFeed('sort', s[0]); } });
+      option.appendChild(input);
+      option.appendChild(el('span', null, s[1]));
+      pick.appendChild(option);
+    });
+    menu.appendChild(pick);
+    var hide = el('label', 'ege-viewer ege-cast__minor');
+    var words = el('span', 'ege-viewer__words');
+    words.appendChild(el('span', 'ege-viewer__title', 'Hide minor plays'));
+    hide.appendChild(words);
+    var box = el('input', 'ege-viewer__input');
+    box.type = 'checkbox';
+    box.setAttribute('role', 'switch');
+    box.setAttribute('data-feed', 'minor');
+    box.checked = feed.minor;
+    box.addEventListener('change', function () { setFeed('minor', box.checked); });
+    hide.appendChild(box);
+    var track = el('span', 'ege-viewer__track');
+    track.setAttribute('aria-hidden', 'true');
+    hide.appendChild(track);
+    menu.appendChild(hide);
+    return menu;
+  }
+
+  /* Only the head, drawn again in its place, and whatever `focus` names
+     (a data-feed) given the focus. */
+  function redrawFeedHead(focus) {
+    var old = view && view.querySelector('.ege-cast__feedhead');
+    if (!old) { return; }
+    var fresh = drawFeedHead();
+    old.parentNode.replaceChild(fresh, old);
+    var to = focus && fresh.querySelector('[data-feed="' + focus + '"]');
+    if (to) { to.focus({ preventScroll: true }); }
+  }
+
+  /* A setting changed: kept, and the feed redrawn by it (the whole page
+     for the words, which the play's card has too; otherwise only the
+     list, from its top, and the menu left as it is). */
+  function setFeed(key, value) {
+    if (feed[key] === value) { return; }
+    feed[key] = value;
+    saveFeed();
+    if (!view || !game || !game.row || !view.querySelector('.ege-cast__feed')) { return; }
+    if (key === 'mode') { draw(); return; }
+    var old = view.querySelector('.ege-cast__list');
+    if (old) { old.parentNode.replaceChild(drawList(), old); }
+    var sort = view.querySelector('[data-feed="sort"]');
+    if (sort) { sort.classList.toggle('is-set', tuned()); }
+  }
+
+  /* The sort menu shuts on a touch anywhere else (pointerdown: an iPhone
+     sends no click for a tap on the page itself), or Escape. Only the
+     menu goes, so whatever was touched (the cog) is still there for its
+     click. */
+  function shutSort(focus) {
+    sorting = false;
+    var menu = view && view.querySelector('.ege-cast__sortmenu');
+    if (menu) { menu.remove(); }
+    var sort = view && view.querySelector('[data-feed="sort"]');
+    if (!sort) { return; }
+    sort.classList.remove('is-open');
+    sort.setAttribute('aria-expanded', 'false');
+    sort.removeAttribute('aria-controls');
+    if (focus) { sort.focus({ preventScroll: true }); }
+  }
+  document.addEventListener('pointerdown', function (ev) {
+    if (!sorting || !view) { return; }
+    var t = ev.target;
+    if (t && t.closest && (t.closest('.ege-cast__sortmenu') || t.closest('[data-feed="sort"]'))) { return; }
+    shutSort(false);
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || !sorting || modes || !view) { return; }
+    shutSort(true);
+  });
+
+  /* The cog's pop-up (Sam, 2026-12-04): Simplified or Classic, each shown
+     with the latest play as it reads that way. A pick puts it on and
+     shuts the pop-up; on a phone it comes up from the bottom, as the
+     bets' does. */
+  var MODES = [['simple', 'Simplified', 'A few words; the face says who'],
+               ['classic', 'Classic', 'The whole play, with the names']];
+  function openModes() {
+    if (modes || !game || !game.row) { return; }
+    modes = el('div', 'fb-backdrop ege-cast__sheetback');
+    modes.addEventListener('click', function (ev) { if (ev.target === modes) { closeModes(true); } });
+    document.addEventListener('keydown', modesKey);
+    document.documentElement.classList.add('ege-cast-feed-open');
+    var box = el('div', 'fb-modal ege-cast__sheet ege-cast__modesheet');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'egeFeedModes');
+    box.setAttribute('tabindex', '-1');
+    var head = el('div', 'fb-modal__head');
+    var title = el('span', 'fb-modal__title', 'Play by play');
+    title.id = 'egeFeedModes';
+    head.appendChild(title);
+    var shut = el('button', 'fb-modal__close');
+    shut.type = 'button';
+    shut.setAttribute('aria-label', 'Close');
+    shut.appendChild(EGE.icon('close'));
+    shut.addEventListener('click', function () { closeModes(true); });
+    head.appendChild(shut);
+    box.appendChild(head);
+    var body = el('div', 'fb-modal__body ege-cast__modes');
+    var info = people();
+    var e = example();
+    MODES.forEach(function (m) {
+      var on = feed.mode === m[0];
+      var b = el('button', 'ege-cast__mode' + (on ? ' is-on' : ''));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var name = el('span', 'ege-cast__modename', m[1]);
+      if (on) { name.appendChild(EGE.icon('check')); }
+      b.appendChild(name);
+      var row = el('span', 'ege-cast__modeplay');
+      if (e) {
+        row.appendChild(playFace(e, info, true));
+        row.appendChild(said(e, 'ege-cast__line', 'span', m[0]));
+      } else {
+        /* Nothing out yet to show it with: what it is, in a line. */
+        row.classList.add('is-blank');
+        row.appendChild(el('span', 'ege-cast__line', m[2]));
+      }
+      b.appendChild(row);
+      b.addEventListener('click', function () {
+        closeModes(false);
+        setFeed('mode', m[0]);
+        var cog = view && view.querySelector('[data-feed="settings"]');
+        if (cog) { cog.focus({ preventScroll: true }); }
+      });
+      body.appendChild(b);
+    });
+    box.appendChild(body);
+    modes.appendChild(box);
+    document.body.appendChild(modes);
+    box.focus({ preventScroll: true });
+  }
+
+  /* The latest run or throw out whose words differ between the two, with
+     no flag on it (its face would be the fouler's), or failing that the
+     latest such kick; a feed made before the short words has none, and
+     shows its latest play both ways alike. Never the snap being played,
+     which may not be told yet. Null before any is out. */
+  function example() {
+    var latest = null;
+    var kick = null;
+    for (var i = Math.min(game.at, game.entries.length) - 1; i >= 0; i -= 1) {
+      var e = game.entries[i];
+      if (!e || e.hidden || !e.call) { continue; }
+      latest = latest || e;
+      if (!e.say || !e.text || e.say === e.text || e.foul) { continue; }
+      if (!e.kick) { return e; }
+      kick = kick || e;
+    }
+    return kick || latest;
+  }
+
+  function closeModes(back) {
+    if (!modes) { return; }
+    modes.remove();
+    modes = null;
+    document.removeEventListener('keydown', modesKey);
+    document.documentElement.classList.remove('ege-cast-feed-open');
+    var cog = back && view && view.querySelector('[data-feed="settings"]');
+    if (cog) { cog.focus({ preventScroll: true }); }
+  }
+
+  function modesKey(ev) { if (ev.key === 'Escape') { closeModes(true); } }
 
   function drawBox() {
     if (!EGE.leagueBoxScore) { return null; }
@@ -1254,6 +1623,14 @@ EGE.liveView = (function () {
     var scrolled = window.pageYOffset;
     var keepFeed = view.querySelector('.ege-cast__list');
     var feedScroll = keepFeed ? keepFeed.scrollTop : 0;
+    /* Oldest first and read down to the newest: the list keeps up with
+       each play as it comes in at the foot. */
+    var feedEnd = Boolean(keepFeed && feedScroll > 0 &&
+      keepFeed.scrollHeight - keepFeed.clientHeight - feedScroll < 4);
+    /* The feed's tools keep the focus through a redraw (a keyboard in the
+       sort menu). */
+    var focused = document.activeElement && view.contains(document.activeElement)
+      ? document.activeElement.getAttribute('data-feed') : null;
     /* The player list open, or a pick being made: the bets box is left
        where it is, and the rest drawn around it. */
     var keep = view.querySelector('.ege-cast__bets');
@@ -1283,7 +1660,13 @@ EGE.liveView = (function () {
        window was pulled up to fit it. */
     drawThrow(field);
     var list = view.querySelector('.ege-cast__list');
-    if (list && feedScroll) { list.scrollTop = feedScroll; }
+    if (list && feedEnd && feed.sort === 'old') {
+      list.scrollTop = list.scrollHeight;
+    } else if (list && feedScroll) {
+      list.scrollTop = feedScroll;
+    }
+    var back = focused && view.querySelector('[data-feed="' + focused + '"]');
+    if (back) { back.focus({ preventScroll: true }); }
     if (Math.abs(window.pageYOffset - scrolled) > 1) { window.scrollTo(0, scrolled); }
     document.title = nick(game.row.away) + ' ' + scoreNow()[1] + ', ' + nick(game.row.home) + ' ' + scoreNow()[0];
     tellLater();
@@ -2382,6 +2765,8 @@ EGE.liveView = (function () {
     telling = null;
     closeSlip();
     picker = null;
+    sorting = false;
+    closeModes(false);
     if (draft) { draft.reset(); }
     game = null;
   }

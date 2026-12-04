@@ -438,7 +438,10 @@ A whole season and its playoffs take about half a second.
   and, for a flag, whoever drew it (`foul`, a player row outside the
   numbers): the sim keeps no fouler, so one of that side's players at the
   positions that draw it is picked, the same every build. `text` stays
-  as it was for the posts and for Update plays' check.
+  as it was for the posts and for Update plays' check, and is what the
+  page shows a viewer who picks the Classic feed with the cog over the
+  play by play (Sam, 2026-12-04; `say` is the Simplified one, the
+  default).
   Each entry says when it comes up (`ms`, `live.TIMING`, Sam 2026-11-10):
   every snap, punts too, is two seconds of "Snap…" (a `wait` entry of its
   own), five of the call and nine of the whole play; halftime is two
