@@ -12807,13 +12807,8 @@ html.ege-dpop-open body { overflow: hidden; }
 .ege-cast__feed .fb-panel__head { padding: 12px 16px; }
 .ege-cast__feed .fb-panel__head h3 { margin: 0; font-size: 1.125rem; }
 .ege-cast__list { max-height: 460px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-/* A play: the face, its words, and the team of whoever it is about at its
-   bottom right (Sam, 2026-12-04). */
-.ege-cast__item { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 11px 16px; border-bottom: 1px solid var(--fb-sand); }
+.ege-cast__item { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; padding: 11px 16px; border-bottom: 1px solid var(--fb-sand); }
 .ege-cast__body { display: grid; gap: 3px; min-width: 0; }
-.ege-cast__teammark { display: block; align-self: end; }
-.ege-cast__teammark .ege-cast__logo { width: 24px; height: 24px; }
-.ege-cast__who > .ege-cast__teammark .ege-cast__logo { width: 34px; height: 34px; }
 
 /* The play by play's tools (Sam, 2026-12-04): the sort icon, with a dot
    while the list is sorted or thinned out of the usual, and the cog. */
@@ -12901,10 +12896,13 @@ html.ege-cast-feed-open body { overflow: hidden; }
 /* Clicked, his pop-up (Sam, 2026-11-29). */
 button.ege-cast__face { margin: 0; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; }
 button.ege-cast__face:focus-visible { outline: 3px solid var(--fb-accent); outline-offset: 2px; }
-/* Whoever drew a flag: a hazard sign at the foot of his face, where the
-   bets put the team's mark (.ege-cast__mugteam). */
-.ege-cast__fouled { position: relative; display: block; width: max-content; }
-.ege-cast__hazard { position: absolute; right: -5px; bottom: -3px; width: 45%; pointer-events: none; }
+/* On a play, his team's mark at the bottom right of his face, where the
+   bets put it (.ege-cast__mugteam), with no shadow (Sam, 2026-12-04).
+   Whoever drew a flag has the hazard sign at the bottom left. */
+.ege-cast__faced { position: relative; display: block; width: max-content; }
+.ege-cast__faceteam { position: absolute; right: -5px; bottom: -3px; width: 45%; height: 45%; pointer-events: none; }
+.ege-cast__faceteam .ege-cast__logo { width: 100%; height: 100%; }
+.ege-cast__hazard { position: absolute; left: -5px; bottom: -3px; width: 45%; pointer-events: none; }
 .ege-cast__hazard svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
 /* Head and a little of the shoulders (Sam, 2026-11-03). */
 .ege-cast__headshot {
@@ -12915,7 +12913,7 @@ button.ege-cast__face:focus-visible { outline: 3px solid var(--fb-accent); outli
   object-position: 50% 100%;
 }
 .ege-cast__face .ege-cast__logo { position: relative; width: 62%; height: 62%; object-fit: contain; }
-.ege-cast__who { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.ege-cast__who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
 .ege-cast__words { display: grid; gap: 6px; min-width: 0; }
 .ege-cast__who .ege-cast__face { width: 56px; height: 56px; }
 .ege-cast__item.is-td, .ege-cast__item.is-safety { background: var(--fb-tint-sage); }

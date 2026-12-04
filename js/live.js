@@ -409,10 +409,12 @@ EGE.liveView = (function () {
 
   /* A player's face cut to a circle on his team's colour (Sam,
      2026-11-03), or the team's mark where there is no picture of him.
-     Clicked, his pop-up (Sam, 2026-11-29). `foul`: whoever drew a flag,
-     with the hazard sign at the foot of his face, where the bets put the
-     team's mark. `plain`: a picture only, for inside another button. */
-  function face(n, side, info, foul, plain) {
+     Clicked, his pop-up (Sam, 2026-11-29). `badge`: on a play, his team's
+     mark at the bottom right of his picture, as the bets have it, with no
+     shadow (Sam, 2026-12-04); none where the circle is the mark already.
+     `foul`: whoever drew a flag, with the hazard sign at the bottom left
+     of his face. `plain`: a picture only, for inside another button. */
+  function face(n, side, info, foul, plain, badge) {
     var p = n === undefined || n === null ? null : info[n];
     var key = p ? p.t : side;
     var open = !plain && p && p.n && EGE.openNflLine;
@@ -428,9 +430,11 @@ EGE.liveView = (function () {
     var mine = p && p.g && EGE.playerBySlug ? EGE.playerBySlug(p.g) : null;
     var src = mine && mine.headshot ? mine.headshot
       : p && p.e && EGE.espnHeadshot ? EGE.espnHeadshot(p.e, p.c, 96, 70) : null;
+    var tag = null;
     function mark() {
       box.classList.add('is-mark');
       if (key) { box.appendChild(logo(key, 28)); }
+      if (tag) { tag.remove(); }
     }
     if (src) {
       var img = el('img', 'ege-cast__headshot');
@@ -442,39 +446,29 @@ EGE.liveView = (function () {
     } else {
       mark();
     }
-    if (!foul) { return box; }
-    var wrap = el('span', 'ege-cast__fouled');
+    if (badge && src && key) {
+      tag = el('span', 'ege-cast__faceteam');
+      tag.appendChild(logo(key, 26));
+    }
+    if (!foul && !tag) { return box; }
+    var wrap = el('span', 'ege-cast__faced');
     wrap.appendChild(box);
-    var sign = el('span', 'ege-cast__hazard');
-    sign.innerHTML = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 1.6 22.8 20.6H1.2z" fill="#ffd21f" ' +
-      'stroke="#161616" stroke-width="2"/><rect x="10.6" y="7.4" width="2.8" height="7.2" fill="#161616"/>' +
-      '<rect x="10.6" y="16.1" width="2.8" height="2.6" fill="#161616"/></svg>';
-    wrap.appendChild(sign);
+    if (tag) { wrap.appendChild(tag); }
+    if (foul) {
+      var sign = el('span', 'ege-cast__hazard');
+      sign.innerHTML = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 1.6 22.8 20.6H1.2z" fill="#ffd21f" ' +
+        'stroke="#161616" stroke-width="2"/><rect x="10.6" y="7.4" width="2.8" height="7.2" fill="#161616"/>' +
+        '<rect x="10.6" y="16.1" width="2.8" height="2.6" fill="#161616"/></svg>';
+      wrap.appendChild(sign);
+    }
     return wrap;
   }
 
-  /* Whose face a snap shows once it is out: whoever drew its flag, or the
-     player it is about. */
+  /* Whose face a snap shows once it is out, his team's mark on it:
+     whoever drew its flag, or the player it is about. */
   function playFace(e, info, plain) {
-    if (e.foul) { return face(0, e.foul.t, { 0: e.foul }, true, plain); }
-    return face(e.r !== undefined ? e.r : e.w, e.pre && e.pre.o, info, false, plain);
-  }
-
-  /* The team of whoever a snap's face shows, or of the side with the
-     ball where it shows nobody. */
-  function playTeam(e, info) {
-    if (e.foul) { return e.foul.t; }
-    var n = e.r !== undefined ? e.r : e.w;
-    var p = n === undefined ? null : info[n];
-    return p && p.t ? p.t : e.pre && e.pre.o;
-  }
-
-  /* That team's mark, at the bottom right of the play (Sam, 2026-12-04),
-     where the mark beside the clock used to be. */
-  function teamMark(key, size) {
-    var mark = el('span', 'ege-cast__teammark');
-    if (key) { mark.appendChild(logo(key, size)); }
-    return mark;
+    if (e.foul) { return face(0, e.foul.t, { 0: e.foul }, true, plain, true); }
+    return face(e.r !== undefined ? e.r : e.w, e.pre && e.pre.o, info, false, plain, true);
   }
 
   /* A snap's words as this viewer reads the feed (the cog's pop-up,
@@ -1140,14 +1134,11 @@ EGE.liveView = (function () {
     var shows = e.hidden || e.r === undefined || inAir ? e.w : e.r;
     /* A flag, once it is told: whoever drew it. */
     var fouled = Boolean(e.foul && !e.hidden && !held);
-    /* The team of whoever the card shows, its mark at the bottom right. */
-    var whose = null;
+    /* His team's mark at the bottom right of his face (Sam, 2026-12-04). */
     if (fouled) {
-      who.appendChild(face(0, e.foul.t, { 0: e.foul }, true));
-      whose = e.foul.t;
+      who.appendChild(face(0, e.foul.t, { 0: e.foul }, true, false, true));
     } else if (e.call) {
-      who.appendChild(face(shows, e.pre && e.pre.o, info));
-      whose = (shows !== undefined && info[shows] && info[shows].t) || (e.pre && e.pre.o);
+      who.appendChild(face(shows, e.pre && e.pre.o, info, false, false, true));
     }
     var heat = EGE.liveHeat.map(game.entries);
     burn(card, fouled ? 0 : held ? (shows === undefined ? 0 : (heat[game.at - 1] || {})[shows] || 0) : heatOf(e, game.at, heat));
@@ -1190,7 +1181,6 @@ EGE.liveView = (function () {
       (e.more || []).forEach(function (m) { words.appendChild(el('p', 'ege-cast__more', m)); });
     }
     who.appendChild(words);
-    if (whose) { who.appendChild(teamMark(whose, 34)); }
     card.appendChild(who);
     if (state === 'live') {
       /* One bar for the whole snap, the same from "Snap…" through the
@@ -1295,8 +1285,9 @@ EGE.liveView = (function () {
     return impact(e) < MINOR;
   }
 
-  /* A play in the list: the face of whoever it is about, when and where
-     it was snapped, its words, and his team's mark at the bottom right. */
+  /* A play in the list: the face of whoever it is about with his team's
+     mark at its bottom right, when and where it was snapped, and its
+     words. */
   function feedItem(i, info, heat) {
     var e = game.entries[i];
     var item = el('li', 'ege-cast__item' + (e.tag && TAGS[e.tag] ? ' is-' + e.tag : ''));
@@ -1311,7 +1302,6 @@ EGE.liveView = (function () {
       body.appendChild(el('p', 'ege-cast__score', nick(game.row.away) + ' ' + e.post.s[1] + ', ' + nick(game.row.home) + ' ' + e.post.s[0]));
     }
     item.appendChild(body);
-    item.appendChild(teamMark(playTeam(e, info), 24));
     return item;
   }
 
