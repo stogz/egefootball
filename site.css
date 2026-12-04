@@ -12898,12 +12898,13 @@ button.ege-cast__face { margin: 0; padding: 0; border: 0; background: transparen
 button.ege-cast__face:focus-visible { outline: 3px solid var(--fb-accent); outline-offset: 2px; }
 /* On a play, his team's mark at the bottom right of his face, where the
    bets put it (.ege-cast__mugteam), with no shadow (Sam, 2026-12-04).
-   Whoever drew a flag has the hazard sign at the bottom left. */
+   Whoever drew a flag has the hazard sign at the bottom left, no shadow
+   either. */
 .ege-cast__faced { position: relative; display: block; width: max-content; }
 .ege-cast__faceteam { position: absolute; right: -5px; bottom: -3px; width: 45%; height: 45%; pointer-events: none; }
 .ege-cast__faceteam .ege-cast__logo { width: 100%; height: 100%; }
 .ege-cast__hazard { position: absolute; left: -5px; bottom: -3px; width: 45%; pointer-events: none; }
-.ege-cast__hazard svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+.ege-cast__hazard svg { display: block; width: 100%; height: auto; }
 /* Head and a little of the shoulders (Sam, 2026-11-03). */
 .ege-cast__headshot {
   position: relative;
