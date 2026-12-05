@@ -257,7 +257,7 @@ EGE.cardStore = (function () {
     var c = client();
     if (!c || !email) { return Promise.resolve(null); }
 
-    return c.from(PACKS).select('pack_key, cards, opened_at').eq('email', email)
+    return c.from(PACKS).select('pack_key, cards, opened_at, serials').eq('email', email)
       .order('opened_at', { ascending: false }).limit(limit || 20)
       .then(function (res) { return res.error ? null : (res.data || []); })
       .catch(function () { return null; });
@@ -345,8 +345,11 @@ EGE.cardStore = (function () {
     });
   }
 
-  function proposeTrade(toEmail, give, take) {
-    return call('propose_card_trade', { p_to: toEmail, p_give: give, p_take: take || [] },
+  /* `giveSerials`/`takeSerials` in step with the cards: the serial of the
+     copy that goes, or 0 for any copy (the highest-numbered). */
+  function proposeTrade(toEmail, give, take, giveSerials, takeSerials) {
+    return call('propose_card_trade', { p_to: toEmail, p_give: give, p_take: take || [],
+                                        p_give_serials: giveSerials || null, p_take_serials: takeSerials || null },
       function (id) { return { ok: true, id: id }; });
   }
 
@@ -409,7 +412,13 @@ EGE.cardStore = (function () {
       .then(function (res) {
         if (res.error) { return null; }
         var out = {};
-        Object.keys(res.data || {}).forEach(function (email) { out[email.toLowerCase()] = res.data[email] || {}; });
+        var data = res.data || {};
+        Object.keys(data).forEach(function (email) {
+          if (email !== '#serials') { out[email.toLowerCase()] = data[email] || {}; }
+        });
+        /* Each copy's best serial, { email: { card id: serial } }, kept
+           off the list of holders. */
+        Object.defineProperty(out, 'serials', { value: data['#serials'] || {}, enumerable: false });
         return out;
       })
       .catch(function () { return null; });
@@ -447,7 +456,7 @@ EGE.cardStore = (function () {
         if (!d || typeof d !== 'object' || Array.isArray(d)) { return none; }
         return { players: d.players || [], nfl: d.nfl || [], cards: d.cards || {},
                  earned: d.earned || null, photos: d.photos || {}, styles: d.styles || {},
-                 seasons: d.seasons || [], seasonEarned: d.season_earned || null, teams: d.teams || [] };
+                 seasons: d.seasons || [], seasonEarned: d.season_earned || null, teams: d.teams || [], serials: d.serials || {} };
       })
       .catch(function () { return none; });
   }

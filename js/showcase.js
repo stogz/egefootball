@@ -29,6 +29,7 @@ EGE.showcase = (function () {
   var shown = null;                 /* the player on screen */
   var editing = null;               /* the ids being arranged, while editing */
   var ownCards = null;              /* the editor's own collection, once read */
+  var ownSerials = null;            /* and its serials */
   var ownPhotos = null;             /* and their card photos */
   var ownEarned = null;             /* and what their Player and Team Cards have earned */
   var ownSeasons = null;            /* and their Season Cards */
@@ -71,6 +72,12 @@ EGE.showcase = (function () {
 
   /* What showcased_player_cards handed over for the player on screen. */
   function saved() { return (cache[shown.email] || {}).players || {}; }
+
+  /* A showcased card's serials: the editor's own once read, else what
+     showcased_player_cards handed over. */
+  function serialsOf(id) {
+    return (editing && ownSerials && ownSerials[id]) || (saved().serials || {})[id] || null;
+  }
 
   /* The cards a slot's rank is worked out from: the editor's own
      collection once read, else what showcased_player_cards handed over. */
@@ -181,9 +188,9 @@ EGE.showcase = (function () {
     var viewer = EGE.auth.currentPlayer();
     return {
       card: card,
-      face: function () { return EGE.cardsView.cardEl(card, {}); },
+      face: function () { return EGE.cardsView.cardEl(card, { serials: serialsOf(id) }); },
       label: EGE.cardsView.describe(card),
-      open: function () { EGE.cardsView.zoom(card, { tradeWith: viewer && !mine ? shown.email : null }); }
+      open: function () { EGE.cardsView.zoom(card, { tradeWith: viewer && !mine ? shown.email : null, serials: serialsOf(id) }); }
     };
   }
 
@@ -326,6 +333,7 @@ EGE.showcase = (function () {
     editing = savedIds(shown).slice();
     ownLoad = null;
     ownCards = null;
+    ownSerials = null;
     ownPhotos = null;
     ownEarned = null;
     ownSeasons = null;
@@ -355,6 +363,7 @@ EGE.showcase = (function () {
       if (ownLoad === asked) { ownLoad = null; }
       if (!all[0] || !editing || shown !== player) { return false; }
       ownCards = all[0].owned;
+      ownSerials = all[0].serials || {};
       ownPhotos = all[1] || {};
       ownEarned = all[2];
       ownSeasons = all[4] || [];
@@ -433,7 +442,7 @@ EGE.showcase = (function () {
       return card && !isUp(card.id);
     }).sort(EGE.cards.compare).map(function (card) {
       return offer(card.id, function () { return EGE.cardsView.describe(card); }, function () {
-        return EGE.cardsView.cardEl(card, { count: owned[card.id] });
+        return EGE.cardsView.cardEl(card, { count: owned[card.id], serials: (ownSerials || {})[card.id] });
       });
     });
 
