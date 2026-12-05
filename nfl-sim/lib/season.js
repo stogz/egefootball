@@ -128,6 +128,26 @@ function winning(result, td) {
   return result.scoring.slice(td.at).every((s) => s.score[td.side] > s.score[1 - td.side]);
 }
 
+/* The snap a touchdown or a turnover came on, for a card: quarter, clock,
+   down, distance. */
+function snapIn(t) {
+  return typeof t.sq === 'number' ? { q: t.sq, c: t.sc, dn: t.dn, tg: t.tg } : {};
+}
+
+/* The other player on a card: the passer, the receiver, the picker, the
+   man who forced a fumble. Name, position, ESPN id. */
+function whoIn(league, result, id) {
+  if (!id) { return undefined; }
+  const line = result.box[id];
+  const p = league.byId.get(id);
+  const name = (line && line.name) || (p && p.name);
+  if (!name) { return undefined; }
+  const out = { name, pos: (line && line.pos) || (p && p.pos) || '' };
+  if (p && p.espn) { out.espn = String(p.espn); }
+  if (p && p.ege) { out.ege = p.ege; }
+  return out;
+}
+
 /* What the six did in a game, for their season file: the line, the
    touchdowns they scored or threw, what hurt them in it, or what kept them
    out of it. Keyed by slug. */
@@ -142,7 +162,17 @@ function sixIn(league, game, result) {
       const hurt = result.injuries.filter((i) => i.id === p.id)[0];
       if (hurt) { entry.hurt = { what: hurt.what, games: hurt.games }; }
       const tds = (result.tds || []).filter((t) => t.id === p.id || t.qb === p.id);
-      if (tds.length) { entry.tds = tds.map((t) => ({ how: t.how, yards: t.yards, mine: t.id === p.id, winning: winning(result, t) })); }
+      if (tds.length) {
+        entry.tds = tds.map((t) => Object.assign({ how: t.how, yards: t.yards, mine: t.id === p.id, winning: winning(result, t) },
+          snapIn(t), { with: whoIn(league, result, t.id === p.id ? t.qb : t.id) }));
+      }
+      /* The passes he threw that were picked off and the balls he lost, for
+         his turnover cards (Sam, 2026-12-05). */
+      const turns = (result.turns || []).filter((t) => t.id === p.id);
+      if (turns.length) {
+        entry.turns = turns.map((t) => Object.assign({ kind: t.kind, td: Boolean(t.td), yards: t.yards || 0 },
+          snapIn(t), { with: whoIn(league, result, t.by) }));
+      }
       const boosted = (result.boosted || []).filter((b) => b.id === p.id)[0];
       if (boosted) { entry.booster = boosted.multiplier; }
       out[p.ege] = entry;

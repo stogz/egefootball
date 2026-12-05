@@ -2319,8 +2319,25 @@ function capped(g, p) {
 /* A touchdown as the six's season file wants it: who scored, how, from
    where, when, and who threw it. */
 function scoring(g, side, how, p, yards, qb) {
-  g.tds.push({ side, how, id: p.id, yards, qb: qb ? qb.id : undefined, qtr: g.qtr, clock: Math.round(g.clock),
-               before: g.score.slice(), ot: !!g.ot, at: g.scoring.length });
+  g.tds.push(Object.assign({ side, how, id: p.id, yards, qb: qb ? qb.id : undefined, qtr: g.qtr, clock: Math.round(g.clock),
+               before: g.score.slice(), ot: !!g.ot, at: g.scoring.length }, snapOf(g)));
+}
+
+/* Where the snap a play came on was: its quarter, clock, down and distance
+   (Sam's play cards, 2026-12-05). Kept on every snap whether or not the
+   game keeps its plays, and drawing nothing from the dice. */
+function snapOf(g) {
+  const at = g.snapAt;
+  return at ? { sq: at.q, sc: at.c, dn: at.dn, tg: at.tg } : {};
+}
+
+/* A pass picked off or a fumble lost, for the six's turnover cards: who
+   gave it away, who took it (the picker, or the man who forced it), and
+   where the snap was. A pick-six marks itself `td` once it is known. */
+function turned(g, side, kind, p, by) {
+  const t = Object.assign({ side, kind, id: p ? p.id : undefined, by: by ? by.id : undefined }, snapOf(g));
+  g.turns.push(t);
+  return t;
 }
 
 function longest(g, side, p, key, n) {
@@ -2797,6 +2814,7 @@ function snap(g) {
   const mode = kneeling ? 'milk' : modeOf(g);
   runoff(g, mode);
   if (g.clock <= 0) { return; }
+  g.snapAt = { q: g.qtr, c: Math.max(0, Math.round(g.clock)), dn: g.down, tg: g.togo };
   begin(g);
   if (kneeling) { kneel(g); return; }
   const o = g.poss;
@@ -3126,6 +3144,7 @@ function pass(g, mode) {
       /* Fumble after the catch, recovered by the defense. */
       note(g, { fum: who(g, o, target) });
       stat(g, o, target, 'fumLost', 1);
+      turned(g, o, 'fumble', target, null);
       st.fumblesLost += 1;
       g.yl += gain;
       if (g.yl >= 100) { g.yl = 99; }
@@ -3143,11 +3162,14 @@ function pass(g, mode) {
     stat(g, o, qb, 'passInt', 1);
     const picker = rng.pick([[defender, 2.2], [D.s[0], 1], [D.s[1], 1], [D.cb[0], 0.5], [D.cb[1], 0.5], [D.lb[0], 0.25]], (x) => x[1])[0];
     stat(g, d, picker, 'ints', 1);
+    const pick = turned(g, o, 'int', qb, picker);
     const spot = g.yl + Math.max(1, air);
     note(g, { res: 'i', by: who(g, d, picker) });
     afterPlay(g, 7, true);
     if (rng() < 0.075) {
       note(g, { yds: Math.min(100, spot) });
+      pick.td = true;
+      pick.yards = Math.min(100, spot);
       possessionOver(g, false);
       if (g.over) { return; }
       g.poss = d;
@@ -3265,6 +3287,7 @@ function hailMary(g) {
     stat(g, o, qb, 'passInt', 1);
     const picker = rng.pick([[defender, 1.5], [D.s[0], 1], [D.s[1], 1], [D.cb[0], 0.5], [D.cb[1], 0.5]], (y) => y[1])[0];
     stat(g, d, picker, 'ints', 1);
+    turned(g, o, 'int', qb, picker);
     note(g, { res: 'i', by: who(g, d, picker) });
     if (depth < 0.7) {
       note(g, { tb: true });
@@ -3311,6 +3334,7 @@ function sack(g, blitz) {
     note(g, { fum: who(g, o, O.qb), ff: who(g, d, sacker) });
     stat(g, o, O.qb, 'fumLost', 1);
     stat(g, d, sacker, 'ff', 1);
+    turned(g, o, 'fumble', O.qb, sacker);
     st.fumblesLost += 1;
     g.yl = Math.max(1, g.yl - loss);
     turnover(g, 100 - g.yl);
@@ -3484,6 +3508,7 @@ function run(g, mode) {
   if (rng() < 0.0068) {
     note(g, { fum: who(g, o, carrier) });
     stat(g, o, carrier, 'fumLost', 1);
+    turned(g, o, 'fumble', carrier, null);
     st.fumblesLost += 1;
     g.yl = clamp(g.yl + gain, 1, 99);
     g.clockRunning = false;
@@ -3557,6 +3582,7 @@ function playGame(home, away, rng, opts) {
     box: {},
     scoring: [],
     tds: [],
+    turns: [],
     injuries: [],
     kicks: [],
     over: false,
@@ -3599,6 +3625,7 @@ function playGame(home, away, rng, opts) {
     box: g.box,
     scoring: g.scoring,
     tds: g.tds,
+    turns: g.turns,
     kicks: g.kicks,
     injuries: g.injuries,
     plays: g.plays || undefined,
@@ -7255,6 +7282,26 @@ function winning(result, td) {
   return result.scoring.slice(td.at).every((s) => s.score[td.side] > s.score[1 - td.side]);
 }
 
+/* The snap a touchdown or a turnover came on, for a card: quarter, clock,
+   down, distance. */
+function snapIn(t) {
+  return typeof t.sq === 'number' ? { q: t.sq, c: t.sc, dn: t.dn, tg: t.tg } : {};
+}
+
+/* The other player on a card: the passer, the receiver, the picker, the
+   man who forced a fumble. Name, position, ESPN id. */
+function whoIn(league, result, id) {
+  if (!id) { return undefined; }
+  const line = result.box[id];
+  const p = league.byId.get(id);
+  const name = (line && line.name) || (p && p.name);
+  if (!name) { return undefined; }
+  const out = { name, pos: (line && line.pos) || (p && p.pos) || '' };
+  if (p && p.espn) { out.espn = String(p.espn); }
+  if (p && p.ege) { out.ege = p.ege; }
+  return out;
+}
+
 /* What the six did in a game, for their season file: the line, the
    touchdowns they scored or threw, what hurt them in it, or what kept them
    out of it. Keyed by slug. */
@@ -7269,7 +7316,17 @@ function sixIn(league, game, result) {
       const hurt = result.injuries.filter((i) => i.id === p.id)[0];
       if (hurt) { entry.hurt = { what: hurt.what, games: hurt.games }; }
       const tds = (result.tds || []).filter((t) => t.id === p.id || t.qb === p.id);
-      if (tds.length) { entry.tds = tds.map((t) => ({ how: t.how, yards: t.yards, mine: t.id === p.id, winning: winning(result, t) })); }
+      if (tds.length) {
+        entry.tds = tds.map((t) => Object.assign({ how: t.how, yards: t.yards, mine: t.id === p.id, winning: winning(result, t) },
+          snapIn(t), { with: whoIn(league, result, t.id === p.id ? t.qb : t.id) }));
+      }
+      /* The passes he threw that were picked off and the balls he lost, for
+         his turnover cards (Sam, 2026-12-05). */
+      const turns = (result.turns || []).filter((t) => t.id === p.id);
+      if (turns.length) {
+        entry.turns = turns.map((t) => Object.assign({ kind: t.kind, td: Boolean(t.td), yards: t.yards || 0 },
+          snapIn(t), { with: whoIn(league, result, t.by) }));
+      }
       const boosted = (result.boosted || []).filter((b) => b.id === p.id)[0];
       if (boosted) { entry.booster = boosted.multiplier; }
       out[p.ege] = entry;
@@ -7752,9 +7809,36 @@ function statsFrom(position, line) {
   };
 }
 
-function bigPlays(tds) {
-  return (tds || []).map((t) => t.yards + ' yard ' + (t.winning ? 'game-winning ' : '') +
-    (!t.mine ? 'passing' : t.how === 'pass' ? 'receiving' : 'rushing') + ' touchdown');
+/* A big play's words, with what its card needs riding after them in
+   brackets (Sam's play cards, 2026-12-05): the other player on it (w name,
+   p position, e ESPN id) and the snap (q quarter, c clock, d down, t
+   distance). '13 yard receiving touchdown [w=Trevor Lawrence|p=QB|e=4360310|q=1|c=3:41|d=3|t=8]'.
+   The Discord post and anything else that prints the words leaves the
+   brackets off (EGE.cards.playWords). */
+function playTag(t) {
+  const parts = [];
+  const w = t.with;
+  if (w && w.name) {
+    parts.push('w=' + w.name);
+    if (w.pos) { parts.push('p=' + w.pos); }
+    if (w.espn) { parts.push('e=' + w.espn); }
+  }
+  if (typeof t.q === 'number') {
+    const clock = Math.floor(t.c / 60) + ':' + String(t.c % 60).padStart(2, '0');
+    parts.push('q=' + t.q, 'c=' + clock);
+    if (t.dn) { parts.push('d=' + t.dn, 't=' + t.tg); }
+  }
+  return parts.length ? ' [' + parts.join('|').replace(/[\[\]]/g, '') + ']' : '';
+}
+
+function bigPlays(tds, turns) {
+  const scores = (tds || []).map((t) => t.yards + ' yard ' + (t.winning ? 'game-winning ' : '') +
+    (!t.mine ? 'passing' : t.how === 'pass' ? 'receiving' : 'rushing') + ' touchdown' + playTag(t));
+  /* His turnovers after his scores, so the cards already made from a
+     game keep their places. */
+  const lost = (turns || []).map((t) => (t.kind === 'fumble' ? 'fumble lost'
+    : t.td ? t.yards + ' yard pick-six thrown' : 'interception thrown') + playTag(t));
+  return scores.concat(lost);
 }
 
 const ROUND_NAMES = { 'Wild Card': 'Wild Card', Divisional: 'Divisional Round', 'Conference Championship': 'Championship' };
@@ -7784,7 +7868,7 @@ function sixEdits(log, season, from) {
         week: g.week, opponent: TEAMS[opp].name, home: home && !g.neutral,
         result: { teamScore: ours, opponentScore: theirs }, overtime: Boolean(g.ot),
         stats: statsFrom(site.positionFor(player, season), e.out ? null : e.line),
-        bigPlays: e.out ? [] : bigPlays(e.tds)
+        bigPlays: e.out ? [] : bigPlays(e.tds, e.turns)
       };
       if (e.out) {
         edit.injured = true;

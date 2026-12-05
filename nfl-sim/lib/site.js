@@ -118,9 +118,36 @@ function statsFrom(position, line) {
   };
 }
 
-function bigPlays(tds) {
-  return (tds || []).map((t) => t.yards + ' yard ' + (t.winning ? 'game-winning ' : '') +
-    (!t.mine ? 'passing' : t.how === 'pass' ? 'receiving' : 'rushing') + ' touchdown');
+/* A big play's words, with what its card needs riding after them in
+   brackets (Sam's play cards, 2026-12-05): the other player on it (w name,
+   p position, e ESPN id) and the snap (q quarter, c clock, d down, t
+   distance). '13 yard receiving touchdown [w=Trevor Lawrence|p=QB|e=4360310|q=1|c=3:41|d=3|t=8]'.
+   The Discord post and anything else that prints the words leaves the
+   brackets off (EGE.cards.playWords). */
+function playTag(t) {
+  const parts = [];
+  const w = t.with;
+  if (w && w.name) {
+    parts.push('w=' + w.name);
+    if (w.pos) { parts.push('p=' + w.pos); }
+    if (w.espn) { parts.push('e=' + w.espn); }
+  }
+  if (typeof t.q === 'number') {
+    const clock = Math.floor(t.c / 60) + ':' + String(t.c % 60).padStart(2, '0');
+    parts.push('q=' + t.q, 'c=' + clock);
+    if (t.dn) { parts.push('d=' + t.dn, 't=' + t.tg); }
+  }
+  return parts.length ? ' [' + parts.join('|').replace(/[\[\]]/g, '') + ']' : '';
+}
+
+function bigPlays(tds, turns) {
+  const scores = (tds || []).map((t) => t.yards + ' yard ' + (t.winning ? 'game-winning ' : '') +
+    (!t.mine ? 'passing' : t.how === 'pass' ? 'receiving' : 'rushing') + ' touchdown' + playTag(t));
+  /* His turnovers after his scores, so the cards already made from a
+     game keep their places. */
+  const lost = (turns || []).map((t) => (t.kind === 'fumble' ? 'fumble lost'
+    : t.td ? t.yards + ' yard pick-six thrown' : 'interception thrown') + playTag(t));
+  return scores.concat(lost);
 }
 
 const ROUND_NAMES = { 'Wild Card': 'Wild Card', Divisional: 'Divisional Round', 'Conference Championship': 'Championship' };
@@ -150,7 +177,7 @@ function sixEdits(log, season, from) {
         week: g.week, opponent: TEAMS[opp].name, home: home && !g.neutral,
         result: { teamScore: ours, opponentScore: theirs }, overtime: Boolean(g.ot),
         stats: statsFrom(site.positionFor(player, season), e.out ? null : e.line),
-        bigPlays: e.out ? [] : bigPlays(e.tds)
+        bigPlays: e.out ? [] : bigPlays(e.tds, e.turns)
       };
       if (e.out) {
         edit.injured = true;
