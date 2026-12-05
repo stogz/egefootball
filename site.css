@@ -14870,14 +14870,14 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
    phone the card comes first and the rest under it. */
 .ege-rip__stage.ege-rip__stage--detail { width: min(820px, 100%); align-items: stretch; gap: 14px; }
 .ege-rip__stage--detail .ege-rip__title { font-size: clamp(1.375rem, 3.4vw, 2rem); }
-.ege-detail {
+.ege-carddetail {
   display: grid;
   grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
   gap: 32px;
   align-items: stretch;
 }
-.ege-detail .ege-detail__card { width: 100%; }
-.ege-detail__side {
+.ege-carddetail .ege-carddetail__card { width: 100%; }
+.ege-carddetail__side {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto 1fr auto auto auto;
@@ -14885,7 +14885,7 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
   min-width: 0;
   color: #fff;
 }
-.ege-detail__facts {
+.ege-carddetail__facts {
   grid-column: 1 / -1;
   grid-row: 1;
   display: flex;
@@ -14893,7 +14893,7 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
   gap: 20px;
   margin: 0;
 }
-.ege-detail__fact dt {
+.ege-carddetail__fact dt {
   margin-bottom: 4px;
   font-size: .75rem;
   font-weight: 800;
@@ -14901,7 +14901,7 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
   text-transform: uppercase;
   color: #fff;
 }
-.ege-detail__fact dd {
+.ege-carddetail__fact dd {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 700;
@@ -14909,12 +14909,12 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
   color: #fff;
   overflow-wrap: anywhere;
 }
-.ege-detail__line,
-.ege-detail__line .ege-zoom__go { color: #fff; }
+.ege-carddetail__line,
+.ege-carddetail__line .ege-zoom__go { color: #fff; }
 
 /* The event's own sticker, the card's, drawn big: a box of its own the
    sticker's sizes are worked out from, as they are from a card. */
-.ege-detail__sticker {
+.ege-carddetail__sticker {
   grid-column: 2;
   grid-row: 2;
   align-self: end;
@@ -14924,15 +14924,15 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
   margin-bottom: 8px;
   container-type: inline-size;
 }
-.ege-detail__sticker > .ege-tcard__sticker {
+.ege-carddetail__sticker > .ege-tcard__sticker {
   --sticker-size: 100cqw;
   position: absolute;
   top: 0;
   right: 0;
 }
 
-.ege-detail__actions { grid-column: 1 / -1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.ege-detail__btn {
+.ege-carddetail__actions { grid-column: 1 / -1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.ege-carddetail__btn {
   display: inline-grid;
   place-items: center;
   width: 52px;
@@ -14944,33 +14944,33 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
   cursor: pointer;
   transition: background-color .12s ease, border-color .12s ease, color .12s ease;
 }
-.ege-detail__btn > .ege-i,
-.ege-detail__btn > .ege-iconbtn__icon { width: 24px; height: 24px; }
-.ege-detail__btn[hidden] { display: none; }
-.ege-detail__btn.is-on { background: #fff; color: var(--fb-ink); }
+.ege-carddetail__btn > .ege-i,
+.ege-carddetail__btn > .ege-iconbtn__icon { width: 24px; height: 24px; }
+.ege-carddetail__btn[hidden] { display: none; }
+.ege-carddetail__btn.is-on { background: #fff; color: var(--fb-ink); }
 @media (hover: hover) {
-  .ege-detail__btn:hover:not(:disabled) { background: #fff; color: var(--fb-ink); }
+  .ege-carddetail__btn:hover:not(:disabled) { background: #fff; color: var(--fb-ink); }
 }
 /* Quick sell once armed: red, and a second tap sells. */
-.ege-detail__btn.is-armed,
-.ege-detail__btn.is-armed:hover:not(:disabled) { background: #d5392b; border-color: #d5392b; color: #fff; }
-.ege-detail__btn:disabled { opacity: .35; cursor: not-allowed; }
+.ege-carddetail__btn.is-armed,
+.ege-carddetail__btn.is-armed:hover:not(:disabled) { background: #d5392b; border-color: #d5392b; color: #fff; }
+.ege-carddetail__btn:disabled { opacity: .35; cursor: not-allowed; }
 
-.ege-detail__more { grid-column: 1 / -1; grid-row: 4; justify-content: flex-start; margin-top: 12px; }
-.ege-detail__more:empty { display: none; }
-.ege-detail__status { grid-column: 1 / -1; grid-row: 5; margin: 12px 0 0; font-size: .875rem; font-weight: 700; color: #fff; }
-.ege-detail__status:empty { display: none; }
-.ege-detail__status .ege-price { margin-left: 2px; }
+.ege-carddetail__more { grid-column: 1 / -1; grid-row: 4; justify-content: flex-start; margin-top: 12px; }
+.ege-carddetail__more:empty { display: none; }
+.ege-carddetail__status { grid-column: 1 / -1; grid-row: 5; margin: 12px 0 0; font-size: .875rem; font-weight: 700; color: #fff; }
+.ege-carddetail__status:empty { display: none; }
+.ege-carddetail__status .ege-price { margin-left: 2px; }
 
 @media (max-width: 640px) {
-  .ege-detail { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .ege-detail .ege-detail__card { width: min(300px, 84%); justify-self: center; }
-  .ege-detail__fact dd { font-size: 1rem; }
+  .ege-carddetail { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .ege-carddetail .ege-carddetail__card { width: min(300px, 84%); justify-self: center; }
+  .ege-carddetail__fact dd { font-size: 1rem; }
   /* The sticker beside the facts rather than under them. */
-  .ege-detail__side:has(.ege-detail__sticker) .ege-detail__facts { grid-column: 1; }
-  .ege-detail__facts { gap: 14px; }
-  .ege-detail__sticker { grid-row: 1; align-self: center; width: 88px; margin: 0; }
-  .ege-detail__actions { margin-top: 18px; }
+  .ege-carddetail__side:has(.ege-carddetail__sticker) .ege-carddetail__facts { grid-column: 1; }
+  .ege-carddetail__facts { gap: 14px; }
+  .ege-carddetail__sticker { grid-row: 1; align-self: center; width: 88px; margin: 0; }
+  .ege-carddetail__actions { margin-top: 18px; }
 }
 
 /* Add to showcase from a card's details: every spot is a button that

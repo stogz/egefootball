@@ -2127,16 +2127,16 @@ EGE.cardsView = (function () {
      the row. */
   function detail(card, opts) {
     var stage = openOverlay(card.player.name, 'ege-rip__stage--zoom ege-rip__stage--detail');
-    var body = el('div', 'ege-detail');
-    var holder = el('div', 'ege-zoom__card ege-detail__card');
+    var body = el('div', 'ege-carddetail');
+    var holder = el('div', 'ege-zoom__card ege-carddetail__card');
     holder.appendChild(cardEl(card, { serials: opts.serials }));
     body.appendChild(holder);
     tiltCard(holder);
 
-    var side = el('div', 'ege-detail__side');
-    var facts = el('dl', 'ege-detail__facts');
+    var side = el('div', 'ege-carddetail__side');
+    var facts = el('dl', 'ege-carddetail__facts');
     function fact(label, value) {
-      var row = el('div', 'ege-detail__fact');
+      var row = el('div', 'ege-carddetail__fact');
       row.appendChild(el('dt', null, label));
       var dd = el('dd');
       if (typeof value === 'string') { dd.textContent = value; } else { dd.appendChild(value); }
@@ -2156,7 +2156,7 @@ EGE.cardsView = (function () {
 
     var ev = eventOfCard(card);
     if (ev) {
-      var sticker = el('div', 'ege-detail__sticker');
+      var sticker = el('div', 'ege-carddetail__sticker');
       sticker.setAttribute('role', 'img');
       sticker.setAttribute('aria-label', ev.name);
       sticker.title = ev.name;
@@ -2164,9 +2164,9 @@ EGE.cardsView = (function () {
       side.appendChild(sticker);
     }
 
-    var actions = el('div', 'ege-detail__actions');
-    var more = el('div', 'ege-rip__actions ege-detail__more');
-    var status = el('p', 'ege-detail__status');
+    var actions = el('div', 'ege-carddetail__actions');
+    var more = el('div', 'ege-rip__actions ege-carddetail__more');
+    var status = el('p', 'ege-carddetail__status');
     status.setAttribute('role', 'status');
     var mine = Boolean(opts.sell) && opts.owned > 0;
     var merge = null;
@@ -2219,7 +2219,7 @@ EGE.cardsView = (function () {
      (Share wears Sam's own, as it does under every card), named by its
      title and aria-label. */
   function squareButton(icon, hint) {
-    var b = el('button', 'ege-detail__btn ege-detail__btn--' + icon);
+    var b = el('button', 'ege-carddetail__btn ege-carddetail__btn--' + icon);
     b.type = 'button';
     if (icon === 'share') {
       b.appendChild(el('span', 'ege-iconbtn__icon ege-iconbtn__icon--share'));
@@ -2235,7 +2235,7 @@ EGE.cardsView = (function () {
      player's page is the way to its team: the player's page, on this
      card's season, at this game in the log. */
   function gameLink(card, text) {
-    var link = el('a', 'ege-zoom__line ege-detail__line');
+    var link = el('a', 'ege-zoom__line ege-carddetail__line');
     link.href = '#' + card.slug;
     link.title = 'Open ' + card.player.first + '\u2019s game log at this game';
     link.appendChild(el('span', 'ege-zoom__linetext', text));
@@ -2602,7 +2602,7 @@ EGE.cardsView = (function () {
         if (!left) {
           /* Nothing left to sell, list or put up: only Share stays. */
           Array.prototype.forEach.call(button.parentNode.querySelectorAll(
-            '.ege-detail__btn--sell, .ege-detail__btn--auction, .ege-detail__btn--add'), function (b) { b.hidden = true; });
+            '.ege-carddetail__btn--sell, .ege-carddetail__btn--auction, .ege-carddetail__btn--add'), function (b) { b.hidden = true; });
           parts.holder.classList.add('is-sold');
         }
         if (EGE.showcase) { EGE.showcase.forget(); }
