@@ -845,9 +845,10 @@ EGE.cards = (function () {
     return { big: String(play.yards), small: '-YD ' + (play.touchdown ? 'TD ' : '') + (KIND_WORD[play.kind] || '') };
   }
 
-  /* Who threw the six's college catches, and Paxon's at Bloomington, where
+  /* Who threw the six's high school and college catches, where
      the season file doesn't say (Sam, 2026-12-05). A slug is one of the
-     six, on his own headshot; `college` picks ESPN's college headshot. */
+     six, on his own headshot; `college` picks ESPN's college headshot; a
+     high school QB with no `espn` gets the grey stand-in. */
   var MAYE = { name: 'Drake Maye', espn: '4431452', college: true };
   var SLOVIS = { name: 'Kedon Slovis', espn: '4428512', college: true };
   var CALEB = { name: 'Caleb Williams', espn: '4431611', college: true };
@@ -857,9 +858,12 @@ EGE.cards = (function () {
                      2020: { name: 'Trey Lance', espn: '4383351', college: false },
                      2021: { name: 'Quincy Patterson', espn: '4361959', college: true },
                      2022: MAYE, 2023: MAYE },
-    'cooper-clark': { 2020: SLOVIS, 2021: SLOVIS, 2022: CALEB, 2023: CALEB },
-    'sam-stogsdill': { 2020: { slug: 'jaykeb-stewart' }, 2021: { slug: 'jaykeb-stewart' }, 2022: { slug: 'jaykeb-stewart' } },
-    'andrew-parr': { 2020: BRYCE, 2021: BRYCE, 2022: BRYCE }
+    'cooper-clark': { 2018: { name: 'Isaiah Ramos' }, 2019: { name: 'Aidan Sayin' },
+                      2020: SLOVIS, 2021: SLOVIS, 2022: CALEB, 2023: CALEB },
+    'sam-stogsdill': { 2018: { name: 'Matt Bushue' }, 2019: { name: 'Justin Potts' },
+                       2020: { slug: 'jaykeb-stewart' }, 2021: { slug: 'jaykeb-stewart' }, 2022: { slug: 'jaykeb-stewart' } },
+    'andrew-parr': { 2018: { name: 'Mateo Sudipo' }, 2019: { name: 'Mateo Sudipo' },
+                     2020: BRYCE, 2021: BRYCE, 2022: BRYCE }
   };
 
   function catchQb(slug, season) {
