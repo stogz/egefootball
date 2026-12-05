@@ -8437,6 +8437,247 @@ html.ege-noscroll body { overflow: hidden; }
 @keyframes ege-holo2-hue { to { filter: hue-rotate(360deg); } }
 @keyframes ege-holo2-turn { to { rotate: 360deg; } }
 
+/* --- Sam's card look (2026-12-05) ------------------------------------------
+
+   Every play and performance card (cardFace in js/cards-view.js): the
+   rarity and the score along the top on the rarity's colour fading into the
+   face, the picture with its strip under it, the players in circles of
+   their team's colour, the teams' marks with the snap or the final, and
+   the serials and the week along the foot. Holo and Holo II keep their
+   frames, faces and pictures from above; only the new parts are dressed
+   here. */
+
+.ege-tcard--v2 .ege-tcard__face {
+  padding: 2.4cqw 3.4cqw 2cqw;
+  gap: 2.2cqw;
+  color: var(--fb-ink);
+}
+.ege-tcard--v2 .ege-tcard__face::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--rarity) 0%, rgba(255, 255, 255, 0) 50%);
+}
+.ege-tcard--v2 .ege-tcard__face > * { position: relative; }
+
+.ege-tcard__hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+.ege-tcard__rar {
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+  font-size: 5.4cqw;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ege-tcard__gem,
+.ege-tcard__ball { display: inline-grid; }
+.ege-tcard__gem svg { width: 4.6cqw; height: 4.6cqw; }
+.ege-tcard__gemline { fill: var(--rarity); stroke: var(--fb-ink); }
+.ege-tcard__pts { display: flex; align-items: center; gap: 1.4cqw; }
+.ege-tcard__pts b {
+  font-family: var(--fb-font-display);
+  font-weight: 400;
+  font-size: 8.6cqw;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ege-tcard__ball svg { width: 7cqw; height: 7cqw; transform: rotate(-30deg); }
+.ege-tcard__laces { stroke: var(--fb-cream); }
+
+.ege-tcard__shot { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.ege-tcard--v2 .ege-tcard__art { border: .8cqw solid var(--fb-ink); }
+.ege-tcard--v2 .ege-tcard__photo { object-position: center 22%; }
+.ege-tcard__banner,
+.ege-tcard__stats {
+  background: var(--fb-ink);
+  color: var(--fb-cream);
+  border: .8cqw solid var(--fb-ink);
+  border-top: 0;
+}
+.ege-tcard__banner {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2cqw;
+  padding: 1cqw 3cqw 1.4cqw;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ege-tcard__banner b,
+.ege-tcard__stat b {
+  font-family: var(--fb-font-display);
+  font-weight: 400;
+  line-height: .95;
+  color: var(--rarity);
+  font-variant-numeric: tabular-nums;
+}
+.ege-tcard__banner b { font-size: 11cqw; }
+.ege-tcard__banner span { font-size: 6.4cqw; font-weight: 800; letter-spacing: .08em; }
+.ege-tcard__banner span.is-apart { margin-left: 1.2cqw; }
+.ege-tcard__stats { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4.2cqw 0 4.4cqw; }
+.ege-tcard__stat { display: flex; flex-direction: column; align-items: center; gap: .6cqw; min-width: 0; }
+.ege-tcard__stat + .ege-tcard__stat { border-left: .4cqw solid rgba(251, 244, 230, .28); }
+.ege-tcard__stat b { font-size: 11cqw; }
+.ege-tcard__stat span { font-size: 4cqw; font-weight: 800; letter-spacing: .1em; }
+
+.ege-tcard__rows { display: flex; flex-direction: column; gap: 1.6cqw; }
+.ege-tcard__who,
+.ege-tcard__game,
+.ege-tcard__final { display: flex; align-items: center; gap: 2.4cqw; min-height: 10.4cqw; }
+.ege-tcard__dot {
+  position: relative;
+  flex: none;
+  width: 10.4cqw;
+  height: 10.4cqw;
+  border-radius: 50% !important;
+  overflow: hidden;
+  background: rgba(96, 88, 74, .35);
+}
+.ege-tcard__dot img {
+  position: absolute;
+  left: 50%;
+  top: 4%;
+  height: 96%;
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+}
+.ege-tcard__nm {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 5.6cqw;
+  font-weight: 800;
+}
+.ege-tcard__pos {
+  margin-left: 1.6cqw;
+  font-size: 4.4cqw;
+  font-weight: 800;
+  letter-spacing: .06em;
+  color: #8b8577;
+}
+.ege-tcard__mark {
+  flex: none;
+  width: 10.4cqw;
+  height: 10.4cqw;
+  display: grid;
+  place-items: center;
+}
+.ege-tcard__mark img { width: 82%; height: 68%; object-fit: contain; }
+.ege-tcard__mark--name {
+  flex: 0 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: 15cqw;
+  display: block;
+  line-height: 10.4cqw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 4cqw;
+  font-weight: 800;
+}
+.ege-tcard__game .ege-tcard__mark--name { max-width: 40cqw; }
+.ege-tcard__vs { font-size: 4.2cqw; font-weight: 800; color: var(--fb-muted); margin: 0 -.6cqw; }
+.ege-tcard__sit {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  gap: 1.8cqw;
+  font-size: 4.8cqw;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ege-tcard__sit .is-late { color: #d81f26; }
+.ege-tcard__final { gap: 2cqw; font-size: 5.6cqw; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ege-tcard__dash { color: var(--fb-ink); }
+.ege-tcard__tally { flex: none; }
+.ege-tcard__fin { flex: none; margin-left: auto; font-size: 4.8cqw; letter-spacing: .08em; white-space: nowrap; }
+.ege-tcard__wl { margin-left: 1.6cqw; font-weight: 900; }
+.ege-tcard__wl.is-w { color: #2f9a44; }
+.ege-tcard__wl.is-l { color: #d81f26; }
+
+.ege-tcard__base {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2cqw;
+  padding-top: 1.6cqw;
+  border-top: .5cqw solid rgba(29, 36, 22, .18);
+  font-size: 4.4cqw;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ege-tcard__serials { display: inline-flex; align-items: center; gap: 1.4cqw; font-variant-numeric: tabular-nums; }
+.ege-tcard__more {
+  display: inline-grid;
+  place-items: center;
+  width: 6.4cqw;
+  height: 6.4cqw;
+  margin: -1.2cqw 0;
+  border-radius: 50% !important;
+  background: linear-gradient(100deg, #ff4fc0 0%, #ffa94d 16%, #fff060 32%, #5dff9b 48%, #45dcff 64%, #7f86ff 80%, #e45cff 92%, #ff4fc0 100%);
+  background-size: 200% 100%;
+  color: var(--fb-ink);
+  font-size: 3.1cqw;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+
+/* Holo: the face's rainbow and the picture's rays come from the holo's own
+   rules above; the strip's numbers are printed in its foil. */
+.ege-tcard--v2.ege-tcard--holo .ege-tcard__banner b,
+.ege-tcard--v2.ege-tcard--holo .ege-tcard__stat b {
+  background: var(--holo-bright);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.ege-tcard--v2.ege-tcard--holo .ege-tcard__pos { color: #6b6478; }
+.ege-tcard--v2.ege-tcard--holo .ege-tcard__base { border-top-color: rgba(29, 36, 22, .28); }
+
+/* Holo II: the night face, white type, the rainbow line over the foot. */
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__face { color: #fff; }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__face::before {
+  background: linear-gradient(to bottom, var(--rarity) 0%, rgba(13, 10, 28, 0) 50%);
+}
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__hdr { text-shadow: 0 .3cqw .8cqw rgba(0, 0, 0, .35); }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__gemline { stroke: #fff; }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__laces { stroke: var(--holo2-night); }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__art .ege-tcard__photo { position: absolute; z-index: 1; }
+.ege-tcard--v2.ege-tcard--holo2 :is(.ege-tcard__banner, .ege-tcard__stats) { background: var(--holo2-night); }
+.ege-tcard--v2.ege-tcard--holo2 :is(.ege-tcard__banner b, .ege-tcard__stat b) { background: var(--holo2-band); background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__pos { color: #a9a2cc; }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__vs { color: #b8b1da; }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__dash { color: #fff; }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__sit .is-late,
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__wl.is-l { color: #ff5a5f; }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__wl.is-w { color: #5dff9b; }
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__mark img {
+  filter: drop-shadow(0 0 .4cqw rgba(255, 255, 255, .95)) drop-shadow(0 0 1.2cqw rgba(255, 255, 255, .45));
+}
+.ege-tcard--v2.ege-tcard--holo2 .ege-tcard__base { border-top: .5cqw solid; border-image: var(--holo2-band) 1; }
+
+/* Up close and in a pack the holo's strip numbers drift like its other
+   foil. */
+:is(.ege-rip__stage--pack, .ege-rip__stage--zoom) .ege-tcard--v2.ege-tcard--holo :is(.ege-tcard__banner b, .ege-tcard__stat b) {
+  animation: ege-holo-text 4s linear infinite;
+}
+
 /* --- the Gold Rush ---------------------------------------------------------
 
    A Gold Rush card is the card again with a GOLD RUSH sticker on it, top

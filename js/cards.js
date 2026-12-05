@@ -97,9 +97,11 @@ EGE.cardStore = (function () {
     return check.then(function (got) {
       var sig = got[0] && got[0].cards;
       var kept = got[1];
-      if (sig && kept && kept.sig === sig && kept.owned && kept.first) { return { owned: kept.owned, first: kept.first }; }
+      if (sig && kept && kept.sig === sig && kept.owned && kept.first && kept.serials) {
+        return { owned: kept.owned, first: kept.first, serials: kept.serials };
+      }
       return readCollection(c, email).then(function (value) {
-        if (value && sig) { store.set(key, { sig: sig, owned: value.owned, first: value.first }); }
+        if (value && sig) { store.set(key, { sig: sig, owned: value.owned, first: value.first, serials: value.serials }); }
         return value;
       });
     }).catch(function () { return null; });
@@ -107,21 +109,39 @@ EGE.cardStore = (function () {
 
   function readCollection(c, email) {
     return allRows(function () {
-      return c.from(CARDS).select('card_id, quantity, first_pulled_at', { count: 'exact' }).eq('email', email);
+      return c.from(CARDS).select('card_id, quantity, first_pulled_at, serials', { count: 'exact' }).eq('email', email);
     }, ['card_id'])
       .then(function (res) {
         if (res.error) { return null; }
         var owned = {};
         var first = {};
+        var serials = {};
         (res.data || []).forEach(function (row) {
           if (row.quantity > 0) {
             owned[row.card_id] = row.quantity;
             first[row.card_id] = row.first_pulled_at;
+            if (row.serials && row.serials.length) { serials[row.card_id] = row.serials; }
           }
         });
-        return { owned: owned, first: first };
+        return { owned: owned, first: first, serials: serials };
       })
       .catch(function () { return null; });
+  }
+
+  /* The serial numbers on a few of this player's cards, as { card_id:
+     [numbers] } (a pack just opened). Empty when they could not be read. */
+  function serialsFor(email, ids) {
+    var c = client();
+    if (!c || !email || !ids || !ids.length) { return Promise.resolve({}); }
+    return c.from(CARDS).select('card_id, serials').eq('email', email).in('card_id', ids)
+      .then(function (res) {
+        var out = {};
+        (res.error ? [] : res.data || []).forEach(function (row) {
+          if (row.serials && row.serials.length) { out[row.card_id] = row.serials; }
+        });
+        return out;
+      })
+      .catch(function () { return {}; });
   }
 
   /* Who has a card and how many: [{ email, quantity }]. Any signed-in
@@ -1170,6 +1190,7 @@ EGE.cardStore = (function () {
 
   return {
     collectionFor: collectionFor,
+    serialsFor: serialsFor,
     ownersOf: ownersOf,
     claimsFor: claimsFor,
     openPack: openPack,

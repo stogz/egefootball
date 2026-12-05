@@ -2410,6 +2410,218 @@ create policy "card listings readable by players"
   on public.card_listings for select to authenticated
   using (true);
 
+-- ===========================================================================
+-- Serials (Sam, 2026-12-05): every copy of a card has a number, given out
+-- in pull order -- the first copy of a card anybody pulls is #1, the next
+-- #2. A holo is three copies, so it carries their three numbers; a Holo II
+-- carries nine. Numbers belong to the plain card (`base`), holo or not.
+--
+-- player_cards.serials holds a row's numbers, lowest first: quantity x 1, 3
+-- or 9. The trigger below keeps it right whatever moves the quantity:
+-- copies going out put their numbers (the highest first) in
+-- card_serial_pool under this transaction; copies coming in take numbers
+-- this same transaction put back first (a trade hands over the number, a
+-- merge carries the three into the holo), and only then new ones from
+-- card_serial_last. A copy that goes for good (quick sell) takes its
+-- number with it.
+-- ===========================================================================
+
+alter table public.player_cards add column if not exists serials integer[] not null default '{}';
+
+create table if not exists public.card_serial_last (
+  base_id text    primary key,
+  last    integer not null default 0
+);
+create table if not exists public.card_serial_pool (
+  tx      bigint      not null,
+  base_id text        not null,
+  serial  integer     not null,
+  at      timestamptz not null default now()
+);
+create index if not exists card_serial_pool_idx on public.card_serial_pool (tx, base_id);
+
+alter table public.card_serial_last enable row level security;
+alter table public.card_serial_pool enable row level security;
+
+create or replace function public.serial_base(p_id text)
+returns text
+language sql
+immutable
+as $$
+  select regexp_replace(p_id, ':holo2?$', '');
+$$;
+
+-- Numbers on one copy: 1, a holo 3, a Holo II 9.
+create or replace function public.serials_per_copy(p_id text)
+returns integer
+language sql
+immutable
+as $$
+  select case when p_id ~ ':holo2$' then 9 when p_id ~ ':holo$' then 3 else 1 end;
+$$;
+
+-- `p_count` numbers for `p_base`: this transaction's put-back ones first
+-- (lowest first), then new ones.
+create or replace function public.take_serials(p_base text, p_count integer)
+returns integer[]
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_tx   bigint := txid_current();
+  v_got  integer[];
+  v_last integer;
+  v_need integer;
+begin
+  if coalesce(p_count, 0) <= 0 then
+    return '{}';
+  end if;
+  with picked as (
+    select ctid from public.card_serial_pool
+     where tx = v_tx and base_id = p_base
+     order by serial
+     limit p_count
+  ), gone as (
+    delete from public.card_serial_pool p using picked
+     where p.ctid = picked.ctid
+    returning p.serial
+  )
+  select coalesce(array_agg(serial order by serial), '{}') into v_got from gone;
+
+  v_need := p_count - cardinality(v_got);
+  if v_need > 0 then
+    insert into public.card_serial_last as l (base_id, last)
+    values (p_base, v_need)
+    on conflict (base_id) do update set last = l.last + v_need
+    returning last into v_last;
+    v_got := v_got || array(select generate_series(v_last - v_need + 1, v_last));
+  end if;
+  return v_got;
+end;
+$$;
+
+-- Numbers going out, into this transaction's pool.
+create or replace function public.put_serials(p_base text, p_serials integer[])
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.card_serial_pool (tx, base_id, serial)
+  select txid_current(), p_base, s from unnest(coalesce(p_serials, '{}')) as s;
+$$;
+
+create or replace function public.player_cards_serials()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_base text;
+  v_per  integer;
+  v_want integer;
+  v_have integer[];
+begin
+  if tg_op = 'DELETE' then
+    perform public.put_serials(public.serial_base(old.card_id), old.serials);
+    return old;
+  end if;
+  -- give_card's insert that lands on a row already there becomes an
+  -- update, which numbers it: the insert's own row takes nothing.
+  if tg_op = 'INSERT' and exists (select 1 from public.player_cards
+                                   where email = new.email and card_id = new.card_id) then
+    return new;
+  end if;
+
+  v_base := public.serial_base(new.card_id);
+  v_per := public.serials_per_copy(new.card_id);
+  v_want := greatest(new.quantity, 0) * v_per;
+  v_have := array(select s from unnest(coalesce(new.serials, '{}')) as s order by s);
+
+  if cardinality(v_have) > v_want then
+    perform public.put_serials(v_base, v_have[v_want + 1:]);
+    v_have := coalesce(v_have[1:v_want], '{}');
+  elsif cardinality(v_have) < v_want then
+    v_have := array(select s from unnest(v_have || public.take_serials(v_base, v_want - cardinality(v_have))) as s order by s);
+  end if;
+  new.serials := v_have;
+
+  -- Old put-back numbers nobody took (a quick sell's) are gone for good.
+  delete from public.card_serial_pool where at < now() - interval '1 hour';
+  return new;
+end;
+$$;
+
+-- Listed for sale: the copy's numbers wait on the listing, and go back
+-- into this transaction's pool when it is bought, taken down or runs out,
+-- just before the copy is given.
+alter table public.card_listings add column if not exists serials integer[] not null default '{}';
+
+create or replace function public.park_serials(p_card text)
+returns integer[]
+language sql
+security definer
+set search_path = public
+as $$
+  with gone as (
+    delete from public.card_serial_pool
+     where tx = txid_current() and base_id = public.serial_base(p_card)
+    returning serial
+  )
+  select coalesce(array_agg(serial order by serial), '{}') from gone;
+$$;
+
+-- Every copy already held, and every open listing, numbered once by when
+-- it was pulled (the oldest first). Does nothing once numbered.
+do $$
+begin
+  if exists (select 1 from public.player_cards
+              where cardinality(serials) <> quantity * public.serials_per_copy(card_id))
+     or exists (select 1 from public.card_listings
+                 where status = 'open' and cardinality(serials) <> public.serials_per_copy(card_id)) then
+    create temporary table serial_fill on commit drop as
+    with units as (
+      select 'c' as src, email, card_id, null::uuid as listing, first_pulled_at as at,
+             quantity * public.serials_per_copy(card_id) as n
+        from public.player_cards
+      union all
+      select 'l', email, card_id, id, created_at, public.serials_per_copy(card_id)
+        from public.card_listings where status = 'open'
+    ), spread as (
+      select u.src, u.email, u.card_id, u.listing, public.serial_base(u.card_id) as base,
+             row_number() over (partition by public.serial_base(u.card_id)
+                                order by u.at, u.email, u.card_id, g) as serial
+        from units u, generate_series(1, greatest(u.n, 0)) as g
+    )
+    select src, email, card_id, listing, base, array_agg(serial order by serial) as serials,
+           max(serial) as top
+      from spread group by src, email, card_id, listing, base;
+
+    update public.player_cards pc set serials = f.serials
+      from serial_fill f
+     where f.src = 'c' and pc.email = f.email and pc.card_id = f.card_id;
+    update public.card_listings l set serials = f.serials
+      from serial_fill f
+     where f.src = 'l' and l.id = f.listing;
+    insert into public.card_serial_last (base_id, last)
+    select base, max(top) from serial_fill group by base
+    on conflict (base_id) do update set last = greatest(public.card_serial_last.last, excluded.last);
+  end if;
+end;
+$$;
+
+drop trigger if exists player_cards_serials on public.player_cards;
+create trigger player_cards_serials
+  before insert or update of quantity or delete on public.player_cards
+  for each row execute function public.player_cards_serials();
+
+revoke all on function public.take_serials(text, integer) from public, anon, authenticated;
+revoke all on function public.put_serials(text, integer[]) from public, anon, authenticated;
+revoke all on function public.park_serials(text) from public, anon, authenticated;
+revoke all on function public.player_cards_serials() from public, anon, authenticated;
+
 -- Everything past its 24 hours goes back to its owner. Returns how many.
 create or replace function public.expire_card_listings()
 returns integer
@@ -2426,6 +2638,7 @@ begin
      where status = 'open' and expires_at <= now()
      for update skip locked
   loop
+    perform public.put_serials(public.serial_base(l.card_id), l.serials);
     perform public.give_card(l.email, l.card_id);
     update public.card_listings set status = 'expired', resolved_at = now() where id = l.id;
     v_count := v_count + 1;
@@ -2489,8 +2702,8 @@ begin
   perform public.take_card(v_email, p_card);
   perform public.prune_showcase(v_email);
 
-  insert into public.card_listings (email, card_id, rarity, price)
-  values (v_email, p_card, p_rarity, p_price)
+  insert into public.card_listings (email, card_id, rarity, price, serials)
+  values (v_email, p_card, p_rarity, p_price, public.park_serials(p_card))
   returning id into v_id;
   return v_id;
 end;
@@ -2518,6 +2731,7 @@ begin
     raise exception 'That listing has already been %.', l.status;
   end if;
 
+  perform public.put_serials(public.serial_base(l.card_id), l.serials);
   perform public.give_card(l.email, l.card_id);
   update public.card_listings set status = 'cancelled', resolved_at = now() where id = l.id;
   return 'cancelled';
@@ -2568,6 +2782,7 @@ begin
   on conflict (email) do update
     set diamonds = pd.diamonds + l.price, updated_at = now();
 
+  perform public.put_serials(public.serial_base(l.card_id), l.serials);
   perform public.give_card(v_email, l.card_id);
   perform public.lock_traded_card(v_email, l.card_id);
   update public.card_listings

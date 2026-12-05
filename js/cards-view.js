@@ -27,6 +27,7 @@ EGE.cardsView = (function () {
     player: null,
     owned: {},          /* card id -> how many */
     first: {},          /* card id -> when it was first pulled */
+    serials: {},        /* card id -> its serial numbers (lowest first) */
     claims: {},         /* set key -> the claim row */
     credits: null,      /* only for swapping into diamonds */
     diamonds: null,     /* what packs are bought with */
@@ -411,6 +412,320 @@ EGE.cardsView = (function () {
   }
   if (EGE.nflCards) { EGE.nflCards.onChange(nflFacesIn); }
 
+  /* --- Sam's card look (2026-12-05) ---------------------------------------
+
+     Every play and performance card, from his sketches: the rarity and its
+     diamond top left and the fantasy score and a football top right, the
+     picture, then a strip under it (a play's yardage, 'XX-YD TD CATCH', or
+     a performance's three numbers), the players on it in circles of their
+     team's colour, the two teams' marks (his team's always on the left)
+     with the quarter, clock, down and distance or the final score, and his
+     serial and the week along the foot. Holo and Holo II wear the same
+     foils they always did on the frame, the face and the picture. */
+
+  var FOOTBALL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12C5 4.6 19 4.6 22.5 12 19 19.4 5 19.4 1.5 12Z" fill="currentColor"/>' +
+    '<g class="ege-tcard__laces" fill="none" stroke-width="1.5" stroke-linecap="round"><path d="M8.4 12h7.2M10 10.4v3.2M12 10.4v3.2M14 10.4v3.2"/>' +
+    '<path d="M5.2 9.2c.5 1.8.5 3.8 0 5.6M18.8 9.2c-.5 1.8-.5 3.8 0 5.6"/></g></svg>';
+  var DIAMOND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ege-tcard__gemline" d="M12 2 22 12 12 22 2 12Z" stroke-width="2.6" stroke-linejoin="round"/></svg>';
+
+  function svgEl(className, markup) {
+    var span = el('span', className);
+    span.innerHTML = markup;
+    return span;
+  }
+
+  function hexRgb(hex) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)].join(', ') : null;
+  }
+
+  /* The sim's key for an NFL team by its name, or null. */
+  function nflKeyOf(name) {
+    if (!EGE.nfl || !name) { return null; }
+    return Object.keys(EGE.nfl.teams).filter(function (k) { return EGE.nfl.teams[k].name === name; })[0] || null;
+  }
+
+  /* A team's colour, for the circle behind a face: an NFL team's own, a
+     school's colour or the ground the Teams pages put behind its mark. */
+  function colourOf(siteKey, nflKey) {
+    var key = nflKey || (siteKey && EGE.nfl ? EGE.nfl.keyForSite(siteKey) : null);
+    if (key && EGE.nfl.teams[key]) { return EGE.nfl.teams[key].color; }
+    var team = siteKey && EGE.teams ? EGE.teams[siteKey] : null;
+    return team ? team.color || team.ground || null : null;
+  }
+
+  /* A face in its circle of the team's colour at 60% (Sam, 2026-12-05). */
+  function faceDot(src, colour, nflSlug) {
+    var dot = el('span', 'ege-tcard__dot');
+    var rgb = hexRgb(colour);
+    if (rgb) { dot.style.background = 'rgba(' + rgb + ', .6)'; }
+    var img = el('img');
+    img.src = src || NFL_STANDIN;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.draggable = false;
+    standIn(img, nflSlug);
+    dot.appendChild(img);
+    return dot;
+  }
+
+  function whoRow(name, pos, dot) {
+    var row = el('div', 'ege-tcard__who');
+    row.appendChild(dot);
+    var words = el('span', 'ege-tcard__nm', name);
+    if (pos) { words.appendChild(el('span', 'ege-tcard__pos', pos)); }
+    row.appendChild(words);
+    return row;
+  }
+
+  /* A team's mark for the cream face, or null. */
+  function markEl(src, label) {
+    if (!src) { return el('span', 'ege-tcard__mark ege-tcard__mark--name', label || ''); }
+    var box = el('span', 'ege-tcard__mark');
+    var img = el('img');
+    img.src = EGE.logoOnLight ? EGE.logoOnLight(src) : src;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.draggable = false;
+    img.addEventListener('error', function () { img.remove(); box.textContent = label || ''; box.classList.add('ege-tcard__mark--name'); });
+    box.appendChild(img);
+    return box;
+  }
+
+  function ownMark(card) {
+    var team = card.team || {};
+    return markEl(team.logo || null, team.short || team.school || '');
+  }
+
+  function oppMark(card) {
+    var tier = card.nfl ? 'nfl' : card.opponent ? EGE.tierFor(card.season, card.player) : 'highSchool';
+    var src = tier !== 'highSchool' && EGE.logoFor ? EGE.logoFor(card.opponent, 64) : null;
+    var short = String(card.opponent || '').replace(/ (High School|HS)$/, '');
+    return markEl(src, short);
+  }
+
+  /* The six's touchdown in the sim's scoring plays of its game (2024 on),
+     for the passer or receiver and the quarter and clock an older season
+     file never wrote down. */
+  function scoringMatch(card) {
+    var p = card.play;
+    if (!p || !p.touchdown || card.nfl || !EGE.nflCards || !EGE.nflCards.scoringFor || card.season < 2024) { return null; }
+    var key = EGE.nfl ? EGE.nfl.keyForSite(card.teamKey) : null;
+    var list = key ? EGE.nflCards.scoringFor(card.season, card.week, key) : null;
+    if (!list) { return null; }
+    var name = String(card.player.name).toLowerCase();
+    var hits = list.filter(function (s) {
+      var td = s.td;
+      if (!td || s.team !== key || td.yards !== p.yards) { return false; }
+      if (p.kind === 'rush') { return td.how === 'run' && String(td.by).toLowerCase() === name; }
+      if (p.kind === 'catch') { return td.how === 'pass' && String(td.by).toLowerCase() === name; }
+      if (p.kind === 'pass') { return td.how === 'pass' && String(td.from).toLowerCase() === name; }
+      return false;
+    });
+    var s = hits[0];
+    if (!s) { return null; }
+    var other = p.kind === 'catch' ? s.td.from : p.kind === 'pass' ? s.td.by : null;
+    return { at: { q: s.qtr, c: s.clock, dn: null, tg: null }, with: other ? { name: other, pos: p.kind === 'catch' ? 'QB' : '' } : null };
+  }
+
+  /* One of the six by a name as a card has it: 'Paxon Hatch' or 'P. Hatch'. */
+  function sixNamed(name) {
+    var low = String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return (EGE.players || []).filter(function (p) {
+      var full = String(p.name).toLowerCase();
+      var short = (p.first ? p.first.charAt(0) : full.charAt(0)) + '. ' + full.split(' ').slice(1).join(' ');
+      return full === low || short.toLowerCase() === low;
+    })[0] || null;
+  }
+
+  /* The second player's row: the passer on a catch, the receiver on a
+     pass, the defender who took the ball on a turnover, nobody on a run
+     (an empty row, so the picture is the same size on every card). */
+  function secondRow(card, withWho) {
+    var p = card.play;
+    if (!withWho || !withWho.name || p.kind === 'rush') { return null; }
+    var theirs = p.kind === 'int' || p.kind === 'fumble' || (p.kind === 'interception' && !card.nfl);
+    var oppKey = card.oppKey || nflKeyOf(card.opponent);
+    var colour = theirs ? colourOf(null, oppKey) : colourOf(card.teamKey, card.simTeam);
+    var six = withWho.slug ? EGE.playerBySlug(withWho.slug) : sixNamed(withWho.name);
+    var src = six ? six.headshot
+      : withWho.espn && EGE.espnHeadshot ? EGE.espnHeadshot(withWho.espn, withWho.collegePhoto, 96, 70) : null;
+    var pos = withWho.pos || (six && EGE.positionFor ? EGE.positionFor(six, card.season) : '');
+    return whoRow(six ? six.name : withWho.name, pos, faceDot(src, colour));
+  }
+
+  function ordinal(n) { return ['', '1st', '2nd', '3rd', '4th'][n] || n + 'th'; }
+
+  /* "Q1 3:41  3rd & 8": the down and distance red on fourth down, the
+     quarter and clock red under 20 seconds in the fourth quarter or
+     overtime (Sam, 2026-12-05). */
+  function situationEl(at) {
+    var box = el('span', 'ege-tcard__sit');
+    if (!at || !at.q) { return box; }
+    var secs = /^(\d+):(\d+)$/.exec(String(at.c || '')) ;
+    var left = secs ? Number(secs[1]) * 60 + Number(secs[2]) : null;
+    var late = at.q >= 4 && left !== null && left < 20;
+    box.appendChild(el('span', late ? 'is-late' : null, (at.q > 4 ? 'OT' : 'Q' + at.q) + (at.c ? ' ' + at.c : '')));
+    if (at.dn) { box.appendChild(el('span', at.dn === 4 ? 'is-late' : null, ordinal(at.dn) + ' & ' + at.tg)); }
+    return box;
+  }
+
+  /* The serials along the foot (Sam, 2026-12-05): a card's own, a holo's
+     three, a Holo II's best three and a "+6" for the rest. */
+  /* A copy's serial numbers, bottom left: the best one, a holo's best
+     three, a Holo II's best three and a "+6" for the six more it holds.
+     Only where the caller knows whose copy it is (`opts.serials`). */
+  function perCopy(card) { return card.holo2 ? 9 : card.holo ? 3 : 1; }
+
+  function serialsEl(card, opts) {
+    var box = el('span', 'ege-tcard__serials');
+    box.dataset.card = card.id;
+    var list = opts.serials;
+    if (!list || !list.length) { return box; }
+    var sorted = list.slice().sort(function (a, b) { return a - b; });
+    var show = sorted.slice(0, card.holo ? 3 : 1);
+    box.appendChild(document.createTextNode(show.map(function (n) { return '#' + n; }).join(' \u00b7 ')));
+    if (card.holo2 && sorted.length > 3) { box.appendChild(el('b', 'ege-tcard__more', '+' + (perCopy(card) - 3))); }
+    return box;
+  }
+
+  /* Fill in the serials on cards already drawn: `pick(card, i)` gives the
+     i-th card's numbers. */
+  function paintSerials(root, pick) {
+    Array.prototype.forEach.call(root.querySelectorAll('.ege-tcard__serials[data-card]'), function (box, i) {
+      var card = EGE.cards.byId(box.dataset.card);
+      var list = card && pick(card, i);
+      if (list && list.length) { box.replaceWith(serialsEl(card, { serials: list })); }
+    });
+  }
+
+  /* The numbers each card just pulled carries: a row's newest ones, so two
+     copies of one card in the same pack show two numbers. */
+  function freshSerials(cards, root) {
+    var me = EGE.auth.currentPlayer();
+    if (!me || !cards.length || !EGE.cardStore.serialsFor) { return; }
+    var ids = cards.map(function (c) { return c.id; }).filter(function (id, i, all) { return all.indexOf(id) === i; });
+    EGE.cardStore.serialsFor(me.email, ids).then(function (got) {
+      Object.keys(got).forEach(function (id) { state.serials[id] = got[id]; });
+      var seen = {};
+      paintSerials(root, function (card) {
+        var list = (got[card.id] || []).slice().sort(function (a, b) { return b - a; });
+        var j = seen[card.id] = (seen[card.id] === undefined ? 0 : seen[card.id] + 1);
+        var per = perCopy(card);
+        return list.slice(j * per, (j + 1) * per);
+      });
+    });
+  }
+
+  function cardFace(card, opts) {
+    var r = EGE.cards.rarity(card.rarity);
+    var team = card.team || {};
+    var play = card.kind === 'play' ? card.play : null;
+
+    var node = el('div', 'ege-tcard ege-tcard--v2 ege-tcard--' + card.rarity + ' ege-tcard--' + card.kind +
+      (card.holo ? ' ege-tcard--holo' : '') + (card.holo2 ? ' ege-tcard--holo2' : '') + eventClass(card) +
+      (card.art ? ' ege-tcard--cut' : '') + (card.nfl ? ' ege-tcard--nfl' : ''));
+    node.style.setProperty('--rarity', r.color);
+    node.style.setProperty('--ground', team.ground || '#2f4a2b');
+
+    var face = el('div', 'ege-tcard__face');
+
+    var top = el('div', 'ege-tcard__hdr');
+    var rar = el('span', 'ege-tcard__rar', r.name);
+    rar.appendChild(svgEl('ege-tcard__gem', DIAMOND_SVG));
+    top.appendChild(rar);
+    var pts = el('span', 'ege-tcard__pts');
+    pts.appendChild(el('b', null, points(card.points)));
+    pts.appendChild(svgEl('ege-tcard__ball', FOOTBALL_SVG));
+    top.appendChild(pts);
+    face.appendChild(top);
+
+    var shot = el('div', 'ege-tcard__shot');
+    var art = el('div', 'ege-tcard__art');
+    var photo = el('img', 'ege-tcard__photo');
+    photo.src = card.art ? card.art.photo : card.costume || card.player.headshot;
+    photo.alt = '';
+    photo.loading = 'lazy';
+    photo.decoding = 'async';
+    if (card.nfl) { standIn(photo, card.slug); }
+    if (card.art) {
+      var cut = el('div', 'ege-tcard__cut');
+      cut.style.setProperty('--rise', card.art.rise);
+      cut.style.setProperty('--cut', 'url("' + new URL(card.art.photo, document.baseURI).href + '")');
+      cut.appendChild(photo);
+      art.appendChild(cut);
+    } else {
+      art.appendChild(photo);
+    }
+    if (stickered(card)) { art.appendChild(stickerEl(card)); }
+    shot.appendChild(art);
+
+    if (play) {
+      var banner = card.banner || EGE.cards.playBanner(play);
+      var strip = el('div', 'ege-tcard__banner');
+      strip.appendChild(el('b', null, banner.big));
+      if (banner.small) { strip.appendChild(el('span', banner.gap ? 'is-apart' : null, banner.small)); }
+      shot.appendChild(strip);
+    } else {
+      var stats = el('div', 'ege-tcard__stats');
+      (card.stats3 || []).forEach(function (st) {
+        var cell = el('div', 'ege-tcard__stat');
+        cell.appendChild(el('b', null, String(st[0])));
+        cell.appendChild(el('span', null, st[1]));
+        stats.appendChild(cell);
+      });
+      shot.appendChild(stats);
+    }
+    face.appendChild(shot);
+
+    var rows = el('div', 'ege-tcard__rows');
+    var ownColour = colourOf(card.teamKey, card.simTeam);
+    rows.appendChild(whoRow(card.player.name, card.position,
+      faceDot(card.costume || card.player.headshot, ownColour, card.nfl ? card.slug : null)));
+
+    var result = card.game && card.game.result;
+    if (play) {
+      var found = (!play.with || !play.at) ? scoringMatch(card) : null;
+      var withWho = play.with || (found && found.with);
+      var at = play.at || (found && found.at);
+      rows.appendChild(secondRow(card, withWho) || el('div', 'ege-tcard__who ege-tcard__who--empty'));
+      var game = el('div', 'ege-tcard__game');
+      game.appendChild(ownMark(card));
+      game.appendChild(el('span', 'ege-tcard__vs', 'vs.'));
+      game.appendChild(oppMark(card));
+      game.appendChild(situationEl(at));
+      rows.appendChild(game);
+    } else {
+      var fin = el('div', 'ege-tcard__final');
+      fin.appendChild(ownMark(card));
+      if (result) { fin.appendChild(el('span', 'ege-tcard__tally', String(result.teamScore))); }
+      fin.appendChild(el('span', 'ege-tcard__dash', '–'));
+      fin.appendChild(oppMark(card));
+      if (result) { fin.appendChild(el('span', 'ege-tcard__tally', String(result.opponentScore))); }
+      if (result) {
+        var tag = el('span', 'ege-tcard__fin', 'FINAL' + (card.game.overtime ? ' OT' : ''));
+        var won = result.teamScore > result.opponentScore;
+        var tied = result.teamScore === result.opponentScore;
+        tag.appendChild(el('b', 'ege-tcard__wl ' + (won ? 'is-w' : tied ? 'is-t' : 'is-l'), won ? 'W' : tied ? 'T' : 'L'));
+        fin.appendChild(tag);
+      }
+      rows.appendChild(fin);
+    }
+    face.appendChild(rows);
+
+    var foot = el('div', 'ege-tcard__base');
+    foot.appendChild(serialsEl(card, opts));
+    foot.appendChild(el('span', 'ege-tcard__when',
+      card.event ? card.event + ' · ' + card.season : 'WK' + card.week + ' · ' + card.season));
+    face.appendChild(foot);
+
+    node.appendChild(face);
+    cardTags(node, opts);
+    return node;
+  }
+
   /* A card's face. Sized by whatever holds it: every measurement inside is
      in container units, so the same card is a thumbnail in the binder and a
      hand-sized thing in a pack. */
@@ -418,6 +733,7 @@ EGE.cardsView = (function () {
     var opts = options || {};
     if (card.print) { return printedCard(card, opts); }
     if (card.stand) { return standCard(card, opts); }
+    if (card.kind === 'play' || card.kind === 'performance') { return cardFace(card, opts); }
     var r = EGE.cards.rarity(card.rarity);
     var team = card.team || {};
 
@@ -1286,6 +1602,7 @@ EGE.cardsView = (function () {
   function dealCards() {
     var row = rip.node.querySelector('.ege-rip__cards');
     row.hidden = false;
+    freshSerials(rip.cards || [], row);
     rip.node.querySelector('.ege-rip__flipall').hidden = false;
     rip.node.querySelector('.ege-rip__hint').textContent = 'Tap a card to turn it over.';
     var first = row.querySelector('.ege-flip');
@@ -1403,6 +1720,10 @@ EGE.cardsView = (function () {
       row.appendChild(flip);
     });
     stage.appendChild(row);
+    /* A pack bought off its card is paid for as it tears: its serials are
+       read once it has (dealCards). */
+    rip.cards = options.cards;
+    if (!options.pack) { freshSerials(options.cards, row); }
 
     stage.appendChild(el('p', 'ege-rip__hint', options.blocked || ''));
 
@@ -1744,7 +2065,7 @@ EGE.cardsView = (function () {
 
     var row = el('div', 'ege-rip__cards ege-rip__cards--1');
     var holder = el('div', 'ege-zoom__card');
-    holder.appendChild(cardEl(card, {}));
+    holder.appendChild(cardEl(card, { serials: opts.serials }));
     row.appendChild(holder);
     stage.appendChild(row);
     tiltCard(holder);
@@ -1812,7 +2133,7 @@ EGE.cardsView = (function () {
         opts.sell ? [viewer.email.toLowerCase()] : [], viewer.email.toLowerCase());
     }
     stage.appendChild(facts);
-    stage.appendChild(shareButtons(function () { return cardEl(card, {}); },
+    stage.appendChild(shareButtons(function () { return cardEl(card, { serials: opts.serials }); },
       [card.player.name, card.season, card.week ? 'week ' + card.week : null, card.kind].filter(Boolean).join(' ')));
 
     var status = el('p', 'ege-rip__hint ege-zoom__status');
@@ -2246,11 +2567,12 @@ EGE.cardsView = (function () {
   /* The collection the binder is showing: yours, or the one picked. */
   function viewed() {
     if (!state.view) {
-      return { mine: true, owned: state.owned, first: state.first, loaded: state.loaded };
+      return { mine: true, owned: state.owned, first: state.first, serials: state.serials, loaded: state.loaded };
     }
     var other = state.other;
     return { mine: false, name: firstName(state.view), owned: other ? other.owned : {},
-             first: other ? other.first : {}, loaded: Boolean(other), failed: Boolean(other && other.failed) };
+             first: other ? other.first : {}, serials: (other && other.serials) || {},
+             loaded: Boolean(other), failed: Boolean(other && other.failed) };
   }
 
   function renderFilters() {
@@ -2800,7 +3122,7 @@ EGE.cardsView = (function () {
 
   function binderCard(card, v) {
     var count = v.owned[card.id] || 0;
-    var node = cardEl(card, { count: count, isNew: v.mine && state.fresh[card.id],
+    var node = cardEl(card, { count: count, isNew: v.mine && state.fresh[card.id], serials: v.serials[card.id],
                               mergeable: v.mine ? mergeMark(card, count) : 0 });
     node.dataset.id = card.id;
     if (v.mine) { lockTag(node, state.locks, state.owned, card.id); }
@@ -2808,9 +3130,9 @@ EGE.cardsView = (function () {
       if (v.mine && state.sell) {
         pickForSale(card);
       } else if (v.mine) {
-        zoom(card, { owned: state.owned[card.id] || 0, sell: true });
+        zoom(card, { owned: state.owned[card.id] || 0, sell: true, serials: v.serials[card.id] });
       } else {
-        zoom(card, { owned: state.owned[card.id] || 0, tradeWith: state.view });
+        zoom(card, { owned: state.owned[card.id] || 0, tradeWith: state.view, serials: v.serials[card.id] });
       }
     });
     if (v.mine && state.sell) { saleMarks(node, card); }
@@ -7307,8 +7629,8 @@ EGE.cardsView = (function () {
     var mine = row.email.toLowerCase() === me();
     var tile = el('div', 'ege-listing' + (mine ? ' is-mine' : ''));
 
-    var face = cardEl(card, {});
-    pressable(face, describe(card), function () { zoom(card, { owned: state.owned[card.id] || 0 }); });
+    var face = cardEl(card, { serials: row.serials });
+    pressable(face, describe(card), function () { zoom(card, { owned: state.owned[card.id] || 0, serials: row.serials }); });
     tile.appendChild(face);
 
     var who = el('div', 'ege-listing__who');
@@ -7453,7 +7775,7 @@ EGE.cardsView = (function () {
       var grid = el('div', 'ege-tradegrid');
       cards.forEach(function (card) {
         var on = pickState.card === card;
-        var node = cardEl(card, { count: state.owned[card.id] });
+        var node = cardEl(card, { count: state.owned[card.id], serials: state.serials[card.id] });
         var locked = lockTag(node, state.locks, state.owned, card.id);
         if (on) { node.classList.add('is-picked'); }
         node.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -7631,6 +7953,7 @@ EGE.cardsView = (function () {
       } else {
         state.owned = all[0].owned;
         state.first = all[0].first;
+        state.serials = all[0].serials || {};
       }
       state.claims = all[1];
       state.credits = all[2];
@@ -7865,6 +8188,7 @@ EGE.cardsView = (function () {
     state.player = null;
     state.owned = {};
     state.first = {};
+    state.serials = {};
     state.claims = {};
     state.credits = null;
     state.diamonds = null;
