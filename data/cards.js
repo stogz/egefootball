@@ -845,6 +845,33 @@ EGE.cards = (function () {
     return { big: String(play.yards), small: '-YD ' + (play.touchdown ? 'TD ' : '') + (KIND_WORD[play.kind] || '') };
   }
 
+  /* Who threw the six's college catches, and Paxon's at Bloomington, where
+     the season file doesn't say (Sam, 2026-12-05). A slug is one of the
+     six, on his own headshot; `college` picks ESPN's college headshot. */
+  var MAYE = { name: 'Drake Maye', espn: '4431452', college: true };
+  var SLOVIS = { name: 'Kedon Slovis', espn: '4428512', college: true };
+  var CALEB = { name: 'Caleb Williams', espn: '4431611', college: true };
+  var BRYCE = { name: 'Bryce Young', espn: '4685720', college: true };
+  var CATCH_QB = {
+    'paxon-hatch': { 2018: { slug: 'isaac-vitel' }, 2019: { slug: 'isaac-vitel' },
+                     2020: { name: 'Trey Lance', espn: '4383351', college: false },
+                     2021: { name: 'Quincy Patterson', espn: '4361959', college: true },
+                     2022: MAYE, 2023: MAYE },
+    'cooper-clark': { 2020: SLOVIS, 2021: SLOVIS, 2022: CALEB, 2023: CALEB },
+    'sam-stogsdill': { 2020: { slug: 'jaykeb-stewart' }, 2021: { slug: 'jaykeb-stewart' }, 2022: { slug: 'jaykeb-stewart' } },
+    'andrew-parr': { 2020: BRYCE, 2021: BRYCE, 2022: BRYCE }
+  };
+
+  function catchQb(slug, season) {
+    var qb = (CATCH_QB[slug] || {})[season];
+    if (!qb) { return null; }
+    if (qb.slug) {
+      var six = EGE.playerBySlug ? EGE.playerBySlug(qb.slug) : null;
+      return six ? { name: six.name, pos: 'QB', slug: qb.slug } : null;
+    }
+    return { name: qb.name, pos: 'QB', espn: qb.espn, collegePhoto: qb.college };
+  }
+
   function playHeadline(play) {
     var b = playBanner(play);
     return (b.big + (b.gap && b.small ? ' ' : '') + b.small).trim();
@@ -1000,6 +1027,7 @@ EGE.cards = (function () {
             /* Not in a game it lost, whatever the file says. */
             if (read.clutch && !(game.result.teamScore > game.result.opponentScore)) { read.clutch = null; }
             play.rarity = rarityOf(play.id, read.grade, 'play');
+            if (read.kind === 'catch' && !read.with) { read.with = catchQb(player.slug, season); }
             play.headline = playHeadline(read);
             play.banner = playBanner(read);
             play.text = playWords(text);
