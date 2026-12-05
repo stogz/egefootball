@@ -2062,10 +2062,14 @@ EGE.cardsView = (function () {
   /* `owned`, when given, is how many the viewer has -- left off for somebody
      else's card, on a showcase or in a trade. `sell` offers a quick sale of
      one copy when it is from your own collection, and `tradeWith` is an
-     account to offer a trade for it (the Trade for it button). Signed in,
-     it also says who has the card and how many. */
+     account to offer a trade for it (the Trade for it button). `serials`
+     are the viewer's serials of it, or the owner's on their showcase.
+
+     A play or performance card opens in its details (detail, below); what
+     is left here is an event's reward card, which says who has it. */
   function zoom(card, options) {
     var opts = options || {};
+    if (card.kind === 'play' || card.kind === 'performance') { detail(card, opts); return; }
     var stage = openOverlay(card.player.name, 'ege-rip__stage--zoom');
 
     var row = el('div', 'ege-rip__cards ege-rip__cards--1');
@@ -2081,55 +2085,7 @@ EGE.cardsView = (function () {
       return facts.appendChild(el('dd', null, value));
     }
 
-    /* The stat line is itself the way to the game, like a school on a
-       player's page is the way to its team: the player's page, on this
-       card's season, at this game in the log. */
-    function lineFact(label, value) {
-      /* An NFL teammate has no game log on the site. */
-      if (card.nfl) { fact(label, value); return; }
-      facts.appendChild(el('dt', null, label));
-      var dd = el('dd');
-      var link = el('a', 'ege-zoom__line');
-      link.href = '#' + card.slug;
-      link.title = 'Open ' + card.player.first + '\u2019s game log at this game';
-      link.appendChild(el('span', 'ege-zoom__linetext', value));
-      link.appendChild(el('span', 'ege-zoom__go')).appendChild(EGE.icon('go'));
-      link.addEventListener('click', function (e) {
-        e.preventDefault();
-        closeRip();
-        EGE.goToGame(card.slug, card.season, card.week);
-      });
-      dd.appendChild(link);
-      facts.appendChild(dd);
-    }
-    /* The rarity and the points are on the card, and how many anybody has
-       is in Who has it, so the facts leave them out (Sam, 2026-10-20). */
     var ev = eventOfCard(card);
-    if (ev && !card.reward) { fact('Event', ev.name + (card.costume ? ' costume' : '')); }
-    if (card.game) {
-      fact('Game', card.versus + ' \u00b7 ' + (card.event || 'Week ' + card.week) + ', ' + card.season +
-        (card.game.result ? ' \u00b7 ' + card.game.result.teamScore + '\u2013' + card.game.result.opponentScore : ''));
-      if (card.kind === 'play') {
-        fact('The play', card.text);
-        lineFact('That game', card.nfl ? card.game.line : EGE.cards.statSummary(card.player.position, card.game.stats));
-      } else {
-        lineFact('Line', card.line);
-      }
-    }
-    if (card.nfl && card.with && card.with.length) {
-      fact('Teammate of', card.with.map(function (slug) {
-        var p = EGE.playerBySlug(slug);
-        return p ? p.first : slug;
-      }).join(', '));
-    }
-    /* Your own copies still cooling down after a trade. */
-    var cooling = typeof opts.owned === 'number' && opts.owned > 0 ? lockedOf(state.locks, card.id) : [];
-    if (cooling.length) {
-      var all = cooling.length >= opts.owned;
-      fact('Cooldown', (all ? (opts.owned === 1 ? 'Traded' : 'All ' + opts.owned + ' traded')
-        : cooling.length + ' of your ' + opts.owned + ' traded') + ' in the last ' + LOCK_HOURS +
-        ' hours. ' + (all ? 'It can' : 'They can') + ' be traded again in ' + waitText(cooling[0]) + '.');
-    }
     var viewer = EGE.auth.currentPlayer();
     if (viewer) {
       /* Everybody who has it, you too, but for a card of your own: your
@@ -2137,7 +2093,7 @@ EGE.cardsView = (function () {
       owners(card, fact(opts.sell ? 'Who else has it' : 'Who has it', 'Loading…'),
         opts.sell ? [viewer.email.toLowerCase()] : [], viewer.email.toLowerCase());
     }
-    stage.appendChild(facts);
+    if (facts.firstChild) { stage.appendChild(facts); }
     stage.appendChild(shareButtons(function () { return cardEl(card, { serials: opts.serials }); },
       [card.player.name, card.season, card.week ? 'week ' + card.week : null, card.kind].filter(Boolean).join(' ')));
 
@@ -2146,27 +2102,8 @@ EGE.cardsView = (function () {
     stage.appendChild(status);
 
     var actions = el('div', 'ege-rip__actions');
-    var merge = null;
-    if (opts.sell && mergeable(card) && opts.owned >= EGE.cards.HOLO_OF) {
-      merge = mergeControl(card, { status: status });
-      actions.appendChild(merge);
-    }
-    if (opts.sell && opts.owned > 0 && card.reward) {
+    if (opts.sell && opts.owned > 0 && ev) {
       actions.appendChild(el('span', 'ege-zoom__nosell', 'The ' + ev.rewardName + ' stays with you.'));
-    } else if (opts.sell && opts.owned > 0) {
-      actions.appendChild(sellControl(card, { holder: holder, status: status, merge: merge }));
-      actions.appendChild(marketControl(card, { status: status, free: freeCopies(state.owned, state.locks, card.id),
-                                                wait: cooling[0] || null }));
-    }
-    /* Somebody else's card: straight to the Trades page with an offer for
-       it ready, to pick what you give and send. */
-    if (viewer && opts.tradeWith && !card.reward && opts.tradeWith.toLowerCase() !== viewer.email.toLowerCase() &&
-        playerByEmail(opts.tradeWith)) {
-      var trade = EGE.icon.add(el('button', 'fb-btn ege-zoom__trade', 'Trade for it'), 'trade');
-      trade.type = 'button';
-      trade.title = 'Open a trade offer to ' + firstName(opts.tradeWith) + ' for this card';
-      trade.addEventListener('click', function () { tradeFor(opts.tradeWith, card); });
-      actions.appendChild(trade);
     }
     var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary', 'Done'), 'check');
     done.type = 'button';
@@ -2174,6 +2111,141 @@ EGE.cardsView = (function () {
     actions.appendChild(done);
     stage.appendChild(actions);
     done.focus({ preventScroll: true });
+  }
+
+  /* --- a play or performance card's details (Sam, 2026-12-05) -------------
+
+     Sam's sketch: the player's name over the card on the left and the
+     close top right; beside the card, in white on the dark with no panel
+     behind it, the Game, the Statline (the six's is the way to that game
+     in their log) and the viewer's Serials; an event card's sticker off to
+     the right; and a row of four square buttons: Quick sell (two taps, red
+     after the first), Auction (a price, then onto the Market), Share (Copy
+     or Download) and Add to showcase (to the viewer's player page, to tap
+     the spot it goes in). Somebody else's card has Share and, where it can
+     be, Trade for it. Three copies or more still offer the merge, under
+     the row. */
+  function detail(card, opts) {
+    var stage = openOverlay(card.player.name, 'ege-rip__stage--zoom ege-rip__stage--detail');
+    var body = el('div', 'ege-detail');
+    var holder = el('div', 'ege-zoom__card ege-detail__card');
+    holder.appendChild(cardEl(card, { serials: opts.serials }));
+    body.appendChild(holder);
+    tiltCard(holder);
+
+    var side = el('div', 'ege-detail__side');
+    var facts = el('dl', 'ege-detail__facts');
+    function fact(label, value) {
+      var row = el('div', 'ege-detail__fact');
+      row.appendChild(el('dt', null, label));
+      var dd = el('dd');
+      if (typeof value === 'string') { dd.textContent = value; } else { dd.appendChild(value); }
+      row.appendChild(dd);
+      facts.appendChild(row);
+    }
+    if (card.game) {
+      fact('Game', card.versus + ' ' + (card.event || 'Week ' + card.week) + ', ' + card.season);
+      var line = EGE.cards.statLine(card.nfl ? card.position : card.player.position, card.game.stats || {});
+      fact('Statline', card.nfl ? line : gameLink(card, line));
+    }
+    var serials = (opts.serials || []).slice().sort(function (a, b) { return a - b; });
+    if (serials.length) {
+      fact('Serial', serials.map(function (n) { return '#' + n; }).join(', '));
+    }
+    side.appendChild(facts);
+
+    var ev = eventOfCard(card);
+    if (ev) {
+      var sticker = el('div', 'ege-detail__sticker');
+      sticker.setAttribute('role', 'img');
+      sticker.setAttribute('aria-label', ev.name);
+      sticker.title = ev.name;
+      sticker.appendChild(stickerEl(card));
+      side.appendChild(sticker);
+    }
+
+    var actions = el('div', 'ege-detail__actions');
+    var more = el('div', 'ege-rip__actions ege-detail__more');
+    var status = el('p', 'ege-detail__status');
+    status.setAttribute('role', 'status');
+    var mine = Boolean(opts.sell) && opts.owned > 0;
+    var merge = null;
+    if (mine && mergeable(card) && opts.owned >= EGE.cards.HOLO_OF) {
+      merge = mergeControl(card, { status: status });
+      more.appendChild(merge);
+    }
+    if (mine) {
+      actions.appendChild(sellControl(card, { holder: holder, status: status, merge: merge }));
+      var cooling = lockedOf(state.locks, card.id);
+      actions.appendChild(marketControl(card, { status: status, form: more,
+                                                free: freeCopies(state.owned, state.locks, card.id),
+                                                wait: cooling[0] || null }));
+    }
+    var share = squareButton('share', 'Share');
+    share.addEventListener('click', function () {
+      openSharePop(function () { return cardEl(card, { serials: opts.serials }); },
+        [card.player.name, card.season, card.week ? 'week ' + card.week : null, card.kind].filter(Boolean).join(' '));
+    });
+    actions.appendChild(share);
+    if (mine && EGE.showcase && EGE.showcase.place) {
+      var show = squareButton('add', 'Add to showcase');
+      show.addEventListener('click', function () {
+        closeRip();
+        EGE.showcase.place(card.id);
+      });
+      actions.appendChild(show);
+    }
+    /* Somebody else's card: straight to the Trades page with an offer for
+       it ready, to pick what you give and send. */
+    var viewer = EGE.auth.currentPlayer();
+    if (!mine && viewer && opts.tradeWith && opts.tradeWith.toLowerCase() !== viewer.email.toLowerCase() &&
+        playerByEmail(opts.tradeWith)) {
+      var trade = squareButton('trade', 'Trade for it');
+      trade.addEventListener('click', function () { tradeFor(opts.tradeWith, card); });
+      actions.appendChild(trade);
+    }
+    side.appendChild(actions);
+    side.appendChild(more);
+    side.appendChild(status);
+    body.appendChild(side);
+    stage.appendChild(body);
+    /* Focus starts on the details themselves, not on a button a stray
+       Enter would press. */
+    stage.tabIndex = -1;
+    stage.focus({ preventScroll: true });
+  }
+
+  /* One of the square buttons in a card's details: an icon from js/icons.js
+     (Share wears Sam's own, as it does under every card), named by its
+     title and aria-label. */
+  function squareButton(icon, hint) {
+    var b = el('button', 'ege-detail__btn ege-detail__btn--' + icon);
+    b.type = 'button';
+    if (icon === 'share') {
+      b.appendChild(el('span', 'ege-iconbtn__icon ege-iconbtn__icon--share'));
+    } else {
+      b.appendChild(EGE.icon(icon));
+    }
+    b.title = hint;
+    b.setAttribute('aria-label', hint);
+    return b;
+  }
+
+  /* The six's stat line is itself the way to the game, like a school on a
+     player's page is the way to its team: the player's page, on this
+     card's season, at this game in the log. */
+  function gameLink(card, text) {
+    var link = el('a', 'ege-zoom__line ege-detail__line');
+    link.href = '#' + card.slug;
+    link.title = 'Open ' + card.player.first + '\u2019s game log at this game';
+    link.appendChild(el('span', 'ege-zoom__linetext', text));
+    link.appendChild(el('span', 'ege-zoom__go')).appendChild(EGE.icon('go'));
+    link.addEventListener('click', function (e) {
+      e.preventDefault();
+      closeRip();
+      EGE.goToGame(card.slug, card.season, card.week);
+    });
+    return link;
   }
 
   /* Who else has a card and how many, into `dd` once it is read: each
@@ -2300,27 +2372,36 @@ EGE.cardsView = (function () {
     done.focus({ preventScroll: true });
   }
 
-  /* Sell, beside Quick sell under a card of your own up close: puts it on
-     the Market at a price you pick, the same as the Market's own Sell
-     button. The first tap opens the price; Put it up lists it. Greyed out
-     once the day's listings (EGE.cards.MARKET.perDay) are used. */
+  /* Auction, the gavel in a card's details: puts one copy on the Market
+     at a price you pick, the same as the Market's own Sell button. The
+     first tap opens the price under the row of buttons (`parts.form`);
+     Put it up lists it. Greyed out once the day's listings
+     (EGE.cards.MARKET.perDay) are used, or while every copy is cooling
+     down after a trade. */
   function marketControl(card, parts) {
-    var wrap = el('span', 'ege-zoom__market');
     var left = state.market ? listingsLeft() : 0;
-    var button = el('button', 'fb-btn ege-zoom__list', 'Sell');
-    button.type = 'button';
-    /* An event copy that has just been traded waits to be listed too. */
     var cooling = parts.free === 0;
+    var button = squareButton('auction', 'Auction');
     button.disabled = !left || cooling;
-    button.title = cooling ? 'Traded in the last ' + LOCK_HOURS + ' hours: it can be listed again in ' +
-        waitText(parts.wait) + '.'
-      : !state.market ? 'The Market could not be loaded.'
-      : left ? left + ' of ' + EGE.cards.MARKET.perDay + ' listings left today'
-      : 'You have used your ' + EGE.cards.MARKET.perDay + ' listings for today.';
-    wrap.appendChild(button);
+    if (button.disabled) {
+      button.title = cooling ? 'Traded in the last ' + LOCK_HOURS + ' hours: it can be listed again in ' +
+          waitText(parts.wait) + '.'
+        : !state.market ? 'The Market could not be loaded.'
+        : 'You have used your ' + EGE.cards.MARKET.perDay + ' listings for today.';
+    }
+    var wrap = null;
 
     button.addEventListener('click', function () {
-      wrap.innerHTML = '';
+      /* A second tap puts the price away again. */
+      if (wrap) {
+        wrap.remove();
+        wrap = null;
+        button.classList.remove('is-on');
+        parts.status.textContent = '';
+        return;
+      }
+      button.classList.add('is-on');
+      wrap = el('span', 'ege-zoom__market');
       var input = el('input', 'fb-input ege-zoom__price');
       input.type = 'number';
       input.min = String(EGE.cards.MARKET.minPrice);
@@ -2329,14 +2410,14 @@ EGE.cardsView = (function () {
       input.inputMode = 'numeric';
       input.value = String(EGE.cards.shopPrice(card.rarity) || 30);
       input.setAttribute('aria-label', 'Price in diamonds');
-      var put = EGE.icon.add(el('button', 'fb-btn ege-zoom__list', 'Put it up'), 'tag');
+      var put = EGE.icon.add(el('button', 'fb-btn ege-zoom__list', 'Put it up'), 'auction');
       put.type = 'button';
       wrap.appendChild(input);
       wrap.appendChild(gem());
       wrap.appendChild(put);
-      parts.status.textContent = 'Your price, ' + EGE.cards.MARKET.minPrice + ' to ' +
-        EGE.cards.MARKET.maxPrice + ' diamonds. ' + left + ' of ' + EGE.cards.MARKET.perDay +
-        ' listings left today.';
+      parts.form.appendChild(wrap);
+      parts.status.textContent = EGE.cards.MARKET.minPrice + ' to ' + EGE.cards.MARKET.maxPrice + ' diamonds. ' +
+        left + ' of ' + EGE.cards.MARKET.perDay + ' listings left today.';
       input.focus();
 
       function amount() {
@@ -2357,7 +2438,7 @@ EGE.cardsView = (function () {
         });
       });
     });
-    return wrap;
+    return button;
   }
 
   /* --- holos ---------------------------------------------------------------
@@ -2456,27 +2537,30 @@ EGE.cardsView = (function () {
   /* --- quick selling -----------------------------------------------------
 
      One copy of a card from your own collection back for a few diamonds,
-     by rarity (EGE.cards.QUICK_SELL). Two taps: the first says what it
-     pays, the second sells, so a stray tap never costs anybody a card. An
-     Iconic gets a line saying it cannot be sold instead of a button. */
+     by rarity (EGE.cards.QUICK_SELL), off the $ in a card's details. Two
+     taps (Sam, 2026-12-05): the first turns it red and says what it pays,
+     the second sells, so a stray tap never costs anybody a card. An Iconic
+     cannot be quick sold: its $ is greyed out and says so. */
   function sellControl(card, parts) {
     var pays = EGE.cards.sellPrice(card);
-    if (!pays) { return el('span', 'ege-zoom__nosell', 'Iconic cards cannot be quick sold.'); }
-
-    var button = el('button', 'fb-btn ege-zoom__sell');
-    button.type = 'button';
+    var button = squareButton('sell', 'Quick sell');
+    if (!pays) {
+      button.disabled = true;
+      button.title = 'Iconic cards cannot be quick sold.';
+      return button;
+    }
     var armed = false;
     var timer = null;
 
     function label(text) {
-      button.innerHTML = '';
-      button.appendChild(document.createTextNode(text));
-      button.appendChild(price(pays));
+      button.title = text + pays + (pays === 1 ? ' diamond' : ' diamonds');
+      button.setAttribute('aria-label', button.title);
     }
     function disarm() {
       armed = false;
       button.classList.remove('is-armed');
-      label('Quick sell \u00b7 ');
+      label('Quick sell for ');
+      if (parts.status.dataset.sell) { parts.status.textContent = ''; delete parts.status.dataset.sell; }
     }
     disarm();
 
@@ -2484,8 +2568,10 @@ EGE.cardsView = (function () {
       if (!armed) {
         armed = true;
         button.classList.add('is-armed');
-        label('Tap again to sell \u00b7 ');
-        parts.status.textContent = '';
+        label('Tap again to sell for ');
+        parts.status.textContent = 'Tap again to sell for ';
+        parts.status.appendChild(price(pays));
+        parts.status.dataset.sell = '1';
         timer = window.setTimeout(disarm, 4000);
         return;
       }
@@ -2514,7 +2600,9 @@ EGE.cardsView = (function () {
         parts.status.textContent = 'Sold for ' + pays + (pays === 1 ? ' diamond. ' : ' diamonds. ') +
           (left ? 'You have ' + left + ' left.' : 'That was your last one.');
         if (!left) {
-          button.hidden = true;
+          /* Nothing left to sell, list or put up: only Share stays. */
+          Array.prototype.forEach.call(button.parentNode.querySelectorAll(
+            '.ege-detail__btn--sell, .ege-detail__btn--auction, .ege-detail__btn--add'), function (b) { b.hidden = true; });
           parts.holder.classList.add('is-sold');
         }
         if (EGE.showcase) { EGE.showcase.forget(); }

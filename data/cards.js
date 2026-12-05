@@ -964,6 +964,51 @@ EGE.cards = (function () {
     return parts.join(' \u00b7 ');
   }
 
+  /* The whole line a card's details print up close, written the way Sam
+     wrote one (2026-12-05): '26/34, 269 PYDS, 5 TDS, 1 INT, 39 RUYDS,
+     2 RUTD'. A runner leads with his carries, a receiver with his
+     catches; an NFL defender gets his tackles and the rest. */
+  function statLine(position, s) {
+    var parts = [];
+    function n(key) { return typeof s[key] === 'number' ? s[key] : 0; }
+    /* A number and its word stay on one line. */
+    function push(count, word) { parts.push(count + '\u00a0' + word); }
+    function rushing() {
+      if (!n('carries') && !n('rushingYards') && !n('rushingTd')) { return; }
+      push(n('rushingYards'), 'RUYDS');
+      if (n('rushingTd')) { push(n('rushingTd'), 'RUTD'); }
+    }
+    function receiving() {
+      push(n('receptions'), 'REC');
+      push(n('receivingYards'), 'RECYDS');
+      if (n('receivingTd')) { push(n('receivingTd'), 'RECTD'); }
+    }
+    var pos = position === 'FB' ? 'RB' : position;
+
+    if (['QB', 'RB', 'WR', 'TE'].indexOf(pos) === -1) {
+      [['tackles', 'TKL'], ['sacks', 'SK'], ['defInts', 'INT'], ['passDef', 'PD'], ['ff', 'FF'], ['defTd', 'TD']]
+        .forEach(function (k) { if (n(k[0])) { push(n(k[0]), k[1]); } });
+      return parts.join(', ') || '0 TKL';
+    }
+    if (pos === 'QB') {
+      parts.push(n('completions') + '/' + n('attempts'));
+      push(n('passingYards'), 'PYDS');
+      push(n('passingTd'), n('passingTd') === 1 ? 'TD' : 'TDS');
+      push(n('interceptions'), 'INT');
+      rushing();
+      return parts.join(', ');
+    }
+    if (pos === 'RB' || (n('carries') > 0 && !n('receptions'))) {
+      push(n('carries'), 'CAR');
+      rushing();
+      if (n('receptions') || n('receivingYards')) { receiving(); }
+      return parts.join(', ');
+    }
+    receiving();
+    rushing();
+    return parts.join(', ');
+  }
+
   function versus(game) {
     return (game.home || game.neutral ? 'vs. ' : 'at ') + game.opponent;
   }
@@ -2305,6 +2350,7 @@ EGE.cards = (function () {
     playBanner: playBanner,
     threeStats: threeStats,
     statSummary: statSummary,
+    statLine: statLine,
     all: all,
     byId: byId,
     pullable: pullable,

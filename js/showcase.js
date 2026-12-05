@@ -14,6 +14,11 @@
    (pick) reads the collection once while editing and draws it a few rows
    at a time as it is scrolled, like the Cards page's binder.
 
+   place(id) is Add to showcase in a card's details (Sam, 2026-12-05): it
+   goes to the player's own page, where every one of the twelve spots is
+   tapped to put the card there, in place of what is in it or in an empty
+   one, and saved at once.
+
    Depends on: data/cards.js, js/cards.js, js/cards-view.js, js/auth.js.
    ========================================================================== */
 
@@ -28,6 +33,7 @@ EGE.showcase = (function () {
   var cache = {};                   /* email -> { ids, players, at } */
   var shown = null;                 /* the player on screen */
   var editing = null;               /* the ids being arranged, while editing */
+  var placing = null;               /* a card's id to put in a spot: { id, scrolled } */
   var ownCards = null;              /* the editor's own collection, once read */
   var ownSerials = null;            /* and its serials */
   var ownPhotos = null;             /* and their card photos */
@@ -213,13 +219,19 @@ EGE.showcase = (function () {
     panel.hidden = !mine && !items.length;
     if (panel.hidden) { return; }
 
+    if (!mine) { placing = null; }
+    var place = mine && placing && !editing ? placing : null;
+    /* Placing waits for the NFL cards too, so no spot looks empty that
+       holds one. */
+    var ready = loaded && !(savedIds(player).some(isNfl) && !nflReady());
+
     var note = byId('showcaseNote');
-    note.textContent = message || (editing
-      ? 'Pick up to ' + SIZE + ' of your cards.'
+    note.textContent = message || (place ? (ready ? 'Tap a spot for this card.' : 'Loading\u2026')
+      : editing ? 'Pick up to ' + SIZE + ' of your cards.'
       : mine && !items.length ? '' : items.length + ' of ' + SIZE);
 
     var edit = byId('showcaseEdit');
-    edit.hidden = !mine || Boolean(editing) || !loaded;
+    edit.hidden = !mine || Boolean(editing) || Boolean(place) || !loaded;
 
     var holder = byId('showcaseCards');
     holder.innerHTML = '';
@@ -231,6 +243,22 @@ EGE.showcase = (function () {
       for (var i = 0; i < SIZE; i += 1) { grid.appendChild(editSlot(i)); }
       holder.appendChild(grid);
       holder.appendChild(editActions());
+      return;
+    }
+
+    if (place) {
+      if (!ready) { return; }
+      /* A folded showcase opens for it. */
+      var fold = panel.querySelector('.ege-collapse');
+      if (panel.classList.contains('is-collapsed') && fold) { fold.click(); }
+      var spots = savedIds(player);
+      for (var at = 0; at < SIZE; at += 1) { grid.appendChild(placeSlot(spots, at)); }
+      holder.appendChild(grid);
+      holder.appendChild(placeActions());
+      if (!place.scrolled) {
+        place.scrolled = true;
+        window.requestAnimationFrame(function () { panel.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+      }
       return;
     }
 
@@ -294,6 +322,84 @@ EGE.showcase = (function () {
     row.appendChild(drop);
     slot.appendChild(row);
     return slot;
+  }
+
+  /* --- Add to showcase from a card's details ----------------------------- */
+
+  /* One of the twelve spots while a card is being placed: what is in it,
+     or an empty spot, either of them a button that puts the card there. */
+  function placeSlot(spots, at) {
+    var id = spots[at];
+    var item = id ? slotItem(id, true) : null;
+    var slot = el('div', 'ege-showcase__slot ege-showcase__slot--place');
+    var here = el('button', item ? 'ege-showcase__here' : 'ege-showcase__add');
+    here.type = 'button';
+    if (item) {
+      var face = item.face();
+      face.setAttribute('aria-hidden', 'true');
+      here.appendChild(face);
+      var mark = el('span', 'ege-showcase__heremark');
+      mark.appendChild(EGE.icon('refresh'));
+      here.appendChild(mark);
+      here.setAttribute('aria-label', 'Put it here, in place of ' + item.label);
+      here.title = 'Replace';
+    } else {
+      here.appendChild(EGE.icon('add'));
+      here.appendChild(el('span', null, 'Put it here'));
+    }
+    here.addEventListener('click', function () { putAt(spots, at, here); });
+    slot.appendChild(here);
+    return slot;
+  }
+
+  /* The card in spot `at`, out of any other spot it was in, saved. */
+  function putAt(spots, at, button) {
+    var id = placing.id;
+    var ids = spots.slice();
+    var target = at < ids.length ? at : ids.length;
+    ids[target] = id;
+    ids = ids.filter(function (one, i) { return one !== id || i === target; });
+    button.disabled = true;
+    EGE.cardStore.setShowcase(ids).then(function (res) {
+      if (!res.ok) {
+        message = res.message;
+        button.disabled = false;
+        draw();
+        return;
+      }
+      placing = null;
+      message = '';
+      delete cache[shown.email];
+      render(shown);
+    });
+  }
+
+  function placeActions() {
+    var row = el('div', 'fb-row fb-row--wrap ege-showcase__actions');
+    var cancel = el('button', 'fb-btn', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', function () {
+      placing = null;
+      message = '';
+      draw();
+    });
+    row.appendChild(cancel);
+    return row;
+  }
+
+  /* From a card's details: to the player's own page, its showcase ready to
+     take the card. */
+  function place(id) {
+    var me = EGE.auth.currentPlayer();
+    if (!me) { return; }
+    placing = { id: id, scrolled: false };
+    editing = null;
+    message = '';
+    if (shown && shown.slug === me.slug && window.location.hash === '#' + me.slug) {
+      draw();
+      return;
+    }
+    window.location.hash = '#' + me.slug;
   }
 
   function editActions() {
@@ -549,6 +655,7 @@ EGE.showcase = (function () {
       editing = null;
       message = '';
     }
+    if (placing && !isMine(player)) { placing = null; }
     shown = player;
     if (!player || !player.email) { draw(); return; }
 
@@ -578,5 +685,5 @@ EGE.showcase = (function () {
     if (edit) { edit.addEventListener('click', startEditing); }
   });
 
-  return { render: render, forget: forget };
+  return { render: render, forget: forget, place: place };
 })();

@@ -2498,14 +2498,25 @@ filters still count, so Holo II on the rarity drop-down makes only Holo IIs.
 What it made comes out face down to turn over, the way one merge does. A
 holo made by Holo all is not merged again in the same go.
 
-Tap a card to hold it up close with the game it came from; the **→** button
-beside its stat line opens that player's page on the card's season and picks
-the game out in the game log. Up close the card is as wide as the facts
-under it and leans toward the pointer, every rarity the way a holo always
-did. The facts leave out what the card already shows: no rarity, no
-fantasy points and no count of your own; a Gold Rush card's Event is just
-*Gold Rush* (Sam, 2026-10-20). Duplicates are kept, and are what trades
-are made of.
+Tap a card to open its **details** (Sam's sketch, 2026-12-05; `detail()` in
+`js/cards-view.js`): the player's name over the card on the left, the close
+top right, and beside the card, in white on the dark with no panel behind
+them, **Game** (*vs. Toledo Week 3, 2022*), **Statline** (the whole line,
+*26/34, 269 PYDS, 5 TDS, 1 INT, 39 RUYDS, 2 RUTD*, from `EGE.cards.statLine`)
+and **Serial** (your serials of it, *#1, #7*; on somebody else's showcase,
+theirs). An event card has its event's sticker off to the right. Under them
+is a row of four square buttons on your own card: **Quick sell** ($, two
+taps, red after the first), **Auction** (the gavel: a price under the row,
+then Put it up lists it on the Market), **Share** (Copy or Download) and
+**Add to showcase** (+), which goes to your player page with all twelve
+showcase spots ready to tap: a full one swaps the card in, an empty one
+adds it, and it saves at once (`EGE.showcase.place`). Somebody else's card
+has Share and Trade for it. Three copies or more still offer the merge
+under the row. The six's stat line opens that player's page on the card's
+season with the game picked out in the game log. The card leans toward the
+pointer, every rarity the way a holo always did. An event's reward card
+keeps the old close-up with Who has it. Duplicates are kept, and are what
+trades are made of.
 
 **Anybody's collection can be looked through.** The first drop-down switches
 from *My collection* to any other player's, with the same filters and sorts.
@@ -2529,9 +2540,9 @@ counted like anybody else (Sam, 2026-10-20). It reads
 
 ### Quick sell
 
-A card of your own up close has **Quick sell**, which sells one copy back for
-diamonds. The first tap turns the button red and says the price; the second
-sells. With copies left, the overlay stays open and counts down; the last copy
+A card of your own up close has **Quick sell** (the $ in its details), which
+sells one copy back for diamonds. The first tap turns the button red and says
+the price; the second sells. With copies left, the overlay stays open and counts down; the last copy
 is stamped *Sold*. It comes off the showcase if it was up, and an open trade
 it was in can no longer be accepted (it expires, the same as a card traded
 away).
@@ -3320,9 +3331,9 @@ them (`list_card_for_sale()`, `MARKET` in `data/cards.js`). Clear library
 takes a player's listings down with nothing returned.
 
 A card can go up two ways: **Sell a card** on the Market, which picks from
-the collection, or **Sell** beside Quick sell on any card of yours up close
-in the Cards page, which opens a price and **Put it up**. That Sell button
-is greyed out once the day's three listings are used.
+the collection, or **Auction** (the gavel) in the details of any card of
+yours, which opens a price and **Put it up**. The gavel is greyed out once
+the day's three listings are used.
 
 ### NFL cards
 
@@ -4761,8 +4772,9 @@ not modified; page-specific styles go in `site.css`:
   on.
 - `headshot/` — the six player headshots.
 - `js/icons.js` — the icons, from Streamline (https://www.streamlinehq.com),
-  free Ultimate set, Bold, licensed CC BY 4.0: this line is the credit the
-  licence asks for.
+  free Ultimate set, Bold, plus the quick sell coin and the auction gavel
+  from the free core set, Solid, all licensed CC BY 4.0: this line is the
+  credit the licence asks for.
 
 Conventions the kit expects: state is a class (`.is-active`, `.is-selected`,
 `.is-sorted`, `.is-on`), and every border is square — the reset forces
