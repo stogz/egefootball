@@ -624,6 +624,31 @@ EGE.nflCards = (function () {
     if (any) { listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { /* a page's own trouble */ } }); }
   }
 
+  /* The face of an NFL player named on a card who has no card of his own
+     to take it from (the passer on one of the six's catches): { espn,
+     collegePhoto, slug } from any line read, a player read, or the sim's
+     rosters once they are in. Null where nobody has one. */
+  function faceOf(name, pos) {
+    if (!name) { return null; }
+    ensure();
+    var line = { name: String(name), pos: pos || '' };
+    var hit = found(built.ids, line) || (pos ? found(built.ids, { name: line.name }) : null);
+    var slug = null;
+    Object.keys(built.players).some(function (key) {
+      var p = built.players[key];
+      if (p.name !== line.name) { return false; }
+      slug = key;
+      if (p.espn && !hit) { hit = { espn: p.espn, collegePhoto: p.collegePhoto }; }
+      return Boolean(p.espn);
+    });
+    if (!hit) {
+      var map = rosterIndex();
+      hit = map ? found(map, line) || found(map, { name: line.name }) : null;
+      if (hit && !hit.espn) { hit = null; }
+    }
+    return hit || slug ? { espn: hit ? hit.espn : null, collegePhoto: Boolean(hit && hit.collegePhoto), slug: slug } : null;
+  }
+
   function list() { ensure(); return built.list; }
   function byId(id) { ensure(); return built.byId[id] || null; }
   function players() { ensure(); return built.players; }
@@ -1355,6 +1380,7 @@ EGE.nflCards = (function () {
     faceless: faceless,
     iconic: function () { ensure(); return built.iconic.slice(); },
     faces: faces,
+    faceOf: faceOf,
     scoringFor: scoringFor,
     threeOf: threeOf,
     forget: function () { withCache = {}; built = null; setsCache = null; }

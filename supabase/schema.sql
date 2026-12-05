@@ -1568,6 +1568,13 @@ create table if not exists public.card_trades (
   resolved_at timestamptz
 );
 
+-- The serial of each card that goes (Sam, 2026-12-05: "You should be able
+-- to trade serials"), in step with give and take: the number on the copy
+-- picked, or 0 where any copy will do (a holo's, or an offer from before):
+-- then the highest-numbered copy goes and the owner keeps the best.
+alter table public.card_trades add column if not exists give_serials integer[] not null default '{}';
+alter table public.card_trades add column if not exists take_serials integer[] not null default '{}';
+
 create index if not exists card_trades_from_idx on public.card_trades (from_email, status);
 create index if not exists card_trades_to_idx on public.card_trades (to_email, status);
 
@@ -1643,7 +1650,10 @@ as $$
    where s.email = p_email;
 $$;
 
-create or replace function public.propose_card_trade(p_to text, p_give text[], p_take text[])
+drop function if exists public.propose_card_trade(text, text[], text[]);
+create or replace function public.propose_card_trade(p_to text, p_give text[], p_take text[],
+                                                     p_give_serials integer[] default null,
+                                                     p_take_serials integer[] default null)
 returns uuid
 language plpgsql
 security definer
@@ -1652,6 +1662,8 @@ as $$
 declare
   v_email text := auth.jwt() ->> 'email';
   v_take  text[] := coalesce(p_take, '{}');
+  v_gs    integer[];
+  v_ts    integer[];
   v_card  text;
   v_id    uuid;
 begin
@@ -1697,8 +1709,12 @@ begin
     raise exception 'You have ten offers out already. Wait for an answer or take one back.';
   end if;
 
-  insert into public.card_trades (from_email, to_email, give, take)
-  values (v_email, p_to, p_give, v_take)
+  -- A serial picked has to be on a copy its owner holds.
+  v_gs := public.trade_serials(v_email, p_give, p_give_serials);
+  v_ts := public.trade_serials(p_to, v_take, p_take_serials);
+
+  insert into public.card_trades (from_email, to_email, give, take, give_serials, take_serials)
+  values (v_email, p_to, p_give, v_take, v_gs, v_ts)
   returning id into v_id;
   return v_id;
 end;
@@ -1715,6 +1731,7 @@ declare
   v_email text := auth.jwt() ->> 'email';
   t       public.card_trades;
   v_card  text;
+  v_i     integer;
 begin
   if v_email is null then
     raise exception 'sign in first';
@@ -1742,20 +1759,25 @@ begin
     for update;
 
   if not public.owns_cards(t.from_email, t.give) or not public.owns_cards(t.to_email, t.take)
-     or not public.cards_free(t.from_email, t.give) or not public.cards_free(t.to_email, t.take) then
+     or not public.cards_free(t.from_email, t.give) or not public.cards_free(t.to_email, t.take)
+     or not public.holds_serials(t.from_email, t.give, t.give_serials)
+     or not public.holds_serials(t.to_email, t.take, t.take_serials) then
     update public.card_trades set status = 'expired', resolved_at = now() where id = t.id;
     return 'expired';
   end if;
 
   -- An event's card that changes hands cools down for 48 hours with its
-  -- new owner (lock_traded_card does nothing to any other card).
-  foreach v_card in array t.give loop
-    perform public.take_card(t.from_email, v_card);
+  -- new owner (lock_traded_card does nothing to any other card). Each
+  -- copy takes its serial with it: the one picked, else the highest.
+  for v_i in 1 .. coalesce(array_length(t.give, 1), 0) loop
+    v_card := t.give[v_i];
+    perform public.take_card_serial(t.from_email, v_card, t.give_serials[v_i]);
     perform public.give_card(t.to_email, v_card);
     perform public.lock_traded_card(t.to_email, v_card);
   end loop;
-  foreach v_card in array t.take loop
-    perform public.take_card(t.to_email, v_card);
+  for v_i in 1 .. coalesce(array_length(t.take, 1), 0) loop
+    v_card := t.take[v_i];
+    perform public.take_card_serial(t.to_email, v_card, t.take_serials[v_i]);
     perform public.give_card(t.from_email, v_card);
     perform public.lock_traded_card(t.from_email, v_card);
   end loop;
@@ -1971,13 +1993,13 @@ begin
 end;
 $$;
 
-revoke all on function public.propose_card_trade(text, text[], text[]) from public, anon;
+revoke all on function public.propose_card_trade(text, text[], text[], integer[], integer[]) from public, anon;
 revoke all on function public.respond_card_trade(uuid, boolean) from public, anon;
 revoke all on function public.cancel_card_trade(uuid) from public, anon;
 revoke all on function public.set_card_showcase(text[]) from public, anon;
 revoke all on function public.admin_clear_card_library(text) from public, anon;
 revoke all on function public.admin_reset_card_goals(text) from public, anon;
-grant execute on function public.propose_card_trade(text, text[], text[]) to authenticated;
+grant execute on function public.propose_card_trade(text, text[], text[], integer[], integer[]) to authenticated;
 grant execute on function public.respond_card_trade(uuid, boolean) to authenticated;
 grant execute on function public.cancel_card_trade(uuid) to authenticated;
 grant execute on function public.set_card_showcase(text[]) to authenticated;
@@ -2617,6 +2639,145 @@ create trigger player_cards_serials
   before insert or update of quantity or delete on public.player_cards
   for each row execute function public.player_cards_serials();
 
+-- Trades (Sam, 2026-12-05): a card's serial can be picked. `p_serials`
+-- in step with `p_cards`; kept only for a plain card (one number a copy)
+-- whose owner holds that number, else 0 (any copy: the highest goes).
+create or replace function public.trade_serials(p_email text, p_cards text[], p_serials integer[])
+returns integer[]
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_out integer[] := '{}';
+  v_s   integer;
+begin
+  for v_i in 1 .. coalesce(array_length(p_cards, 1), 0) loop
+    v_s := coalesce(p_serials[v_i], 0);
+    if v_s > 0 then
+      if public.serials_per_copy(p_cards[v_i]) <> 1 then
+        v_s := 0;
+      elsif not exists (select 1 from public.player_cards
+                         where email = p_email and card_id = p_cards[v_i] and v_s = any(serials)) then
+        raise exception 'Serial #% of that card is not there any more. Pick it again.', v_s;
+      end if;
+    end if;
+    v_out := v_out || v_s;
+  end loop;
+  return v_out;
+end;
+$$;
+
+-- Every serial picked is still where it was.
+create or replace function public.holds_serials(p_email text, p_cards text[], p_serials integer[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select not exists (
+    select 1 from unnest(p_cards, coalesce(p_serials, '{}')) as t(card_id, serial)
+     where coalesce(t.serial, 0) > 0
+       and not exists (select 1 from public.player_cards pc
+                        where pc.email = p_email and pc.card_id = t.card_id and t.serial = any(pc.serials)));
+$$;
+
+-- One copy out of a collection, the one with `p_serial` on it (else the
+-- highest-numbered, as take_card does). Its number goes into this
+-- transaction's pool for the copy given next.
+create or replace function public.take_card_serial(p_email text, p_card text, p_serial integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(p_serial, 0) <= 0 or not exists (select 1 from public.player_cards
+       where email = p_email and card_id = p_card and p_serial = any(serials)) then
+    perform public.take_card(p_email, p_card);
+    return;
+  end if;
+  -- The number comes off with the copy, so the trigger has none to put back.
+  update public.player_cards
+     set serials = array_remove(serials, p_serial), quantity = quantity - 1
+   where email = p_email and card_id = p_card;
+  perform public.put_serials(public.serial_base(p_card), array[p_serial]);
+  delete from public.player_cards
+   where email = p_email and card_id = p_card and quantity <= 0;
+end;
+$$;
+
+-- What each card out of a pack (or a spin, or a Game Pack) was numbered,
+-- for the recently pulled feed: in step with `cards`, a list of numbers
+-- each (a holo's three). Filled as the row goes in, from the newest
+-- numbers on the opener's copies.
+alter table public.card_packs add column if not exists serials jsonb;
+
+create or replace function public.card_pack_serials(p_email text, p_cards text[])
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_out  jsonb := '[]'::jsonb;
+  v_seen jsonb := '{}'::jsonb;
+  v_all  jsonb := '{}'::jsonb;
+  v_card text;
+  v_j    integer;
+  v_per  integer;
+  v_have integer[];
+begin
+  -- Two copies of one card: the first pulled has the lower number.
+  foreach v_card in array coalesce(p_cards, '{}') loop
+    v_all := v_all || jsonb_build_object(v_card, coalesce((v_all ->> v_card)::integer, 0) + 1);
+  end loop;
+  foreach v_card in array coalesce(p_cards, '{}') loop
+    v_j := (v_all ->> v_card)::integer - 1 - coalesce((v_seen ->> v_card)::integer, 0);
+    v_seen := v_seen || jsonb_build_object(v_card, coalesce((v_seen ->> v_card)::integer, 0) + 1);
+    v_per := public.serials_per_copy(v_card);
+    select array(select s from unnest(pc.serials) as s order by s desc) into v_have
+      from public.player_cards pc where pc.email = p_email and pc.card_id = v_card;
+    v_out := v_out || jsonb_build_array(to_jsonb(
+      array(select s from unnest(coalesce(v_have[v_j * v_per + 1 : (v_j + 1) * v_per], '{}')) as s order by s)));
+  end loop;
+  return v_out;
+end;
+$$;
+
+create or replace function public.card_packs_serials()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.serials is null then
+    new.serials := public.card_pack_serials(new.email, new.cards);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists card_packs_serials on public.card_packs;
+create trigger card_packs_serials
+  before insert on public.card_packs
+  for each row execute function public.card_packs_serials();
+
+-- The last packs opened before serials: numbered from what the openers
+-- hold now (the feed shows sixteen).
+update public.card_packs cp set serials = public.card_pack_serials(cp.email, cp.cards)
+ where cp.serials is null
+   and cp.id in (select id from public.card_packs order by opened_at desc limit 64);
+
+revoke all on function public.trade_serials(text, text[], integer[]) from public, anon, authenticated;
+revoke all on function public.holds_serials(text, text[], integer[]) from public, anon, authenticated;
+revoke all on function public.take_card_serial(text, text, integer) from public, anon, authenticated;
+revoke all on function public.card_pack_serials(text, text[]) from public, anon, authenticated;
+revoke all on function public.card_packs_serials() from public, anon, authenticated;
 revoke all on function public.take_serials(text, integer) from public, anon, authenticated;
 revoke all on function public.put_serials(text, integer[]) from public, anon, authenticated;
 revoke all on function public.park_serials(text) from public, anon, authenticated;
@@ -3257,8 +3418,13 @@ as $$
                  and da.award_key ~ '^nsc-[0-9]{4}-.+-w[0-9]+$'
                group by 1) e
        where e.card = any(s.season_cards)), '{}'::jsonb),
-    'teams', to_jsonb(s.team_cards))
-    from (select p_email as email,
+    'teams', to_jsonb(s.team_cards),
+    -- Each showcased card's serials (Sam, 2026-12-05).
+    'serials', coalesce((
+      select jsonb_object_agg(pc.card_id, pc.serials)
+        from public.player_cards pc
+       where pc.email = s.email and pc.card_id = any(s.all_cards) and cardinality(pc.serials) > 0), '{}'::jsonb))
+    from (select p_email as email, v.cards as all_cards,
                  array(select substr(c, 4) from unnest(v.cards) with ordinality as t(c, n)
                         where c like 'pc:%' order by n) as player_cards,
                  array(select substr(c, 5) from unnest(v.cards) with ordinality as t(c, n)
@@ -3306,14 +3472,15 @@ grant execute on function public.player_card_earnings(text) to authenticated;
 -- it cost. At most 16 (four a page, three clicks back).
 -- ===========================================================================
 
+drop function if exists public.recent_card_opens(integer);
 create or replace function public.recent_card_opens(p_limit integer default 16)
-returns table (email text, pack_key text, cards text[], opened_at timestamptz)
+returns table (email text, pack_key text, cards text[], opened_at timestamptz, serials jsonb)
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select cp.email, cp.pack_key, cp.cards, cp.opened_at
+  select cp.email, cp.pack_key, cp.cards, cp.opened_at, cp.serials
     from public.card_packs cp
    order by cp.opened_at desc
    limit least(greatest(coalesce(p_limit, 16), 1), 16);
@@ -6134,6 +6301,17 @@ begin
              and split_part(pc.card_id, ':', 2) || ':' || split_part(pc.card_id, ':', 3)
                  = any(coalesce(p_keys, '{}'))
            group by lower(pc.email)) s;
+  -- And each of those copies' best serial (Sam, 2026-12-05), under a key
+  -- no address can be: { '#serials': { email: { card id: serial } } }.
+  v_out := v_out || jsonb_build_object('#serials', coalesce((
+    select jsonb_object_agg(s.email, s.cards)
+      from (select lower(pc.email) as email, jsonb_object_agg(pc.card_id, pc.serials[1]) as cards
+              from public.player_cards pc
+             where pc.quantity > 0 and cardinality(pc.serials) > 0
+               and lower(pc.email) <> v_email
+               and split_part(pc.card_id, ':', 2) || ':' || split_part(pc.card_id, ':', 3)
+                   = any(coalesce(p_keys, '{}'))
+             group by lower(pc.email)) s), '{}'::jsonb));
   return v_out;
 end;
 $$;

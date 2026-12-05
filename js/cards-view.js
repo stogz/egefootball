@@ -550,10 +550,15 @@ EGE.cardsView = (function () {
     var oppKey = card.oppKey || nflKeyOf(card.opponent);
     var colour = theirs ? colourOf(null, oppKey) : colourOf(card.teamKey, card.simTeam);
     var six = withWho.slug ? EGE.playerBySlug(withWho.slug) : sixNamed(withWho.name);
-    var src = six ? six.headshot
-      : withWho.espn && EGE.espnHeadshot ? EGE.espnHeadshot(withWho.espn, withWho.collegePhoto, 96, 70) : null;
+    /* An NFL player with no id on the card itself (a scoring play names
+       only him) takes his face from the box scores or the sim's rosters. */
+    var face = !six && !withWho.espn && card.season >= 2024 && EGE.nflCards && EGE.nflCards.faceOf
+      ? EGE.nflCards.faceOf(withWho.name, withWho.pos) : null;
+    var espn = withWho.espn || (face && face.espn);
+    var college = withWho.espn ? withWho.collegePhoto : face && face.collegePhoto;
+    var src = six ? six.headshot : espn && EGE.espnHeadshot ? EGE.espnHeadshot(espn, college, 96, 70) : null;
     var pos = withWho.pos || (six && EGE.positionFor ? EGE.positionFor(six, card.season) : '');
-    return whoRow(six ? six.name : withWho.name, pos, faceDot(src, colour));
+    return whoRow(six ? six.name : withWho.name, pos, faceDot(src, colour, face && face.slug));
   }
 
   function ordinal(n) { return ['', '1st', '2nd', '3rd', '4th'][n] || n + 'th'; }
@@ -1722,8 +1727,8 @@ EGE.cardsView = (function () {
     stage.appendChild(row);
     /* A pack bought off its card is paid for as it tears: its serials are
        read once it has (dealCards). */
-    rip.cards = options.cards;
-    if (!options.pack) { freshSerials(options.cards, row); }
+    rip.cards = options.demo ? [] : options.cards;
+    if (!options.pack) { freshSerials(rip.cards, row); }
 
     stage.appendChild(el('p', 'ege-rip__hint', options.blocked || ''));
 
@@ -3415,10 +3420,17 @@ EGE.cardsView = (function () {
       var game = EGE.gamePacks ? EGE.gamePacks.fromKey(row.pack_key) : null;
       var pack = EGE.cards.pack(spun ? row.pack_key.slice(5) : row.pack_key);
       var cards = EGE.cards.packOrder((row.cards || []).map(EGE.cards.byId).filter(Boolean));
+      /* Each card's serials as it was pulled, in step with the row's
+         cards, kept with their card through the reordering. */
+      var queue = {};
+      (row.cards || []).forEach(function (id, i) {
+        (queue[id] = queue[id] || []).push((row.serials || [])[i] || null);
+      });
+      var serials = cards.map(function (card) { return (queue[card.id] || []).shift() || null; });
       return { title: game ? 'Game Pack \u00b7 ' + EGE.gamePacks.title(game)
                  : pack && pack.focus ? pack.name + ' \u00b7 ' + pack.title
                  : (spun ? 'Daily Spin \u00b7 ' : '') + (pack ? pack.name : 'Pack'),
-               email: row.email, when: row.opened_at, cards: cards };
+               email: row.email, when: row.opened_at, cards: cards, serials: serials };
     }).slice(0, RECENT_MAX);
   }
 
@@ -3457,12 +3469,13 @@ EGE.cardsView = (function () {
       tile.appendChild(head);
 
       var strip = el('div', 'ege-pull__cards');
-      pull.cards.forEach(function (card) {
+      pull.cards.forEach(function (card, i) {
         var have = state.owned[card.id] || 0;
-        var node = cardEl(card, {});
+        var serials = pull.serials[i];
+        var node = cardEl(card, { serials: serials });
         if (mine && !have) { node.classList.add('is-gone'); }
         pressable(node, describe(card) + (mine && !have ? ', no longer in your collection' : ''), function () {
-          zoom(card, { owned: state.owned[card.id] || 0, sell: mine, tradeWith: mine ? null : pull.email });
+          zoom(card, { owned: state.owned[card.id] || 0, sell: mine, tradeWith: mine ? null : pull.email, serials: serials });
         });
         strip.appendChild(node);
       });
@@ -3507,16 +3520,19 @@ EGE.cardsView = (function () {
   }
 
   /* A row of cards, small, each one tappable to see it up close. */
-  function cardStrip(ids, emptyText) {
+  /* `serials` in step with `ids`: the serial picked for each, or 0. */
+  function cardStrip(ids, emptyText, serials) {
     var strip = el('div', 'ege-trade__cards');
+    var numbers = {};
+    (ids || []).forEach(function (id, i) { if (serials && serials[i] > 0) { numbers[id] = [serials[i]]; } });
     var cards = (ids || []).map(EGE.cards.byId).filter(Boolean);
     if (!cards.length) {
       strip.appendChild(el('span', 'ege-trade__nothing', emptyText || 'Nothing'));
       return strip;
     }
     cards.forEach(function (card) {
-      var node = cardEl(card, {});
-      pressable(node, describe(card), function () { zoom(card, { owned: state.owned[card.id] || 0 }); });
+      var node = cardEl(card, { serials: numbers[card.id] });
+      pressable(node, describe(card), function () { zoom(card, { owned: state.owned[card.id] || 0, serials: numbers[card.id] }); });
       strip.appendChild(node);
     });
     return strip;
@@ -3553,13 +3569,15 @@ EGE.cardsView = (function () {
     /* Always from the reader's side: what you give, what you get. */
     var youGive = mine ? t.give : t.take;
     var youGet = mine ? t.take : t.give;
+    var giveNos = mine ? t.give_serials : t.take_serials;
+    var getNos = mine ? t.take_serials : t.give_serials;
     var sides = el('div', 'ege-trade__sides');
     var give = el('div', 'ege-trade__side');
     give.appendChild(el('span', 'ege-trade__label', 'You give'));
-    give.appendChild(cardStrip(youGive, 'Nothing \u2014 a gift to you'));
+    give.appendChild(cardStrip(youGive, 'Nothing \u2014 a gift to you', giveNos));
     var get = el('div', 'ege-trade__side');
     get.appendChild(el('span', 'ege-trade__label', 'You get'));
-    get.appendChild(cardStrip(youGet, mine ? 'Nothing \u2014 a gift from you' : 'Nothing'));
+    get.appendChild(cardStrip(youGet, mine ? 'Nothing \u2014 a gift from you' : 'Nothing', getNos));
     sides.appendChild(give);
     sides.appendChild(el('span', 'ege-trade__swap', '\u21c4'));
     sides.appendChild(get);
@@ -3880,7 +3898,8 @@ EGE.cardsView = (function () {
   function openTradeBuilder(preset) {
     var ask = preset && preset.to ? preset : null;
     var startOn = ask && ask.wants ? 'want' : null;
-    var build = { to: null, give: [], take: [], theirs: null, theirsFirst: {}, theirsLocks: {}, missing: null };
+    var build = { to: null, give: [], take: [], theirs: null, theirsFirst: {}, theirsLocks: {}, missing: null,
+                  theirsSerials: {}, giveSerial: {}, takeSerial: {} };
     var stage = openOverlay('Propose a trade', 'ege-rip__stage--trade');
     var panel = el('div', 'fb-panel ege-tradebuilder');
     stage.appendChild(panel);
@@ -3897,6 +3916,10 @@ EGE.cardsView = (function () {
 
     var cols = el('div', 'ege-tradecols');
     panel.appendChild(cols);
+
+    var serialBox = el('div', 'ege-tradebuilder__serials');
+    serialBox.hidden = true;
+    panel.appendChild(serialBox);
 
     var foot = el('div', 'fb-panel__foot');
     var summary = el('span', 'fb-meta');
@@ -3990,7 +4013,7 @@ EGE.cardsView = (function () {
       function cardNode(card) {
         var owned = side.owned();
         var on = side.picked().indexOf(card.id) !== -1;
-        var node = cardEl(card, { count: owned[card.id] });
+        var node = cardEl(card, { count: owned[card.id], serials: side.serials()[card.id] });
         var locked = !on && lockTag(node, side.locks(), owned, card.id);
         function mark(isOn) {
           node.classList.toggle('is-picked', isOn);
@@ -4018,7 +4041,7 @@ EGE.cardsView = (function () {
         return node;
       }
 
-      return { fill: fill, grid: grid, holo: find.holo, want: find.want };
+      return { fill: fill, grid: grid, holo: find.holo, want: find.want, side: side };
     }
 
     /* Each side's Sort menu can also show just the cards one more copy of
@@ -4031,6 +4054,8 @@ EGE.cardsView = (function () {
       first: function () { return state.first; },
       locks: function () { return state.locks; },
       picked: function () { return build.give; },
+      serials: function () { return state.serials; },
+      chosen: function () { return build.giveSerial; },
       none: function () { return 'No cards of yours to offer here.'; },
       holo: { label: 'Cards they can holo', counts: function () { return build.theirs; } },
       want: { label: 'Cards they want', fits: function (card) { return Wants.fitsAny(theirWants(build.to), card); } }
@@ -4041,6 +4066,8 @@ EGE.cardsView = (function () {
       first: function () { return build.theirsFirst; },
       locks: function () { return build.theirsLocks; },
       picked: function () { return build.take; },
+      serials: function () { return build.theirsSerials; },
+      chosen: function () { return build.takeSerial; },
       none: function () { return firstName(build.to) + ' has no cards here.'; },
       holo: { label: 'Cards you can holo', counts: function () { return state.owned; } },
       want: { label: 'Cards you want', fits: function (card) { return Wants.fitsAny(myWants(), card); } }
@@ -4058,6 +4085,49 @@ EGE.cardsView = (function () {
         ? 'You get ' + build.take.length + '. Pick what you give for ' + (build.take.length === 1 ? 'it.' : 'them.')
         : 'Pick at least one of your cards to offer.';
       send.disabled = !build.give.length || build.theirs === null;
+      drawSerials();
+    }
+
+    /* Which serial goes (Sam, 2026-12-05: "You should be able to trade
+       serials"): a picker for each card in the offer whose owner has more
+       than one numbered copy. Left alone, the highest-numbered copy goes. */
+    function serialChoices(side, label) {
+      var list = [];
+      side.picked().forEach(function (id) {
+        var card = EGE.cards.byId(id);
+        var nos = (side.serials()[id] || []).slice().sort(function (a, b) { return a - b; });
+        if (!card || card.holo || nos.length < 2) { return; }
+        var row = el('label', 'ege-tradebuilder__serial');
+        row.appendChild(el('span', 'ege-tradebuilder__serialname', label + ': ' + card.player.name + ' \u00b7 ' +
+          (card.event || 'WK' + card.week) + ' ' + card.season));
+        var select = el('select', 'fb-select');
+        var chosen = side.chosen();
+        if (nos.indexOf(chosen[id]) === -1) { chosen[id] = nos[nos.length - 1]; }
+        nos.forEach(function (n) { select.appendChild(new Option('#' + n, String(n), false, n === chosen[id])); });
+        select.addEventListener('change', function () { chosen[id] = Number(select.value); });
+        row.appendChild(select);
+        list.push(row);
+      });
+      return list;
+    }
+
+    function drawSerials() {
+      if (!mineSide || !theirsSide) { return; }
+      serialBox.innerHTML = '';
+      serialChoices(mineSide.side, 'You give').concat(serialChoices(theirsSide.side, 'You get'))
+        .forEach(function (row) { serialBox.appendChild(row); });
+      serialBox.hidden = !serialBox.firstChild;
+    }
+
+    /* The serial on each card going, in step with `ids`: the one picked,
+       else the highest, so the offer says which copy it is. */
+    function serialsFor(side, ids) {
+      return ids.map(function (id) {
+        var card = EGE.cards.byId(id);
+        var nos = side.serials()[id] || [];
+        if (!card || card.holo || !nos.length) { return 0; }
+        return side.chosen()[id] || Math.max.apply(null, nos);
+      });
     }
 
     /* Their side, and yours too while it is showing the cards that would
@@ -4077,6 +4147,8 @@ EGE.cardsView = (function () {
       build.theirs = null;
       build.theirsFirst = {};
       build.theirsLocks = {};
+      build.theirsSerials = {};
+      build.takeSerial = {};
       build.missing = null;
       drawTheirs();
       Promise.all([EGE.cardStore.collectionFor(email), EGE.cardStore.tradeLocks(email)]).then(function (both) {
@@ -4085,6 +4157,7 @@ EGE.cardsView = (function () {
         build.theirs = got ? got.owned : {};
         build.theirsFirst = got ? got.first : {};
         build.theirsLocks = both[1] || {};
+        build.theirsSerials = (got && got.serials) || {};
         var cooling = false;
         (take || []).forEach(function (id) {
           if (!freeCopies(build.theirs, build.theirsLocks, id)) { cooling = cooling || Boolean(build.theirs[id]); return; }
@@ -4108,7 +4181,8 @@ EGE.cardsView = (function () {
 
     send.addEventListener('click', function () {
       send.disabled = true;
-      EGE.cardStore.proposeTrade(build.to, build.give.slice(), build.take.slice()).then(function (res) {
+      EGE.cardStore.proposeTrade(build.to, build.give.slice(), build.take.slice(),
+        serialsFor(mineSide.side, build.give), serialsFor(theirsSide.side, build.take)).then(function (res) {
         if (!res.ok) {
           summary.textContent = res.message;
           send.disabled = false;
@@ -4371,25 +4445,28 @@ EGE.cardsView = (function () {
     row.appendChild(head);
 
     var sides = el('div', 'ege-trade__sides');
+    var theirNos = ((state.wantHas && state.wantHas.serials) || {})[String(r.player.email).toLowerCase()] || {};
+    function theirs(card) { return theirNos[card.id] ? [theirNos[card.id]] : null; }
+    function yours(card) { return state.serials[card.id] || null; }
     sides.appendChild(wantSide(r.has.length ? 'Has ' + r.has.length + ' you want' : 'Has none you want', r.has,
-      function (card) { zoom(card, { tradeWith: r.player.email }); }, trade));
+      function (card) { zoom(card, { tradeWith: r.player.email, serials: theirs(card) }); }, trade, theirs));
     sides.appendChild(el('span', 'ege-trade__swap', '⇄'));
     sides.appendChild(wantSide(r.wants.length ? 'Wants ' + r.wants.length + ' of yours' : 'Wants none of yours', r.wants,
-      function (card) { zoom(card, { owned: state.owned[card.id] || 0 }); }, trade));
+      function (card) { zoom(card, { owned: state.owned[card.id] || 0, serials: yours(card) }); }, trade, yours));
     row.appendChild(sides);
     return row;
   }
 
   /* One side of a match: the rarest few in one row, each up close on a
      tap, and a "+N" for the rest that opens the trade. */
-  function wantSide(label, cards, open, trade) {
+  function wantSide(label, cards, open, trade, serialsOf) {
     var side = el('div', 'ege-trade__side');
     side.appendChild(el('span', 'ege-trade__label', label));
     var strip = el('div', 'ege-trade__cards' + (cards.length ? ' ege-wantmatch__cards' : ''));
     if (!cards.length) { strip.appendChild(el('span', 'ege-trade__nothing', 'Nothing')); }
     var shown = cards.length > WANT_STRIP ? WANT_STRIP - 1 : cards.length;
     cards.slice(0, shown).forEach(function (card) {
-      var node = cardEl(card, {});
+      var node = cardEl(card, { serials: serialsOf(card) });
       pressable(node, describe(card), function () { open(card); });
       strip.appendChild(node);
     });
@@ -4913,7 +4990,7 @@ EGE.cardsView = (function () {
 
     var body = el('div', 'ege-set__final');
     if (reward) {
-      var face = cardEl(reward, {});
+      var face = cardEl(reward, { serials: state.serials[reward.id] });
       face.classList.add('ege-set__prize');
       pressable(face, describe(reward), function () {
         zoom(reward, typeof state.owned[reward.id] === 'number' ? { owned: state.owned[reward.id], sell: true } : {});

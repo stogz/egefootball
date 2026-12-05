@@ -14841,3 +14841,22 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
 
 /* The cross that empties the League search, every other close's cross. */
 .ege-search__clear > .ege-i { width: 15px; height: 15px; }
+
+/* Which serial goes in a trade (Sam, 2026-12-05). */
+.ege-tradebuilder__serials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 16px 0;
+}
+.ege-tradebuilder__serials[hidden] { display: none; }
+.ege-tradebuilder__serial { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ege-tradebuilder__serialname {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: .8125rem;
+  font-weight: 700;
+}
+.ege-tradebuilder__serial .fb-select { width: auto; min-width: 84px; }
