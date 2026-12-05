@@ -105,6 +105,7 @@ EGE.nflCards = (function () {
       .sort(function (a, b) { return a.season - b.season || a.week - b.week; });
     loaded = true;
     built = null;
+    scoringIndex = null;
     setsCache = null;
     if (EGE.cards && EGE.cards.rebuild) { EGE.cards.rebuild(); }
     listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { /* a page's own trouble */ } });
@@ -406,6 +407,51 @@ EGE.nflCards = (function () {
 
   var HOW_WORD = { run: 'Rushing', 'catch': 'Receiving', pass: 'Passing' };
 
+  /* The three numbers under a performance card's picture (Sam,
+     2026-12-05): the offense's as the six's are (EGE.cards.threeStats), a
+     defender's his three biggest by what they earned on the League page's
+     Top Performers (1 a tackle or a pass broken up, 2 a sack, 3 an
+     interception or a forced fumble, 6 a touchdown), the rarer first on a
+     tie. */
+  var DEF_THREE = [['defTd', 'TD', 6], ['defInts', 'INT', 3], ['ff', 'FF', 3], ['sacks', 'SACK', 2],
+                   ['passDef', 'PD', 1], ['tackles', 'TKL', 1]];
+  function threeOf(pos, s) {
+    if (!isDefense(pos)) { return EGE.cards.threeStats(pos === 'FB' ? 'RB' : pos, s); }
+    var did = DEF_THREE.filter(function (d) { return n(s, d[0]) > 0; })
+      .sort(function (a, c) { return n(s, c[0]) * c[2] - n(s, a[0]) * a[2]; });
+    DEF_THREE.forEach(function (d) { if (did.length < 3 && did.indexOf(d) === -1) { did.push(d); } });
+    return did.slice(0, 3).map(function (d) { return [n(s, d[0]), d[1]]; });
+  }
+
+  /* Another player on a card, by his name in a scoring play: one of the six
+     (his own headshot), a teammate with a line (his ESPN face), or just a
+     name. */
+  function whoOf(b, name, line, six, season) {
+    var slug = six[String(name).toLowerCase()];
+    var mine = slug && EGE.playerBySlug ? EGE.playerBySlug(slug) : null;
+    if (mine) { return { name: mine.name, pos: EGE.positionFor ? EGE.positionFor(mine, season) : mine.position, slug: slug }; }
+    var p = line ? playerFor(b, line) : null;
+    return { name: name, pos: (line && line.pos) || (p && p.position) || '', espn: p && p.espn ? p.espn : null,
+             collegePhoto: Boolean(p && p.collegePhoto) };
+  }
+
+  /* A game's scoring plays as read, for the six's own touchdown cards to
+     find theirs in (passer or receiver, quarter, clock), by season, week
+     and the sim's key of either team. */
+  var scoringIndex = null;
+  function scoringFor(season, week, team) {
+    if (!scoringIndex) {
+      scoringIndex = {};
+      weeks.forEach(function (row) {
+        (row.games || []).forEach(function (g) {
+          var list = readScoring(g.scoring, g.home);
+          [g.home, g.away].forEach(function (k) { scoringIndex[row.season + ':' + row.week + ':' + k] = list; });
+        });
+      });
+    }
+    return scoringIndex[season + ':' + week + ':' + team] || null;
+  }
+
   /* --- building them ------------------------------------------------------ */
 
   function versusOf(home, oppKey, neutral) {
@@ -450,8 +496,8 @@ EGE.nflCards = (function () {
               opponent: EGE.nfl && EGE.nfl.teams[oppKey] ? EGE.nfl.teams[oppKey].name : oppKey,
               oppKey: oppKey, versus: versusOf(side === 0, oppKey, g.neutral || row.week === 22),
               event: g.round || null, playoff: playoff, with: with6.slice(),
-              game: { season: row.season, week: row.week, stats: s, result: result,
-                      line: lineOf((line && line.pos) || p.position, s) }
+              game: { season: row.season, week: row.week, stats: s, result: result, overtime: Boolean(g.ot),
+                      home: side === 0, line: lineOf((line && line.pos) || p.position, s) }
             };
           }
 
@@ -476,6 +522,7 @@ EGE.nflCards = (function () {
             card.grade = round2(card.points * gradeShare(card.position));
             card.rarity = rarityOf(card.id, card.grade, 'performance');
             card.big = bigOf(card.position, s);
+            card.stats3 = threeOf(card.position, s);
             card.headline = card.versus;
             card.line = card.game.line;
             add(card);
@@ -519,12 +566,19 @@ EGE.nflCards = (function () {
               }
               read.points = round2(points);
               read.grade = round2(grade);
+              /* The other player on it (the passer on a catch, the receiver on
+                 a pass) and when it came (Sam's play cards, 2026-12-05). */
+              var other = one.how === 'catch' ? td.from : one.how === 'pass' ? td.by : null;
+              read.with = other ? whoOf(b, other, byName[other], six, row.season) : null;
+              read.at = { q: play.qtr, c: play.clock, dn: null, tg: null };
+              if (one.how === 'pick' && td.yards) { read.yards = td.yards; }
               card.id = 'nt:' + row.season + ':' + p.slug + ':' + row.week + ':' + i;
               card.kind = 'play';
               card.play = read;
               card.points = read.points;
               card.grade = read.grade;
               card.rarity = rarityOf(card.id, read.grade, 'play');
+              card.banner = EGE.cards.playBanner(read);
               card.headline = one.how === 'pick' ? 'Pick-Six'
                 : one.how === 'kick' ? 'Kickoff Return TD' : one.how === 'punt' ? 'Punt Return TD'
                 : yards + ' YD ' + HOW_WORD[one.how] + ' TD';
@@ -1301,6 +1355,8 @@ EGE.nflCards = (function () {
     faceless: faceless,
     iconic: function () { ensure(); return built.iconic.slice(); },
     faces: faces,
+    scoringFor: scoringFor,
+    threeOf: threeOf,
     forget: function () { withCache = {}; built = null; setsCache = null; }
   };
 })();

@@ -328,9 +328,14 @@ EGE.discordPost = (function () {
     return lines.map(function (part, at) { return (at ? '  ' : '- ') + part; });
   }
 
+  /* A big play's words without the card's notes in brackets after them,
+     and none of his turnovers: those are cards, not big plays (Sam's
+     cards, 2026-12-05). */
   function bigPlaysOf(game) {
-    return (game.bigPlays || []).map(function (play) {
-      var text = plain(play);
+    return (game.bigPlays || []).filter(function (play) {
+      return !/^(interception thrown|fumble lost|\d+ yard pick-six thrown)/i.test(String(play));
+    }).map(function (play) {
+      var text = plain(String(play).replace(/\s*\[[^\]]*\]\s*$/, ''));
       return text.length > MAX_PLAY_LENGTH
         ? text.slice(0, MAX_PLAY_LENGTH - 3).replace(/\s+$/, '') + '...'
         : text;

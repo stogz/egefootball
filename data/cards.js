@@ -749,27 +749,53 @@ EGE.cards = (function () {
      (P. Hatch)' -- so this reads the words, and falls back on what the
      player does when the words do not say. A quarterback's dot is a
      completion; a receiver's is a catch. */
+  /* What rides in brackets after a big play's words (nfl-sim/lib/site.js,
+     Sam's play cards, 2026-12-05): the other player on it and the snap.
+     '[w=Trevor Lawrence|p=QB|e=4360310|q=1|c=3:41|d=3|t=8]'. */
+  var TAG = /\s*\[([^\]]*)\]\s*$/;
+
+  function tagOf(text) {
+    var m = TAG.exec(String(text));
+    if (!m) { return null; }
+    var out = {};
+    m[1].split('|').forEach(function (part) {
+      var at = part.indexOf('=');
+      if (at > 0) { out[part.slice(0, at).trim()] = part.slice(at + 1).trim(); }
+    });
+    return out;
+  }
+
+  /* A big play's words alone, for anything that prints them. */
+  function playWords(text) { return String(text || '').replace(TAG, ''); }
+
   function readPlay(text, position) {
-    var t = String(text).toLowerCase();
+    var tag = tagOf(text);
+    var words = playWords(text);
+    var t = words.toLowerCase();
     var yards = Number((t.match(/(\d+)/) || [0, 0])[1]) || 0;
     var touchdown = /touchdown/.test(t);
     var kind;
 
-    if (/pick-six|interception/.test(t)) { kind = 'interception'; }
+    /* His own turnovers (Sam, 2026-12-05): a pass picked off and a ball
+       lost. A pick-six is the interception it always was. */
+    if (/^interception thrown/.test(t)) { kind = 'int'; yards = 0; }
+    else if (/^fumble lost/.test(t)) { kind = 'fumble'; yards = 0; }
+    else if (/pick-six|interception/.test(t)) { kind = 'interception'; }
     else if (/passing|dot/.test(t) && position === 'QB') { kind = 'pass'; }
     else if (/rushing|\brun\b|beast/.test(t)) { kind = 'rush'; }
     else if (/receiving|reception|catch|dot/.test(t)) { kind = 'catch'; }
     else { kind = position === 'QB' ? 'pass' : position === 'RB' ? 'rush' : 'catch'; }
 
     var points;
-    if (kind === 'interception') { points = F.interceptions; }
+    if (kind === 'interception' || kind === 'int') { points = F.interceptions; }
+    else if (kind === 'fumble') { points = F.fumbles; }
     else if (kind === 'pass') { points = yards * F.passingYards + (touchdown ? F.passingTd : 0); }
     else if (kind === 'rush') { points = yards * F.rushingYards + (touchdown ? F.rushingTd : 0); }
     else { points = yards * F.receivingYards + F.receptions + (touchdown ? F.receivingTd : 0); }
 
     /* Every play on one scale for the rarity: what it would have been worth
        carried or caught. A long pass is as rare a thing as a long catch. */
-    var grade = kind === 'interception' ? 0
+    var grade = kind === 'interception' || kind === 'int' || kind === 'fumble' ? 0
       : yards * F.rushingYards + (touchdown ? F.rushingTd : 0) +
         (kind === 'catch' ? F.receptions : 0);
     if (/game-winning|walk-off/.test(t)) { grade += 3; }
@@ -784,17 +810,62 @@ EGE.cards = (function () {
       : /game-winning|walk-off/.test(t) ? 'Game-Winning'
       : /game-icing/.test(t) ? 'Game-Icing' : null;
 
+    /* The other player on it: the bracket's, or the name in brackets an
+       old file wrote after a dot ('55 yard-dot (P. Hatch)'). */
+    var withWho = null;
+    if (tag && tag.w) {
+      withWho = { name: tag.w, pos: tag.p || '', espn: tag.e || null };
+    } else {
+      var named = /\(([^)]+)\)/.exec(words);
+      if (named && /[A-Za-z]/.test(named[1])) { withWho = { name: named[1].trim(), pos: '', espn: null }; }
+    }
+    var at = tag && tag.q ? { q: Number(tag.q), c: tag.c || null, dn: tag.d ? Number(tag.d) : null,
+                              tg: tag.t ? Number(tag.t) : null } : null;
+
     return { kind: kind, yards: yards, touchdown: touchdown, clutch: clutch,
-             points: round2(points), grade: round2(grade) };
+             points: round2(points), grade: round2(grade), with: withWho, at: at };
   }
 
   /* How a play reads on its card: '44 YD RECEIVING TD'. The file's own words
      go underneath, because '65 yard BEAST-mode' is worth keeping. */
-  var KIND_WORD = { pass: 'Passing', rush: 'Rushing', 'catch': 'Receiving', interception: 'Pick-Six' };
+  /* Sam's play cards (2026-12-05): '10-YD TD CATCH', 'XX-YD TD RUSH',
+     'XX-YD TD PASS'; a play that did not score drops the TD. A pick-six is
+     'XX-YD PICK-SIX', a pass picked off 'INT PICKED OFF' and a ball lost
+     'FUMBLE LOST'. `banner` is the two parts the card prints, the first
+     big. */
+  var KIND_WORD = { pass: 'PASS', rush: 'RUSH', run: 'RUSH', 'catch': 'CATCH' };
+
+  function playBanner(play) {
+    if (play.kind === 'int') { return { big: 'INT', small: 'PICKED OFF', gap: true }; }
+    if (play.kind === 'fumble') { return { big: 'FUMBLE', small: 'LOST', gap: true }; }
+    if (play.kind === 'interception') {
+      return play.yards ? { big: String(play.yards), small: '-YD PICK-SIX' } : { big: 'INT', small: 'PICK-SIX', gap: true };
+    }
+    if (play.big) { return { big: play.big.text, small: play.big.unit, gap: true }; }
+    return { big: String(play.yards), small: '-YD ' + (play.touchdown ? 'TD ' : '') + (KIND_WORD[play.kind] || '') };
+  }
 
   function playHeadline(play) {
-    if (play.kind === 'interception') { return 'Pick-Six'; }
-    return play.yards + ' YD ' + KIND_WORD[play.kind] + (play.touchdown ? ' TD' : '');
+    var b = playBanner(play);
+    return (b.big + (b.gap && b.small ? ' ' : '') + b.small).trim();
+  }
+
+  /* The three numbers a performance card prints under its picture, the
+     way the League page's Top Performers pick them (js/app.js topStats;
+     Sam, 2026-12-05): a quarterback's passing touchdowns, passing yards and
+     interceptions (rushing touchdowns in place of the interceptions when he
+     ran in at least as many as he threw picks), everybody else's
+     touchdowns, total yards and catches. YDS is always every yard, PYDS
+     only passing ones, PTD only passing touchdowns. */
+  function threeStats(position, s) {
+    function n(key) { return typeof s[key] === 'number' ? s[key] : 0; }
+    if (position === 'QB') {
+      var last = n('rushingTd') && n('rushingTd') >= n('interceptions') ? [n('rushingTd'), 'RUTD'] : [n('interceptions'), 'INT'];
+      return [[n('passingTd'), 'PTD'], [n('passingYards'), 'PYDS'], last];
+    }
+    return [[n('rushingTd') + n('receivingTd') + n('passingTd'), 'TD'],
+            [n('rushingYards') + n('receivingYards') + n('passingYards'), 'YDS'],
+            [n('receptions'), 'REC']];
   }
 
   /* --- scoring a game ---------------------------------------------------- */
@@ -911,6 +982,7 @@ EGE.cards = (function () {
           perf.grade = round2(points * gradeShare(player.position));
           perf.rarity = rarityOf(perf.id, perf.grade, 'performance', EGE.tierFor(season, player));
           perf.big = bigStats(player.position, game.stats);
+          perf.stats3 = threeStats(EGE.positionFor(player, season), game.stats);
           perf.headline = perf.versus;
           perf.line = statSummary(player.position, game.stats);
           catalogue[perf.id] = perf;
@@ -929,7 +1001,9 @@ EGE.cards = (function () {
             if (read.clutch && !(game.result.teamScore > game.result.opponentScore)) { read.clutch = null; }
             play.rarity = rarityOf(play.id, read.grade, 'play');
             play.headline = playHeadline(read);
-            play.line = text;
+            play.banner = playBanner(read);
+            play.text = playWords(text);
+            play.line = play.text;
             catalogue[play.id] = play;
             list.push(play);
           });
@@ -2195,6 +2269,9 @@ EGE.cards = (function () {
     packCover: packCover,
     sellPrice: sellPrice,
     readPlay: readPlay,
+    playWords: playWords,
+    playBanner: playBanner,
+    threeStats: threeStats,
     statSummary: statSummary,
     all: all,
     byId: byId,
