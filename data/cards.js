@@ -90,6 +90,7 @@ EGE.cards = (function () {
     'p:2028:sam-stogsdill:3',
     'h:2028:jaykeb-stewart:22:2',
     'p:2031:andrew-parr:9',
+    'p:2033:paxon-hatch:5',
   ];
 
   /* A performance is graded on its fantasy points times the position's
