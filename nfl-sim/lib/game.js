@@ -36,6 +36,15 @@
    Numbers are tuned so a league of average teams plays like the 2023 NFL;
    node nfl-sim/check.js holds it to that.
 
+   A game with a stat line set by hand (Sam, 2026-12-06: lib/script.js)
+   has a director, `opts.director(g)`, that leans on the same dice the
+   game rolls anyway: who the ball goes to, how often the team throws, how
+   far a catch or a run goes, whether a drive ends in the end zone, and
+   any play written in ("a 77-yard touchdown catch"), which it calls when
+   the game gets to a snap where it fits. Every yard still comes from a
+   play, so the box score, the drive chart and the plays all add up.
+   Without a director nothing here rolls a die more or less than before.
+
    With `opts.log` the game also keeps every play as it happened, for Live
    Mode (lib/live.js turns it into the snap-by-snap feed): who had the
    ball where, the call, what came of it, and what it added to every line
@@ -234,8 +243,13 @@ function stat(g, side, p, key, n) {
   }
 }
 
-/* Three touchdowns already, for anybody but a quarterback. */
+/* Three touchdowns already, for anybody but a quarterback. A stat line set
+   by hand says for itself how many he scores. */
 function capped(g, p) {
+  if (g.dir && p) {
+    const set = g.dir.capped(p);
+    if (set !== null) { return set; }
+  }
   if (!p || p.pos === 'QB') { return false; }
   const line = g.box[p.id];
   return Boolean(line) && (line.recTd || 0) + (line.rushTd || 0) >= 3;
@@ -289,6 +303,8 @@ function scored(g, side, kind, text) {
    that, none after a second), and nothing at all with `spareEge`. */
 function hurt(g, side, p, base) {
   if (!p || p.standIn || g.opts.noInjuries) { return; }
+  /* A player whose line is set by hand plays the whole game. */
+  if (g.dir && g.dir.spare(p)) { return; }
   const scale = p.ege ? (g.opts.spareEge ? 0 : typeof g.opts.egeRisk === 'number' ? g.opts.egeRisk : 1) : 1;
   if (!scale) { return; }
   const risk = base * (1.5 - (typeof p.durability === 'number' ? p.durability : 70) / 100);
@@ -540,6 +556,7 @@ function kickoff(g, kicker) {
   }
   let spot = Math.round(23 + g.rng.gauss() * 6);
   if (g.rng() < 0.025) { spot = 38 + Math.round(g.rng.exp(10)); }
+  if (g.dir) { spot = g.dir.start(g, recv, spot, 'kick'); }
   note(g, { ret: who(g, recv, returner), yds: clamp(spot, 5, 70) });
   tick(g, 6);
   startPossession(g, recv, clamp(spot, 5, 70));
@@ -582,6 +599,7 @@ function punt(g) {
   } else {
     let ret = Math.max(0, Math.round(8.5 + g.rng.gauss() * 6));
     if (g.rng() < 0.03) { ret += Math.round(g.rng.exp(18)); }
+    if (g.dir) { ret = Math.max(0, g.dir.start(g, d, 100 - land + ret, 'punt') - (100 - land)); }
     recvYl = 100 - land + ret;
     seconds = 11;
     note(g, { ret: who(g, d, returner), yds: Math.min(ret, land) });
@@ -599,14 +617,16 @@ function punt(g) {
   turnover(g, recvYl);
 }
 
-function fieldGoal(g) {
+function fieldGoal(g, forced) {
   const o = g.poss;
   const K = g.sides[o].day.k;
   const dist = 100 - g.yl + 17;
   g.stats[o].fga += 1;
   stat(g, o, K, 'fga', 1);
   afterPlay(g, 5, true);
-  const made = g.rng() < fgChance(K, dist) && g.rng() > 0.01;
+  const chance = g.dir ? g.dir.kick(K, fgChance(K, dist)) : fgChance(K, dist);
+  const made = forced ? true : g.rng() < chance && g.rng() > 0.01;
+  if (forced) { g.dir.did(forced); }
   note(g, { k: 'fg', team: o, kicker: who(g, o, K), dist, made });
   g.kicks.push({ team: g.sides[o].team.key, dist, made });
   if (made) {
@@ -652,6 +672,8 @@ function fourthDown(g) {
   let goChance = 0;
   if (inRange) {
     if (togo <= 1 && g.yl < 97) { goChance = 0.55; } else if (togo <= 1) { goChance = 0.65; } else if (togo <= 2) { goChance = 0.3; } else if (togo <= 4 && g.yl >= 95) { goChance = 0.15; }
+    /* A kicker whose field goals are set by hand is sent out more. */
+    if (g.dir) { goChance = g.dir.goFor(K, goChance); }
     return g.rng() < goChance ? 'go' : 'fg';
   }
   if (g.yl >= 50) {
@@ -745,17 +767,21 @@ function snap(g) {
   const o = g.poss;
   const O = g.sides[o].day;
   const shot = lastShot(g);
-  if (g.down === 4 && !shot) {
+  /* A play written into a stat line set by hand, once the game reaches a
+     snap it fits (lib/script.js). */
+  const forced = g.dir ? g.dir.forced(g, shot, mode) : null;
+  if (forced && forced.kind === 'fg') { fieldGoal(g, forced); return; }
+  if (g.down === 4 && !shot && !forced) {
     const call = fourthDown(g);
     if (call === 'punt') { punt(g); return; }
     if (call === 'fg') { fieldGoal(g); return; }
-  } else if (!shot && endOfHalfKick(g)) {
+  } else if (!shot && !forced && endOfHalfKick(g)) {
     fieldGoal(g);
     return;
   }
 
   /* Pre-snap flags replay the down. */
-  if (!shot) {
+  if (!shot && !forced) {
     const r = g.rng();
     if (r < 0.03) { note(g, { k: 'flag', team: o, flag: 'False start' }); flag(g, o, -5, false); return; }
     if (r < 0.045) { note(g, { k: 'flag', team: o, flag: 'Offside' }); flag(g, 1 - o, 5, false); return; }
@@ -766,7 +792,15 @@ function snap(g) {
   if (startDown === 3) { st.third += 1; }
   if (startDown === 4) { st.fourth += 1; }
   g.converted = false;
-  if (shot) { hailMary(g); } else if (g.rng() < passRate(g, O, mode)) { pass(g, mode); } else { run(g, mode); }
+  if (forced) {
+    if (forced.kind === 'run') { run(g, mode, forced); } else { pass(g, mode, forced); }
+  } else if (shot) {
+    hailMary(g);
+  } else if (g.rng() < (g.dir ? g.dir.passRate(g, passRate(g, O, mode)) : passRate(g, O, mode))) {
+    pass(g, mode);
+  } else {
+    run(g, mode);
+  }
   if (g.converted) {
     if (startDown === 3) { st.thirdMade += 1; }
     if (startDown === 4) { st.fourthMade += 1; }
@@ -857,10 +891,12 @@ function twoHighChance(def, O) {
   return clamp(def.twoHigh + 1.5 * (O.offense.deep - NORM.deep) + 0.012 * (O.deepThreat - MID), 0.1, 0.9);
 }
 
-function pickTarget(O, kind, rng, skip) {
+/* Who a throw of this kind goes to. `lean` (a stat line set by hand) looks
+   for some more and some less. */
+function pickTarget(O, kind, rng, skip, lean) {
   const list = skip ? O.targets.filter((t) => !skip(t.p)) : O.targets;
   return rng.pick(list.length ? list : O.targets, (t) => t.share * SUIT[t.group][kind] * Math.exp((t.catch[kind] - MID) / 45) *
-    (1 + CHEMISTRY.looks[t.group] * t.chem));
+    (1 + CHEMISTRY.looks[t.group] * t.chem) * (lean ? lean(t.p) : 1));
 }
 
 /* Who covers the target, and how well, for this call. */
@@ -899,14 +935,17 @@ function airYards(kind, rng) {
 }
 
 function tackler(g, d, list) {
-  const p = g.rng.pick(list, (x) => x[1])[0];
+  const p = g.rng.pick(list, (x) => x[1] * (g.dir ? g.dir.weight(x[0], 'tackles') : 1))[0];
   note(g, { tk: who(g, d, p) });
   stat(g, d, p, 'tackles', 1);
   hurt(g, d, p, 0.0012);
   return p;
 }
 
-function pass(g, mode) {
+/* A pass. `f` is a play written into a stat line set by hand
+   (lib/script.js): a catch of so many yards, a throw, a pick or a sack,
+   which the snap's own call then delivers. */
+function pass(g, mode, f) {
   const rng = g.rng;
   const o = g.poss;
   const d = 1 - o;
@@ -921,7 +960,9 @@ function pass(g, mode) {
 
   /* The call. */
   let kind;
-  if (rng() < off.screen * (g.down >= 3 && g.togo >= 8 ? (g.togo >= 15 ? 0.3 : 0.5) : 1) * (hurry ? 0.4 : 1)) {
+  if (f && f.depth) {
+    kind = f.depth;
+  } else if (rng() < off.screen * (g.down >= 3 && g.togo >= 8 ? (g.togo >= 15 ? 0.3 : 0.5) : 1) * (hurry ? 0.4 : 1)) {
     kind = 'screen';
   } else {
     let sh = off.short;
@@ -937,6 +978,7 @@ function pass(g, mode) {
       /* The last half-minute of a half, far from the end zone: shots. */
       if (g.clock <= 30 && (g.qtr === 2 || g.qtr >= 4) && room >= 40) { de *= 1.6; sh *= 0.6; }
     }
+    if (g.dir) { const lean = g.dir.depths(g, sh, mi, de); sh = lean[0]; mi = lean[1]; de = lean[2]; }
     if (room <= 22) { mi += de; de = 0; }
     const x = rng() * (sh + mi + de);
     kind = x < sh ? 'short' : x < sh + mi ? 'mid' : 'deep';
@@ -959,17 +1001,24 @@ function pass(g, mode) {
                        0.4 * (off.pass - NORM.pass) -
                        0.002 * (poise - MID) - 0.006 * edge - CHEMISTRY.pressure * O.protect,
                        0.06 - 0.02 * Math.min(1, O.protect), 0.65);
-  const pressured = rng() < pPress;
+  if (f && f.kind === 'sack') {
+    st.pressures += 1;
+    sack(g, blitz, f);
+    return;
+  }
+  const pressured = !f && rng() < pPress;
   if (pressured) {
     st.pressures += 1;
     hurt(g, o, qb, 0.0025);
-    const pSack = clamp(0.22 - 0.004 * (poise - MID) - 0.003 * (mob - MID) + (blitz ? 0.02 : 0) + (kind === 'deep' ? 0.04 : 0), 0.06, 0.45) *
+    let pSack = clamp(0.22 - 0.004 * (poise - MID) - 0.003 * (mob - MID) + (blitz ? 0.02 : 0) + (kind === 'deep' ? 0.04 : 0), 0.06, 0.45) *
                   (1 - CHEMISTRY.sacked * O.protect);
-    const pScramble = kind === 'screen' ? 0 : clamp(0.12 + 0.006 * (mob - MID), 0.02, 0.35);
+    let pScramble = kind === 'screen' ? 0 : clamp(0.12 + 0.006 * (mob - MID), 0.02, 0.35);
+    if (g.dir) { pSack = g.dir.sack(d, pSack); pScramble = g.dir.scramble(qb, pScramble); }
     const x = rng();
     if (x < pSack) { sack(g, blitz); return; }
     if (x < pSack + pScramble) { scramble(g, mode); return; }
-  } else if (kind !== 'screen' && rng() < clamp(0.026 + 0.0025 * (mob - MID), 0.004, 0.08)) {
+  } else if (!f && kind !== 'screen' && rng() < (g.dir ? g.dir.scramble(qb, clamp(0.026 + 0.0025 * (mob - MID), 0.004, 0.08)) :
+                                                   clamp(0.026 + 0.0025 * (mob - MID), 0.004, 0.08))) {
     scramble(g, mode);
     return;
   }
@@ -980,7 +1029,7 @@ function pass(g, mode) {
 
   /* Offensive holding wipes out the play; defensive holding gives five
      and a first down. */
-  const holding = rng();
+  const holding = f ? 1 : rng();
   if (holding < 0.034) {
     st.attempts -= 1;
     st.plays -= 1;
@@ -998,7 +1047,14 @@ function pass(g, mode) {
     return;
   }
 
-  const t = pickTarget(O, kind, rng, room <= 12 ? (p) => capped(g, p) : null);
+  let t;
+  if (f && f.kind === 'catch') {
+    t = O.targets.filter((x) => x.p.id === f.id)[0];
+  } else if (f && f.kind === 'throw') {
+    t = pickTarget(O, kind, rng, (p) => !g.dir.takes(p, f), g.dir.lean(g));
+  } else {
+    t = pickTarget(O, kind, rng, room <= 12 ? (p) => capped(g, p) : null, g.dir ? g.dir.lean(g) : null);
+  }
   const target = t.p;
   const { defender, cov } = coverage(D, t, kind, man, twoHigh, blitz);
   note(g, { to: who(g, o, target) });
@@ -1015,11 +1071,23 @@ function pass(g, mode) {
   pComp = clamp(pComp, 0.08, 0.95);
   const decision = 0.6 * poise + 0.4 * skill(qb, 'accuracy');
   const hands = 0.5 * skill(defender, defender.pos === 'LB' ? 'cover' : 'ball') + 0.5 * D.ballSkills;
-  const pInt = clamp(PICKED[kind] * Math.exp(-(decision - MID) / 36) * Math.exp((hands - MID) / 32) *
+  let pInt = clamp(PICKED[kind] * Math.exp(-(decision - MID) / 36) * Math.exp((hands - MID) / 32) *
                      Math.exp(-(rec - cov) / 55) * (pressured ? 1.6 : 1) * (1 - CHEMISTRY.picked * Math.min(1, t.chem)), 0.001, 0.15);
-  const x = rng();
-  const reach = airYards(kind, rng);
-  const air = Math.min(reach, room);
+  if (g.dir && !f) {
+    pComp = g.dir.comp(qb, target, pComp);
+    pInt = g.dir.inter(qb, d, pInt);
+  }
+  let x = rng();
+  const reach = f && typeof f.air === 'number' ? f.air : airYards(kind, rng);
+  let air = Math.min(reach, room);
+  if (f) {
+    /* The written play: caught, or picked off. */
+    x = f.kind === 'pick' ? pComp : 0;
+    g.dir.did(f);
+  } else if (g.dir && x < pComp && g.dir.deny(qb, target)) {
+    /* Somebody whose line is full: it falls incomplete. */
+    x = pComp + pInt + (1 - pComp - pInt) * rng();
+  }
   /* How far the throw went in the air, kept for Live Mode's field (Sam,
      2026-11-29): the dotted line to the catch, or to where it fell, into
      the end zone too, as far as its back line. */
@@ -1028,7 +1096,9 @@ function pass(g, mode) {
   if (x < pComp) {
     /* Caught. */
     let yac = 0;
-    if (air < room) {
+    if (f) {
+      yac = Math.max(0, f.yards - Math.max(0, air));
+    } else if (air < room) {
       const factor = Math.exp((t.after - D.tackling) / 42) * (room <= 15 ? 0.5 : 1);
       yac = Math.round(rng.exp(YAC[kind] * factor));
       const breakaway = clamp(0.012 + 0.0009 * (t.speed - D.range) + (kind === 'deep' ? 0.025 : 0), 0.003, 0.08);
@@ -1036,7 +1106,16 @@ function pass(g, mode) {
     }
     let gain = Math.min(room, air + yac);
     if (gain < -5) { gain = -5; }
-    if (gain >= room && capped(g, target)) { gain = room - 1; }
+    if (f) {
+      gain = f.td ? room : f.yards;
+    } else {
+      if (gain >= room && capped(g, target)) { gain = room - 1; }
+      if (g.dir) {
+        gain = g.dir.gain(g, [[target, 'rec'], [qb, 'pass']], gain, room);
+        /* Caught shorter than it was thrown: it was thrown shorter. */
+        if (gain < room && gain < air) { air = gain; note(g, { air: gain }); }
+      }
+    }
     note(g, { res: 'c', yds: gain });
     const after = clamp(gain - Math.max(0, air), 0, Math.max(0, gain));
     st.completions += 1;
@@ -1062,10 +1141,11 @@ function pass(g, mode) {
       return;
     }
     if (!oob) {
-      const tk = defender && rng() < 0.5 ? defender : null;
+      let tk = defender && rng() < 0.5 ? defender : null;
+      if (tk && g.dir && !g.dir.weight(tk, 'tackles')) { tk = null; }
       if (tk) { note(g, { tk: who(g, d, tk) }); stat(g, d, tk, 'tackles', 1); } else { tackler(g, d, [[D.lb[0], 1], [D.lb[1], 1], [D.s[0], 1], [D.s[1], 1], [D.cb[0], 0.6], [D.cb[1], 0.6]]); }
     }
-    if (rng() < 0.008) {
+    if (!f && rng() < 0.008) {
       /* Fumble after the catch, recovered by the defense. */
       note(g, { fum: who(g, o, target) });
       stat(g, o, target, 'fumLost', 1);
@@ -1085,13 +1165,15 @@ function pass(g, mode) {
     /* Picked off. */
     st.ints += 1;
     stat(g, o, qb, 'passInt', 1);
-    const picker = rng.pick([[defender, 2.2], [D.s[0], 1], [D.s[1], 1], [D.cb[0], 0.5], [D.cb[1], 0.5], [D.lb[0], 0.25]], (x) => x[1])[0];
+    const picker = f ? g.dir.player(f) : rng.pick([[defender, 2.2], [D.s[0], 1], [D.s[1], 1], [D.cb[0], 0.5], [D.cb[1], 0.5], [D.lb[0], 0.25]],
+      (y) => y[1] * (g.dir ? g.dir.weight(y[0], 'ints') : 1))[0];
     stat(g, d, picker, 'ints', 1);
     const pick = turned(g, o, 'int', qb, picker);
     const spot = g.yl + Math.max(1, air);
     note(g, { res: 'i', by: who(g, d, picker) });
     afterPlay(g, 7, true);
-    if (rng() < 0.075) {
+    const six = rng() < 0.075;
+    if (f ? f.td : six) {
       note(g, { yds: Math.min(100, spot) });
       pick.td = true;
       pick.yards = Math.min(100, spot);
@@ -1159,7 +1241,7 @@ function hailMary(g) {
   st.attempts += 1;
   st.deepAttempts += 1;
   stat(g, o, qb, 'passAtt', 1);
-  const t = pickTarget(O, 'deep', rng, (p) => capped(g, p));
+  const t = pickTarget(O, 'deep', rng, (p) => capped(g, p), g.dir ? g.dir.lean(g) : null);
   const target = t.p;
   const { defender, cov } = coverage(D, t, 'deep', false, true, false);
   note(g, { to: who(g, o, target) });
@@ -1171,9 +1253,11 @@ function hailMary(g) {
   const decision = 0.6 * skill(qb, 'poise') + 0.4 * skill(qb, 'accuracy');
   const hands = 0.5 * skill(defender, defender.pos === 'LB' ? 'cover' : 'ball') + 0.5 * D.ballSkills;
   const pInt = clamp(0.14 * Math.exp((hands - MID) / 40) * Math.exp(-(decision - MID) / 50), 0.06, 0.25);
-  const x = rng();
+  let x = rng();
   const depth = rng();
   afterPlay(g, Math.max(8, Math.ceil(g.clock)), true);
+  /* A catch that would overrun a line set by hand is knocked down. */
+  if (g.dir && x < pTd + pShort && g.dir.deny(qb, target, room, x < pTd)) { x = 1; }
 
   if (x < pTd + pShort) {
     /* Caught: in the end zone, or short of it and brought down. */
@@ -1210,7 +1294,8 @@ function hailMary(g) {
     /* Picked off in the end zone: a touchback, or a short return. */
     st.ints += 1;
     stat(g, o, qb, 'passInt', 1);
-    const picker = rng.pick([[defender, 1.5], [D.s[0], 1], [D.s[1], 1], [D.cb[0], 0.5], [D.cb[1], 0.5]], (y) => y[1])[0];
+    const picker = rng.pick([[defender, 1.5], [D.s[0], 1], [D.s[1], 1], [D.cb[0], 0.5], [D.cb[1], 0.5]],
+      (y) => y[1] * (g.dir ? g.dir.weight(y[0], 'ints') : 1))[0];
     stat(g, d, picker, 'ints', 1);
     turned(g, o, 'int', qb, picker);
     note(g, { res: 'i', by: who(g, d, picker) });
@@ -1232,14 +1317,15 @@ function hailMary(g) {
   advance(g, 0);
 }
 
-function sack(g, blitz) {
+function sack(g, blitz, f) {
   const rng = g.rng;
   const o = g.poss;
   const d = 1 - o;
   const O = g.sides[o].day;
   const D = g.sides[d].day;
   const st = g.stats[o];
-  const loss = clamp(Math.round(5 + rng.exp(2.3)), 1, 16);
+  let loss = clamp(Math.round(5 + rng.exp(2.3)), 1, 16);
+  if (f && f.yards) { loss = clamp(f.yards, 1, Math.max(1, g.yl - 1)); }
   st.sacks += 1;
   st.sackYards += loss;
   st.yards -= loss;
@@ -1250,7 +1336,8 @@ function sack(g, blitz) {
   const depth = D.depth;
   rushers.push([depth.EDGE[2] || D.edge[1], 0.5], [depth.DI[2] || D.di[1], 0.3], [D.lb[0], blitz ? 0.6 : 0.3],
                [D.lb[1], blitz ? 0.3 : 0.1], [D.s[0], blitz ? 0.2 : 0.05], [D.cb[2], 0.04]);
-  const sacker = rng.pick(rushers, (x) => x[1])[0];
+  const sacker = f ? g.dir.player(f) : rng.pick(rushers, (x) => x[1] * (g.dir ? g.dir.weight(x[0], 'sacks') : 1))[0];
+  if (f) { g.dir.did(f); }
   note(g, { sack: who(g, d, sacker), yds: -loss });
   stat(g, d, sacker, 'sacks', 1);
   hurt(g, o, O.qb, 0.012);
@@ -1280,6 +1367,7 @@ function scramble(g, mode) {
   let gain = Math.round(1 + rng.exp(Math.max(2, 4.6 + 0.1 * (mob - MID))));
   if (gain > 25 && rng() < 0.6) { gain = 25; }
   gain = Math.min(gain, 100 - g.yl);
+  if (g.dir) { gain = g.dir.gain(g, [[qb, 'rush']], gain, 100 - g.yl); }
   note(g, { scramble: true, yds: gain });
   st.scrambles += 1;
   st.carries += 1;
@@ -1307,7 +1395,9 @@ function scramble(g, mode) {
    more with legs like his and less without. */
 function qbRunChance(off, qb) { return off.qbRun * clamp((skill(qb, 'mobility') - 60) / 20, 0.2, 1.6); }
 
-function run(g, mode) {
+/* A run. `f` is a run written into a stat line set by hand (lib/script.js):
+   who, how far, whether it scores. */
+function run(g, mode, f) {
   const rng = g.rng;
   const o = g.poss;
   const d = 1 - o;
@@ -1323,9 +1413,10 @@ function run(g, mode) {
 
   /* Third or fourth and a yard: the quarterback sneak, about as sure a
      thing as football has. */
-  if (g.down >= 3 && g.togo <= 1 && room > 1 && rng() < (g.down === 4 ? 0.5 : 0.3)) {
+  if (!f && g.down >= 3 && g.togo <= 1 && room > 1 && rng() < (g.down === 4 ? 0.5 : 0.3)) {
     const push = O.runBlockInside - D.runDefInside;
-    const gain = rng() < clamp(0.82 + 0.006 * push, 0.6, 0.95) ? (rng() < 0.75 ? 1 : 2) : 0;
+    let gain = rng() < clamp(0.82 + 0.006 * push, 0.6, 0.95) ? (rng() < 0.75 ? 1 : 2) : 0;
+    if (g.dir) { gain = g.dir.gain(g, [[qb, 'rush']], gain, room); }
     note(g, { k: 'run', team: o, ball: who(g, o, qb), yds: gain, sneak: true });
     st.carries += 1;
     st.plays += 1;
@@ -1343,14 +1434,20 @@ function run(g, mode) {
   let carrier;
   let qbRun = false;
   let outside = rng() < off.outside * (room <= 3 ? 0.5 : 1);
-  if (rng() < qbRunChance(off, qb)) {
+  const keep = rng() < (g.dir ? g.dir.qbRun(g, qb, qbRunChance(off, qb)) : qbRunChance(off, qb));
+  if (f) {
+    carrier = g.dir.player(f);
+    qbRun = carrier === qb;
+    if (!qbRun && carrier.pos === 'WR') { outside = true; }
+  } else if (keep) {
     carrier = qb;
     qbRun = true;
-  } else if (rng() < 0.025) {
+  } else if (rng() < (g.dir ? g.dir.sweep(O, 0.025) : 0.025)) {
     carrier = O.wrs.reduce((a, b) => (skill(b, 'speed') > skill(a, 'speed') ? b : a));
     outside = true;
   } else {
-    carrier = O.rbs.length > 1 ? rng.pick(O.rbs, (p) => (p === O.rbs[0] ? 1.4 * Math.exp((p.ovr - O.rbs[1].ovr) / 30) : 1)) : O.rbs[0];
+    carrier = O.rbs.length > 1 ? rng.pick(O.rbs, (p) => (p === O.rbs[0] ? 1.4 * Math.exp((p.ovr - O.rbs[1].ovr) / 30) : 1) *
+      (g.dir ? g.dir.carry(g, p) : 1)) : O.rbs[0];
     /* Near the goal line the other back gets it once this one has three. */
     if (room <= 12 && capped(g, carrier)) { carrier = O.rbs.filter((p) => p !== carrier && !capped(g, p))[0] || carrier; }
   }
@@ -1391,7 +1488,13 @@ function run(g, mode) {
   }
   if (room <= 2 && gain < room && rng() < clamp(0.12 + 0.004 * adv + (qbRun ? 0.05 : 0), 0.02, 0.3)) { gain = room; }
   gain = Math.min(gain, room);
-  if (gain >= room && !qbRun && capped(g, carrier)) { gain = room - 1; }
+  if (f) {
+    gain = f.td ? room : f.yards;
+    g.dir.did(f);
+  } else {
+    if (gain >= room && !qbRun && capped(g, carrier)) { gain = room - 1; }
+    if (g.dir) { gain = g.dir.gain(g, [[carrier, 'rush']], gain, room); }
+  }
   note(g, { k: 'run', team: o, ball: who(g, o, carrier), yds: gain });
   if (gain >= 10) { st.explosive += 1; st.explosiveRun += 1; }
   st.rushYards += gain;
@@ -1402,7 +1505,7 @@ function run(g, mode) {
   hurt(g, o, carrier, 0.0035);
 
   /* Offensive holding takes it back. */
-  if (gain > 3 && rng() < 0.025) {
+  if (!f && gain > 3 && rng() < 0.025) {
     if (gain >= 10) { st.explosive -= 1; st.explosiveRun -= 1; }
     st.carries -= 1;
     st.plays -= 1;
@@ -1430,7 +1533,7 @@ function run(g, mode) {
       [[D.di[0], 1.2], [D.di[1], 1.2], [D.lb[0], 1.6], [D.lb[1], 1.3], [D.edge[0], 0.6], [D.edge[1], 0.6], [D.s[0], 0.4], [D.s[1], 0.5]];
     tackler(g, d, list);
   }
-  if (rng() < 0.0068) {
+  if (!f && rng() < 0.0068) {
     note(g, { fum: who(g, o, carrier) });
     stat(g, o, carrier, 'fumLost', 1);
     turned(g, o, 'fumble', carrier, null);
@@ -1515,9 +1618,14 @@ function playGame(home, away, rng, opts) {
     firstReceiver: rng() < 0.5 ? 0 : 1,
     plays: opts.log ? [] : null,
     people: opts.log ? {} : null,
-    cur: null
+    cur: null,
+    dir: null
   };
   g.teamWas = [Object.assign({}, g.stats[0]), Object.assign({}, g.stats[1])];
+  if (opts.director) {
+    g.dir = opts.director(g);
+    g.edge = [g.edge[0] + g.dir.edge(0), g.edge[1] + g.dir.edge(1)];
+  }
   kickoff(g, 1 - g.firstReceiver);
   end(g);
   let guard = 0;

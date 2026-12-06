@@ -64,7 +64,9 @@ EGE.nflSimAdmin = (function () {
     rosters: { team: '', season: null },
     week: '',             /* "season:week" picked in the week stats; the last one played when blank */
     liveGames: [],        /* live_games rows, newest first (js/live.js) */
-    liveSure: ''          /* 'id:action': the live game control waiting to be clicked again */
+    liveSure: '',         /* 'id:action': the live game control waiting to be clicked again */
+    script: null,         /* the stat line being set for a game of the week: { key, week, home, away, lines, plays } */
+    lineups: {}           /* "season:week:away@home" -> both lineups as the game was played, or 'loading' */
   };
 
   function emptyDeal() { return [{ key: '', players: [], picks: [] }, { key: '', players: [], picks: [] }]; }
@@ -1363,6 +1365,270 @@ EGE.nflSimAdmin = (function () {
     return 'Final';
   }
 
+  /* --- a stat line set by hand --------------------------------------------
+
+     Sam, 2026-12-06: a game of the week just played, played again so that
+     players have the lines he puts in (Paxon 164 receiving yards, two
+     touchdowns) and plays he writes in happen (a 77-yard touchdown catch),
+     everything else as the game would have it (run.scriptGame,
+     nfl-sim/lib/script.js). Any player in either lineup, any number of
+     lines; each Sim is another game that fits, and the rest of the week
+     stays as it was. The lineups come from the week's save point, the
+     league as it went into the week. */
+
+  var STAT_GROUPS = { pass: ['passYds', 'passTd', 'passCmp', 'passAtt', 'passInt'], rush: ['rushYds', 'rushTd', 'rushAtt'],
+                      rec: ['recYds', 'recTd', 'rec'], def: ['tackles', 'sacks', 'ints'], kick: ['fgm'] };
+  var FIRST_STAT = { QB: 'passYds', RB: 'rushYds', WR: 'recYds', TE: 'recYds', K: 'fgm' };
+  var FIRST_PLAY = { QB: 'throw', RB: 'run', WR: 'catch', TE: 'catch', K: 'fg', EDGE: 'sack', DI: 'sack' };
+
+  function scriptKey(season, week, g) { return season + ':' + week + ':' + g.away + '@' + g.home; }
+
+  function openScript(league, week, g) {
+    var key = scriptKey(league.season, week, g);
+    if (state.script && state.script.key === key) {
+      state.script = null;
+      draw();
+      return;
+    }
+    var kept = (league.scripts || {})[key];
+    function copy(list) { return (list || []).map(function (x) { return Object.assign({}, x); }); }
+    state.script = { key: key, week: week, home: g.home, away: g.away,
+                     lines: kept ? copy(kept.lines) : [], plays: kept ? copy(kept.plays) : [] };
+    if (!state.lineups[key]) { loadLineups(league.season, week, g, key); }
+    draw();
+  }
+
+  function loadLineups(season, week, g, key) {
+    state.lineups[key] = 'loading';
+    var name = sim().rewind.fileFor(season, week);
+    (state.files[name] ? Promise.resolve() : fetchSavePoint(name)).then(function () {
+      state.lineups[key] = sim().script.lineupsAt(JSON.parse(state.files[name]), g.home, g.away);
+      var s = state.script;
+      if (s && s.key === key && !s.lines.length && !s.plays.length) {
+        var p = firstPlayer(state.lineups[key], g.home);
+        if (p) { s.lines.push({ id: p.id, stat: statFor(p), value: '' }); }
+      }
+    }).catch(function (err) {
+      delete state.lineups[key];
+      state.error = err && err.message ? err.message : String(err);
+    }).then(draw);
+  }
+
+  function peopleOf(ups) {
+    var out = {};
+    ups.forEach(function (side) { side.players.forEach(function (p) { out[p.id] = Object.assign({ team: side.team }, p); }); });
+    return out;
+  }
+
+  /* One of the six in the game if there is one, else the home quarterback. */
+  function firstPlayer(ups, home) {
+    var all = ups[1].players.concat(ups[0].players);
+    return all.filter(function (p) { return p.ege; })[0] ||
+      ups.filter(function (s) { return s.team === home; })[0].players[0] || all[0];
+  }
+
+  function statsFor(p) {
+    var out = [];
+    (p ? p.groups : []).forEach(function (group) { out = out.concat(STAT_GROUPS[group] || []); });
+    return out;
+  }
+
+  function statFor(p) { return FIRST_STAT[p.pos] && statsFor(p).indexOf(FIRST_STAT[p.pos]) !== -1 ? FIRST_STAT[p.pos] : statsFor(p)[0]; }
+
+  function playFor(p) { return FIRST_PLAY[p.pos] && p.plays.indexOf(FIRST_PLAY[p.pos]) !== -1 ? FIRST_PLAY[p.pos] : p.plays[0]; }
+
+  /* The player picker: both lineups, the away team first, as the game's
+     line reads. */
+  function playerPick(ups, value, onChange) {
+    var pick = el('select', 'fb-select ege-statline__who');
+    pick.setAttribute('aria-label', 'Player');
+    ups.slice().reverse().forEach(function (side) {
+      var group = el('optgroup');
+      group.label = nick(side.team);
+      side.players.forEach(function (p) {
+        var option = el('option', null, p.pos + ' \u00b7 ' + p.name);
+        option.value = p.id;
+        group.appendChild(option);
+      });
+      pick.appendChild(group);
+    });
+    pick.value = value;
+    pick.disabled = state.busy;
+    pick.addEventListener('change', function () { onChange(pick.value); });
+    return pick;
+  }
+
+  function choice(label, options, value, onChange) {
+    var pick = el('select', 'fb-select ege-statline__what');
+    pick.setAttribute('aria-label', label);
+    options.forEach(function (o) {
+      var option = el('option', null, o.text);
+      option.value = o.value;
+      pick.appendChild(option);
+    });
+    pick.value = value;
+    pick.disabled = state.busy;
+    pick.addEventListener('change', function () { onChange(pick.value); });
+    return pick;
+  }
+
+  function number(value, label, onInput) {
+    var n = el('input', 'fb-input ege-statline__n');
+    n.type = 'number';
+    n.inputMode = 'numeric';
+    n.value = value === undefined || value === null ? '' : value;
+    n.placeholder = label;
+    n.setAttribute('aria-label', label);
+    n.disabled = state.busy;
+    n.addEventListener('input', function () { onInput(n.value); });
+    return n;
+  }
+
+  function removeButton(onClick) {
+    var b = EGE.icon.label(el('button', 'fb-btn fb-btn--sm ege-statline__x'), 'close', '', 'Remove');
+    b.type = 'button';
+    b.disabled = state.busy;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  /* A box score line in a few words: "9 rec, 164 yds, 2 TD". */
+  function lineWords(l) {
+    if (!l) { return 'No line'; }
+    var bits = [];
+    if (l.passAtt) { bits.push((l.passCmp || 0) + '/' + l.passAtt + ', ' + (l.passYds || 0) + ' yds, ' + (l.passTd || 0) + ' TD' + (l.passInt ? ', ' + l.passInt + ' INT' : '')); }
+    if (l.rushAtt) { bits.push(l.rushAtt + ' car, ' + (l.rushYds || 0) + ' yds' + (l.rushTd ? ', ' + l.rushTd + ' TD' : '')); }
+    if (l.rec || l.targets) { bits.push((l.rec || 0) + ' rec, ' + (l.recYds || 0) + ' yds' + (l.recTd ? ', ' + l.recTd + ' TD' : '')); }
+    if (l.tackles || l.sacks || l.ints) {
+      bits.push([l.tackles ? l.tackles + ' tkl' : '', l.sacks ? l.sacks + ' sk' : '', l.ints ? l.ints + ' INT' : ''].filter(Boolean).join(', '));
+    }
+    if (l.fga) { bits.push(l.fgm + '/' + l.fga + ' FG'); }
+    return bits.join(' \u00b7 ') || 'No line';
+  }
+
+  function drawScript(league, g, liveGameId) {
+    var s = state.script;
+    var box = el('div', 'ege-statline');
+    var ups = state.lineups[s.key];
+    if (!ups || ups === 'loading') {
+      box.appendChild(el('p', 'fb-meta', 'Loading\u2026'));
+      return box;
+    }
+    var people = peopleOf(ups);
+    var STATS = sim().script.STATS;
+    var PLAYS = sim().script.PLAYS;
+
+    s.lines.forEach(function (line, i) {
+      var p = people[line.id];
+      var row = el('div', 'ege-statline__row');
+      row.appendChild(playerPick(ups, line.id, function (v) {
+        line.id = v;
+        if (statsFor(people[v]).indexOf(line.stat) === -1) { line.stat = statFor(people[v]); }
+        draw();
+      }));
+      row.appendChild(choice('Stat', statsFor(p).map(function (k) { return { value: k, text: STATS[k].label }; }), line.stat,
+        function (v) { line.stat = v; }));
+      row.appendChild(number(line.value, STATS[line.stat] && STATS[line.stat].kind === 'yds' ? 'yds' : '#', function (v) { line.value = v; }));
+      row.appendChild(el('span', 'ege-statline__gap'));
+      row.appendChild(removeButton(function () { s.lines.splice(i, 1); draw(); }));
+      box.appendChild(row);
+    });
+
+    s.plays.forEach(function (play, i) {
+      var p = people[play.id];
+      var row = el('div', 'ege-statline__row');
+      row.appendChild(playerPick(ups, play.id, function (v) {
+        play.id = v;
+        if (people[v].plays.indexOf(play.kind) === -1) { play.kind = playFor(people[v]); }
+        draw();
+      }));
+      row.appendChild(choice('Play', (p ? p.plays : []).map(function (k) { return { value: k, text: PLAYS[k].label }; }), play.kind,
+        function (v) { play.kind = v; draw(); }));
+      var def = PLAYS[play.kind] || {};
+      var usesYards = def.yards || play.kind === 'sack' || (play.kind === 'pick' && play.td);
+      var yards = number(play.yards, 'yds', function (v) { play.yards = v; });
+      yards.style.visibility = usesYards ? '' : 'hidden';
+      row.appendChild(yards);
+      var td = el('button', 'fb-btn fb-btn--sm ege-statline__td', 'TD');
+      td.type = 'button';
+      td.setAttribute('aria-pressed', play.td ? 'true' : 'false');
+      td.style.visibility = def.td ? '' : 'hidden';
+      td.disabled = state.busy;
+      td.addEventListener('click', function () { play.td = !play.td; draw(); });
+      row.appendChild(td);
+      row.appendChild(removeButton(function () { s.plays.splice(i, 1); draw(); }));
+      box.appendChild(row);
+    });
+
+    var add = el('div', 'ege-statline__bar');
+    var seed = people[(s.lines[s.lines.length - 1] || s.plays[s.plays.length - 1] || {}).id] || firstPlayer(ups, g.home);
+    add.appendChild(EGE.icon.add(button('Stat', false, function () {
+      s.lines.push({ id: seed.id, stat: statFor(seed), value: '' });
+      draw();
+    }), 'add'));
+    add.appendChild(EGE.icon.add(button('Play', false, function () {
+      s.plays.push({ id: seed.id, kind: playFor(seed), yards: '', td: false });
+      draw();
+    }), 'add'));
+    box.appendChild(add);
+
+    /* What the last Sim of this game came out as. */
+    var done = state.last && state.last.script && state.last.script.key === s.key ? state.last.script : null;
+    if (done) {
+      var got = el('ul', 'ege-statline__got');
+      done.players.forEach(function (x) {
+        var item = el('li');
+        item.appendChild(el('span', 'ege-statline__name', x.name));
+        item.appendChild(el('span', null, x.words));
+        x.missed.forEach(function (m) {
+          item.appendChild(el('span', 'ege-statline__miss', STATS[m.stat].label + ' ' + m.got + '/' + m.want));
+        });
+        got.appendChild(item);
+      });
+      if (done.unplayed) { got.appendChild(el('li', 'ege-statline__miss', done.unplayed === 1 ? 'A play never fit' : done.unplayed + ' plays never fit')); }
+      box.appendChild(got);
+    }
+
+    var acts = el('div', 'ege-statline__bar');
+    acts.appendChild(EGE.icon.add(button('Sim', true, function () { runScript(league, g, liveGameId); }), 'play'));
+    acts.appendChild(button('Cancel', false, function () { state.script = null; draw(); }));
+    box.appendChild(acts);
+    return box;
+  }
+
+  function runScript(league, g, liveGameId) {
+    var s = state.script;
+    var ups = state.lineups[s.key];
+    var people = peopleOf(ups);
+    var wanted = {
+      lines: s.lines.filter(function (l) { return l.id && l.stat && String(l.value).trim() !== ''; }),
+      plays: s.plays.filter(function (x) { return x.id && x.kind; })
+    };
+    step(function (lg) {
+      var got = sim().run.scriptGame(lg, s.week, g.home, g.away, wanted);
+      var week = sim().weeks.week(lg, lg.season, s.week);
+      var game = week.games.filter(function (x) { return x.home === g.home && x.away === g.away; })[0] || {};
+      var box = {};
+      (game.box || []).forEach(function (l) { box[l.id] = l; });
+      var missed = {};
+      (got.script.missed || []).forEach(function (m) { (missed[m.id] = missed[m.id] || []).push(m); });
+      var ids = [];
+      wanted.lines.concat(wanted.plays).forEach(function (x) { if (ids.indexOf(x.id) === -1) { ids.push(x.id); } });
+      return {
+        title: nick(g.away) + (g.neutral ? ' vs. ' : ' at ') + nick(g.home) + ' again', lines: [scoreLine(got.game)],
+        script: {
+          key: s.key,
+          unplayed: got.script.unplayed || 0,
+          players: ids.map(function (id) {
+            return { name: (people[id] || {}).name || id, words: lineWords(box[id]), missed: missed[id] || [] };
+          })
+        }
+      };
+    }, sim().rewind.fileFor(league.season, s.week), function () {
+      return liveGameId ? dropLive(league.season, s.week, liveGameId) : null;
+    });
+  }
+
   function drawLive(body, league) {
     var last = sim().rewind.points(league)[0];
     var rows = state.liveGames.filter(function (r) { return r.season === league.season; });
@@ -1428,6 +1694,12 @@ EGE.nflSimAdmin = (function () {
             return r ? dropLive(league.season, at.week, id) : null;
           });
         }));
+        var key = scriptKey(league.season, at.week, g);
+        var lines = EGE.icon.add(button('Stat line', false, function () { openScript(league, at.week, g); }), 'chart');
+        lines.classList.add('ege-statline__open');
+        lines.classList.toggle('is-set', Boolean((league.scripts || {})[key]));
+        lines.setAttribute('aria-expanded', state.script && state.script.key === key ? 'true' : 'false');
+        l.acts.appendChild(lines);
         var playoff = w.label !== 'Week ' + at.week;
         l.acts.appendChild(button('Test', false, function () { testLive(league.season, at.week, g, playoff); }));
         l.acts.appendChild(button('PLAY LIVE', true, function () {
@@ -1436,7 +1708,10 @@ EGE.nflSimAdmin = (function () {
         }));
       }
       into.appendChild(l.row);
-      return Boolean(r);
+      if (state.script && state.script.key === scriptKey(league.season, at.week, g) && (!r || liveEnds(r) <= Date.now())) {
+        into.appendChild(drawScript(league, g, r ? id : null));
+      }
+      return Boolean(r) || Boolean(state.script && state.script.key === scriptKey(league.season, at.week, g));
     }
 
     if (at) {

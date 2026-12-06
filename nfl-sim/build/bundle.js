@@ -100,7 +100,8 @@ parts.push(`
     sixTrades: load('six-trades'),
     sixOffers: load('six-offers'),
     liveGame: load('live'),
-    liveBets: load('live-bets')
+    liveBets: load('live-bets'),
+    script: load('script')
   };
 })();
 `);
