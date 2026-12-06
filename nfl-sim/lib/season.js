@@ -28,7 +28,10 @@
    Live Mode (lib/live.js). They last as long as the week's save point.
    One game of the last week played can be played again on dice of its
    own (lib/run.js resimGame): league.rerolls counts how many times, and
-   the week's other games come out as they did.
+   the week's other games come out as they did. So can one with stat lines
+   and plays set by hand (lib/run.js scriptGame, lib/script.js): its
+   script is kept in league.scripts with the version that was chosen, so
+   playing the week again for another game brings this one back as it was.
    ========================================================================== */
 
 'use strict';
@@ -36,6 +39,7 @@
 const io = require('./io');
 const { playGame } = require('./game');
 const boosts = require('./boosts');
+const script = require('./script');
 const { seeded } = require('./rng');
 const { standings } = require('./standings');
 const { scheduleFor } = require('./schedule');
@@ -309,7 +313,9 @@ function startedShare(league) {
 /* One game. A booster on it has the game played again on dice of its own,
    so the other games of the week are played the same either way. So does
    a game played again on its own (league.rerolls): the week's dice are
-   rolled for it just as before, and the result thrown away. */
+   rolled for it just as before, and the result thrown away. A game with a
+   script (league.scripts) is the scripted version, boosters or not: its
+   lines are set by hand. */
 function play(league, game, rng, opts, extras) {
   const home = side(league, game.home);
   const away = side(league, game.away);
@@ -320,12 +326,35 @@ function play(league, game, rng, opts, extras) {
     first = playGame(home, away, seeded([league.seed || 'ege-nfl', league.take || 0, rollKey(league, game), 'roll', roll].join(':')), o);
   }
   const boosted = extras ? boosts.onGame(extras, game, [home.roster, away.roster]) : [];
+  const plan = (league.scripts || {})[rollKey(league, game)];
+  if (plan) { return scripted(league, game, home, away, o, plan, boosted); }
   if (!boosted.length) { return first; }
   const dice = seeded([league.seed || 'ege-nfl', league.take || 0, league.season, game.week, game.home, game.away, 'boost']
     .concat(roll ? ['roll', roll] : []).join(':'));
   const kept = boosts.choose(first, () => playGame(home, away, dice, o), boosted, dice);
   kept.boosted = boosted.map((b) => ({ id: b.id, name: b.name, multiplier: b.multiplier,
                                        points: Math.round(boosts.fantasyPoints(kept.box[b.id]) * 10) / 10 }));
+  return kept;
+}
+
+/* A game played to its script. The version chosen is kept on the script
+   (`pick`), so the week played again brings it back as it was; it is
+   looked for afresh only if it no longer comes out exactly (something
+   before it changed). What it missed, if nothing could hit every line, is
+   kept too, for the admin page to say. */
+function scripted(league, game, home, away, o, plan, boosted) {
+  const key = rollKey(league, game);
+  const dice = (what, i) => seeded([league.seed || 'ege-nfl', league.take || 0, key, 'script', plan.n || 1, what, i].join(':'));
+  const got = script.playScripted(home, away, o, plan, dice, { pick: plan.pick, exact: plan.exact });
+  plan.pick = got.pick;
+  plan.exact = got.exact;
+  plan.missed = got.exact ? undefined : got.misses.lines.filter((l) => l.got !== l.want).map((l) => ({ id: l.id, stat: l.stat, want: l.want, got: l.got }));
+  plan.unplayed = got.misses.pending || undefined;
+  const kept = got.result;
+  if (boosted.length) {
+    kept.boosted = boosted.map((b) => ({ id: b.id, name: b.name, multiplier: b.multiplier,
+                                         points: Math.round(boosts.fantasyPoints(kept.box[b.id]) * 10) / 10 }));
+  }
   return kept;
 }
 

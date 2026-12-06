@@ -116,6 +116,39 @@ function resim(league, week) {
    played is undone, as with resim. Returns { undone, played, game }, the
    game as it came out this time. */
 function resimGame(league, week, home, away) {
+  return againOnItsOwn(league, week, home, away, (rolls, scripts, key) => {
+    rolls[key] = (rolls[key] || 0) + 1;
+    /* Played again plainly, it is nobody's script any more. */
+    delete scripts[key];
+  });
+}
+
+/* Plays one game of the last week played again to a script (Sam,
+   2026-12-06, lib/script.js): stat lines set by hand, { lines: [{ id,
+   stat, value }], plays: [{ id, kind, yards, td }] }, and every other game
+   of the week as it was. Every time it is asked for, the game comes out
+   another way that fits. Returns what resimGame does, and `script`: the
+   script as kept, with `exact` (every line hit), `missed` (the lines that
+   were not, if any) and `unplayed` (written plays that never fit). */
+function scriptGame(league, week, home, away, wanted) {
+  const lines = ((wanted && wanted.lines) || []).filter((l) => l && l.id && l.stat)
+    .map((l) => ({ id: String(l.id), stat: String(l.stat), value: Number(l.value) }));
+  const plays = ((wanted && wanted.plays) || []).filter((x) => x && x.id && x.kind)
+    .map((x) => ({ id: String(x.id), kind: String(x.kind), yards: Number(x.yards) || 0, td: Boolean(x.td) }));
+  if (!lines.length && !plays.length) { throw new Error('Set a stat or a play first.'); }
+  let n = 0;
+  const out = againOnItsOwn(league, week, home, away, (rolls, scripts, key) => {
+    n = ((scripts[key] && scripts[key].n) || 0) + 1;
+    scripts[key] = { n, lines, plays };
+  });
+  out.script = league.scripts[season.rollKey(league, { week: Number(week), home, away })];
+  return out;
+}
+
+/* The week back to its save point on the same dice, `change(rolls,
+   scripts, key)` made to this season's rerolls and scripts, and the week
+   played again: every other game comes out as it did. */
+function againOnItsOwn(league, week, home, away, change) {
   const last = rewind.points(league)[0];
   if (!last || last.week !== Number(week)) {
     throw new Error('Only a game of the last week played can be played again on its own.');
@@ -125,10 +158,15 @@ function resimGame(league, week, home, away) {
   Object.keys(league.rerolls || {}).forEach((k) => {
     if (k.indexOf(league.season + ':') === 0) { rolls[k] = league.rerolls[k]; }
   });
+  const scripts = {};
+  Object.keys(league.scripts || {}).forEach((k) => {
+    if (k.indexOf(league.season + ':') === 0) { scripts[k] = league.scripts[k]; }
+  });
   const key = season.rollKey(league, game);
-  rolls[key] = (rolls[key] || 0) + 1;
+  change(rolls, scripts, key);
   const undone = rewind.undo(league, week, { sameDice: true });
   league.rerolls = rolls;
+  league.scripts = scripts;
   const played = playNext(league);
   const again = (played.games || []).filter((g) => g.home === home && g.away === away)[0];
   if (!again) { throw new Error('That game is not in ' + undone.label + '.'); }
@@ -179,7 +217,7 @@ function sixLine(s) {
 
 module.exports = {
   rngFor, hooks, open, save, nextStep, playNext, playOn, playPlayoffs, offseason, draft, importSite, queue, sixNow, sixLine,
-  undo, resim, resimGame, savePoints: rewind.points,
+  undo, resim, resimGame, scriptGame, savePoints: rewind.points,
   approve: trades.approve, reject: trades.reject, proposeOwn: trades.proposeOwn,
   offers: sixOffers.waiting, acceptOffer: sixOffers.accept, waive: sixOffers.waive
 };

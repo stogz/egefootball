@@ -413,6 +413,31 @@ A whole season and its playoffs take about half a second.
   save point on the same dice and is played again with that one game on
   dice of its own (`league.rerolls`), so every other game comes out as it
   did. As often as wanted.
+- **Stat lines set by hand** (`lib/script.js`, `run.scriptGame`, the
+  **Stat line** button beside Resim; Sam 2026-12-06). Any player in the
+  game can be given a line (passing, rushing and receiving yards, TDs,
+  attempts, catches, picks thrown, tackles, sacks, picks, field goals made)
+  and written plays (a 77-yard touchdown catch, a 61-yard run, a pick-six,
+  an 11-yard sack, a 52-yard field goal), and the game is played again,
+  like Resim, until it has them. The game is played on its own dice the
+  whole way: a director (`opts.director` in `lib/game.js`; with none, not
+  one die changes) only leans on what the dice decide — who the ball goes
+  to, how often a team throws, how long a gain runs, whether one near the
+  goal line gets in — paced against the player's own natural numbers so
+  the line fills over the game, not in a burst, and a written play waits
+  for its down, distance and yard line to come up. The game is played up
+  to 2,500 times (about 9 seconds at most, usually well under one), and of
+  the versions that hit every number, the one kept is the one that leaned
+  least and whose other numbers (his catches for 164 yards, the
+  quarterback's line, the other players watched) look most like that
+  player's ordinary games. The version kept is remembered
+  (`league.scripts[key] = { lines, plays, pick }`), so a Resim of another
+  game that week plays it the same way; a plain Resim of that game, or the
+  week undone or played again on new dice, drops it. A line that can't be had (300 yards on 3 catches
+  with 5 touchdowns) keeps the closest version and says which numbers
+  missed. `node nfl-sim/check.js --scripts [--games 210]` plays random
+  lines and plays for every kind of player: all 210 came out exact
+  (median 35 ms, slowest about a second), and every box score adds up.
 - **Live Mode** (`lib/live.js`, Sam 2026-11-03). With `season.keepPlays(true)`
   (the admin page) every game keeps its snaps as it is played
   (`opts.log` in `lib/game.js`, which never rolls a die, so a game comes
@@ -1182,6 +1207,7 @@ nfl-sim/
     league.js            loading and saving the world
     lineup.js            depth charts and who plays
     game.js              the game engine
+    script.js            stat lines and plays set by hand for one game
     assess.js            the pre-game assessment
     team-ratings.js      team ratings (private)
     schedule.js          real and formula schedules

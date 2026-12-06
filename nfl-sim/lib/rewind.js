@@ -18,9 +18,10 @@
    clears them, and so do the weeks' plays (pbp-{season}-{week}.json, Live
    Mode's): a week undone loses its plays with it.
 
-   Playing one game of a week again (lib/run.js resimGame) goes back to the
-   week's save point without a new take, `sameDice`, so the rest of the
-   week comes out the same.
+   Playing one game of a week again (lib/run.js resimGame, scriptGame) goes
+   back to the week's save point without a new take, `sameDice`, so the
+   rest of the week comes out the same. Undone or played again on new dice,
+   a week loses the stat lines set by hand for its games (league.scripts).
    ========================================================================== */
 
 'use strict';
@@ -94,6 +95,12 @@ function undo(league, week, opts) {
   const last = lastWeek(league) + ROUNDS.length;
   Object.keys(league).forEach((k) => { delete league[k]; });
   Object.assign(league, back.league, { world, take });
+  if (!(opts && opts.sameDice) && league.scripts) {
+    Object.keys(league.scripts).forEach((k) => {
+      const at = k.split(':');
+      if (Number(at[0]) === league.season && Number(at[1]) >= point.week) { delete league.scripts[k]; }
+    });
+  }
   ready(league);
   for (let w = point.week; w <= last; w += 1) { io.remove(world, playsFile(league.season, w)); }
   const log = 'games-' + league.season + '.json';

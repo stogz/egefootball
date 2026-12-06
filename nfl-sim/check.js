@@ -25,6 +25,15 @@
 
        node nfl-sim/check.js --offseason [--years 3]
 
+   And stat lines set by hand (--scripts, lib/script.js): games between
+   kickoff teams with random big lines, several players, plays written in,
+   each searched for the way the admin page does. Most have to come out
+   exactly, quickly, and every box score still has to add up: a team's
+   passing yards are its receivers' yards, and its score is its
+   touchdowns, kicks and safeties.
+
+       node nfl-sim/check.js --scripts [--games 40]
+
    Injuries happen inside games but do not carry over to the next week, so
    every game is played by the Week 1 rosters.
    ========================================================================== */
@@ -315,6 +324,117 @@ function offseasonChecks() {
   if (failures.length) { process.exitCode = 1; }
 }
 
+/* -------------------------------------------------------------- scripts -- */
+
+function scriptChecks() {
+  const script = require('./lib/script');
+  const league = kickoffLeague();
+  const games = Number(arg('games', 40));
+  const keys = league.teams.map((t) => t.key).sort();
+  const failures = [];
+  const check = (ok, text) => {
+    process.stdout.write((ok ? 'PASS  ' : 'FAIL  ') + text + '\n');
+    if (!ok) { failures.push(text); }
+  };
+  const started = Date.now();
+  const RANGE = { recYds: [90, 190], recTd: [0, 2], rec: [5, 11], rushYds: [80, 170], rushTd: [0, 2], rushAtt: [15, 26],
+                  passYds: [220, 380], passTd: [1, 4], passInt: [0, 2], sacks: [1, 3], ints: [1, 2], fgm: [2, 4], tackles: [6, 12] };
+  let exact = 0;
+  let addsUp = 0;
+  const times = [];
+  const tries = [];
+  const missed = [];
+  for (let i = 0; i < games; i += 1) {
+    const rng = seeded('scripts:' + i);
+    const home = keys[i % keys.length];
+    const away = keys[(i * 7 + 3) % keys.length] === home ? keys[(i * 7 + 4) % keys.length] : keys[(i * 7 + 3) % keys.length];
+    const sides = [sideOf(league, home), sideOf(league, away)];
+    const ups = script.lineups(sides[0], sides[1]);
+    const lines = [];
+    const plays = [];
+    const pickOf = (side, slot) => {
+      const list = ups[side].players.filter((p) => p.pos === slot);
+      return list[Math.floor(rng() * Math.min(list.length, slot === 'WR' ? 2 : 1))];
+    };
+    const want = (p, stat) => { const r = RANGE[stat]; lines.push({ id: p.id, stat, value: r[0] + Math.floor(rng() * (r[1] - r[0] + 1)) }); };
+    const kind = i % 7;
+    const side = i % 2;
+    if (kind === 0 || kind === 4) {
+      const wr = pickOf(side, 'WR');
+      want(wr, 'recYds');
+      if (rng() < 0.7) { want(wr, 'recTd'); }
+      if (rng() < 0.4) { want(wr, 'rec'); }
+    }
+    if (kind === 1 || kind === 4) {
+      const rb = pickOf(1 - side, 'RB');
+      want(rb, 'rushYds');
+      if (rng() < 0.7) { want(rb, 'rushTd'); }
+      if (rng() < 0.4) { want(rb, 'rushAtt'); }
+    }
+    if (kind === 2) {
+      const qb = pickOf(side, 'QB');
+      want(qb, 'passYds');
+      want(qb, 'passTd');
+      if (rng() < 0.5) { want(qb, 'passInt'); }
+    }
+    if (kind === 3) {
+      want(pickOf(side, 'EDGE'), 'sacks');
+      want(pickOf(1 - side, 'CB'), 'ints');
+      want(pickOf(1 - side, 'LB'), 'tackles');
+    }
+    if (kind === 5) {
+      const wr = pickOf(side, 'WR');
+      const yards = 20 + Math.floor(rng() * 66);
+      plays.push({ id: wr.id, kind: 'catch', yards, td: true });
+      lines.push({ id: wr.id, stat: 'recYds', value: yards + 30 + Math.floor(rng() * 70) });
+      plays.push({ id: pickOf(1 - side, 'RB').id, kind: 'run', yards: 8 + Math.floor(rng() * 50), td: rng() < 0.5 });
+    }
+    if (kind === 6) {
+      const k = pickOf(side, 'K');
+      want(k, 'fgm');
+      plays.push({ id: k.id, kind: 'fg', yards: 30 + Math.floor(rng() * 23) });
+      plays.push({ id: pickOf(1 - side, 'S').id, kind: 'pick', yards: 0, td: false });
+    }
+    const t0 = Date.now();
+    const got = script.playScripted(sides[0], sides[1], {}, { lines, plays },
+      (what, n) => seeded(['scripts', i, what, n].join(':')), { tries: 2500, ms: 8000 });
+    times.push(Date.now() - t0);
+    tries.push(got.tries);
+    if (got.exact) { exact += 1; } else {
+      missed.push(away + '@' + home + ': ' + got.misses.lines.filter((l) => l.got !== l.want).map((l) => l.name + ' ' + l.stat + ' ' + l.got + '/' + l.want)
+        .concat(got.misses.pending ? [got.misses.pending + ' play(s) never fit'] : []).join(', '));
+    }
+    const r = got.result;
+    const ok = [0, 1].every((s) => {
+      const key = s ? away : home;
+      let pass = 0;
+      let rec = 0;
+      Object.keys(r.box).forEach((id) => {
+        const l = r.box[id];
+        if (l.team !== key) { return; }
+        pass += l.passYds || 0;
+        rec += l.recYds || 0;
+      });
+      const st = r.stats[s];
+      const safeties = r.scoring.filter((x) => x.kind === 'Safety' && x.team === key).length;
+      const points = 6 * st.tds + st.xpm + 2 * st.twoPm + 3 * st.fgm + 2 * safeties;
+      /* With both quarterbacks hurt a stand-in throws, and keeps no line. */
+      const standIn = r.injuries.filter((x) => x.team === key && x.pos === 'QB').length >= 2;
+      return (standIn || pass === rec) && rec === st.passYards && points === r.score[s];
+    });
+    if (ok) { addsUp += 1; }
+  }
+  const sorted = (list) => list.slice().sort((a, b) => a - b);
+  const mid = (list) => sorted(list)[Math.floor(list.length / 2)];
+  check(exact >= games * 0.85, 'stat lines set by hand: ' + exact + ' of ' + games + ' games exact, median ' + mid(tries) + ' tries and ' +
+    mid(times) + ' ms, slowest ' + (sorted(times)[times.length - 1] / 1000).toFixed(1) + 's');
+  missed.forEach((m) => process.stdout.write('      missed ' + m + '\n'));
+  check(addsUp === games, 'box scores add up (passing, receiving and team passing yards; the score): ' + addsUp + ' of ' + games);
+  process.stdout.write('\n' + (failures.length ? failures.length + ' failed' : 'All passed') + ' (' +
+    ((Date.now() - started) / 1000).toFixed(1) + 's)\n');
+  if (failures.length) { process.exitCode = 1; }
+}
+
 if (require.main === module) {
-  if (process.argv.indexOf('--offseason') !== -1) { offseasonChecks(); } else { main(); }
+  if (process.argv.indexOf('--offseason') !== -1) { offseasonChecks(); } else if (process.argv.indexOf('--scripts') !== -1) { scriptChecks(); } else { main(); }
 }
