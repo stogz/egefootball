@@ -66,12 +66,8 @@ EGE.cardsView = (function () {
     wants: null,        /* every account's Want List, { email: [want] }; null until read */
     wantsFailed: false, /* the lists could not be read */
     wantHas: null,      /* who else has what yours is after, { email: { card id: copies } } */
-    filter: { league: 'ege', rarity: 'all', kind: 'all', player: 'all', sort: 'rarity', merge: false }
+    filter: { merge: false }  /* `merge`: only the cards that can be merged into a holo now */
   };
-
-  /* `league` is the six's cards ('ege') or their NFL teammates' ('nfl').
-     `merge` shows only the cards that can be merged into a holo now. */
-  var DEFAULT_FILTER = { league: 'ege', rarity: 'all', kind: 'all', player: 'all', sort: 'rarity', merge: false };
 
   var built = false;
 
@@ -2628,8 +2624,6 @@ EGE.cardsView = (function () {
 
   function pick(key, value) {
     state.filter[key] = value;
-    /* The players and teams are the league's own. */
-    if (key === 'league') { state.filter.player = 'all'; }
     renderFilters();
     renderCollection();
   }
@@ -2668,112 +2662,60 @@ EGE.cardsView = (function () {
              loaded: Boolean(other), failed: Boolean(other && other.failed) };
   }
 
+  /* The Library's sort, filter and search (js/card-finder.js, Sam
+     2026-12-11): the same bar as the trade builder's and the showcase
+     picker's. Built once, so the search box keeps its place while the
+     binder redraws under it; the page's own buttons ride at its end:
+     whose collection, the cards that can be merged, and Quick sell. */
+  var library = null;
+  var libraryTools = null;
+
+  function libraryPool() {
+    var v = viewed();
+    return Object.keys(v.owned).map(EGE.cards.byId).filter(Boolean);
+  }
+
   function renderFilters() {
-    var bar = byId('collectionFilters');
-    bar.innerHTML = '';
-    var f = state.filter;
+    if (!library) {
+      libraryTools = el('div', 'ege-cf__own');
+      library = EGE.cardFinder.create({
+        pool: libraryPool,
+        first: function () { return viewed().first; },
+        serials: function () { return viewed().serials; },
+        tools: libraryTools,
+        /* The bin puts back the collection and the merge button too. */
+        dirty: function () { return Boolean(state.view) || Boolean(state.filter.merge); },
+        onReset: function () {
+          state.filter.merge = false;
+          if (state.view) { pickView(null); return; }
+          renderFilters();
+          renderCollection();
+        },
+        onChange: function () { renderCollection(); }
+      });
+      var bar = byId('collectionFilters');
+      bar.innerHTML = '';
+      bar.appendChild(library.node);
+    }
 
-    /* One line: EGE and NFL as buttons the height of the drop-downs beside
-       them, then the kind, whose, who, the order, and the rarity (holos last
-       in it). */
-    var rest = el('div', 'ege-filterrow');
-    LEAGUES.forEach(function (k) {
-      var b = chip(k[1], f.league === k[0], function () { pick('league', k[0]); });
-      b.classList.add('ege-filterchip');
-      rest.appendChild(b);
-    });
-
-    var kind = el('select', 'fb-select ege-filterselect');
-    kind.setAttribute('aria-label', 'Kind');
-    KINDS.forEach(function (k) { kind.appendChild(new Option(k[1], k[0])); });
-    kind.value = f.kind;
-    kind.addEventListener('change', function () { pick('kind', kind.value); });
-    rest.appendChild(kind);
-
-    var whose = el('select', 'fb-select ege-filterselect');
+    libraryTools.innerHTML = '';
+    var whose = el('select', 'fb-select ege-filterselect ege-cf__whose');
     whose.setAttribute('aria-label', 'Whose collection');
     whose.appendChild(new Option('My collection', ''));
-    partners().forEach(function (p) { whose.appendChild(new Option(p.first + '’s collection', p.email)); });
+    partners().forEach(function (p) { whose.appendChild(new Option(p.first + '\u2019s collection', p.email)); });
     whose.value = state.view || '';
     whose.addEventListener('change', function () { pickView(whose.value); });
-    rest.appendChild(whose);
+    libraryTools.appendChild(whose);
+    libraryTools.appendChild(mergeButton());
+    libraryTools.appendChild(sellButton());
+    library.refresh();
+  }
 
-    var who = el('select', 'fb-select ege-filterselect');
-    who.setAttribute('aria-label', f.league === 'nfl' ? 'Team' : 'Player');
-    whoOptions(f.league, f.player).forEach(function (o) { who.appendChild(new Option(o[1], o[0])); });
-    who.value = f.player;
-    who.addEventListener('change', function () { pick('player', who.value); });
-    rest.appendChild(who);
-
-    var sort = el('select', 'fb-select ege-filterselect');
-    sort.setAttribute('aria-label', 'Sort');
-    [['rarity', 'Rarest first'], ['points', 'Highest score'], ['newest', 'Newest pulls'],
-     ['year', 'By year'], ['game', 'By game']]
-      .forEach(function (s) { sort.appendChild(new Option(s[1], s[0])); });
-    sort.value = f.sort;
-    sort.addEventListener('change', function () { pick('sort', sort.value); });
-    rest.appendChild(sort);
-
-    var rarity = el('select', 'fb-select ege-filterselect');
-    rarity.setAttribute('aria-label', 'Rarity');
-    rarity.appendChild(new Option('All rarities', 'all'));
-    EGE.cards.RARITIES.forEach(function (r) { rarity.appendChild(new Option(r.name, r.key)); });
-    rarity.appendChild(new Option('Holo', 'holo'));
-    rarity.appendChild(new Option('Holo II', 'holo2'));
-    eventOptions().forEach(function (o) { rarity.appendChild(new Option(o[1], o[0])); });
-    rarity.value = f.rarity;
-    rarity.addEventListener('change', function () { pick('rarity', rarity.value); });
-    rest.appendChild(rarity);
-
-    /* Last, a bin that puts every one of them back: all cards, my
-       collection, every player, rarest first. */
-    var f0 = DEFAULT_FILTER;
-    var changed = Boolean(state.view) || Object.keys(f0).some(function (k) { return f[k] !== f0[k]; });
-    var clear = el('button', 'fb-btn ege-filterclear');
-    clear.type = 'button';
-    clear.title = 'Reset the filters and sort';
-    clear.setAttribute('aria-label', 'Reset the filters and sort');
-    clear.innerHTML = EGE.icon.html('delete');
-    clear.disabled = !changed;
-    clear.addEventListener('click', function () {
-      state.filter = Object.assign({}, DEFAULT_FILTER);
-      if (state.view) { pickView(null); return; }
-      renderFilters();
-      renderCollection();
-    });
-    rest.appendChild(clear);
-    /* Beside the bin, the cards that can be merged into a holo, then Quick
-       sell, which picks cards out of the binder to sell together. On a
-       phone both sit beside the Sort button instead, since the bin is in
-       the menu there. */
-    rest.appendChild(mergeButton(''));
-    rest.appendChild(sellButton(''));
-
-    /* On a phone the whole row folds into a menu behind one Sort button
-       (with a count of what is changed from the defaults), so the binder
-       starts near the top. It stays open while things are picked, and Done,
-       a tap outside it or Escape closes it. On a desktop the row is always
-       out and the button is hidden. */
-    var changes = (state.view ? 1 : 0) +
-      Object.keys(f0).filter(function (k) { return k !== 'merge' && f[k] !== f0[k]; }).length;
-    var toggle = el('button', 'fb-btn ege-filtertoggle');
-    toggle.type = 'button';
-    toggle.setAttribute('aria-controls', 'collectionFilterMenu');
-    toggle.setAttribute('aria-expanded', state.filtersOpen ? 'true' : 'false');
-    toggle.innerHTML = EGE.icon.html('sort') + '<span>Sort</span>' + (changes ? '<b class="ege-filtertoggle__count">' + changes + '</b>' : '');
-    toggle.addEventListener('click', function () { openFilters(!state.filtersOpen); });
-    bar.appendChild(toggle);
-    bar.appendChild(mergeButton('ege-filtermerge--phone'));
-    bar.appendChild(sellButton('ege-filtersell--phone'));
-
-    var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary ege-filterdone', 'Done'), 'check');
-    done.type = 'button';
-    done.addEventListener('click', function () { openFilters(false); });
-    rest.appendChild(done);
-
-    rest.id = 'collectionFilterMenu';
-    bar.classList.toggle('is-open', Boolean(state.filtersOpen));
-    bar.appendChild(rest);
+  /* Straight to some of the binder from elsewhere on the tab (a Player
+     Card's See his cards): the other filters off, the sort kept. */
+  function showInLibrary(patch) {
+    if (!library) { renderFilters(); }
+    library.set(patch, true);
   }
 
   /* The merge button: the binder down to the cards there are three or more
@@ -2781,8 +2723,8 @@ EGE.cardsView = (function () {
      the count on those cards, and only there while something in your own
      collection can be merged, with a white count on its corner saying how
      many (Sam, 2026-10-23). */
-  function mergeButton(modifier) {
-    var b = el('button', 'fb-btn ege-filtermerge' + (modifier ? ' ' + modifier : ''));
+  function mergeButton() {
+    var b = el('button', 'fb-btn ege-filtermerge');
     b.type = 'button';
     b.title = 'Cards you can merge';
     /* Two arrows coming together into one, cut out of whatever is behind it
@@ -2792,7 +2734,7 @@ EGE.cardsView = (function () {
     b.appendChild(icon);
     b.appendChild(el('b', 'ege-filtermerge__badge'));
     b.addEventListener('click', function () {
-      if (state.filtersOpen) { openFilters(false); }
+      EGE.cardFinder.closeAll();
       pick('merge', !state.filter.merge);
     });
     markMerge(b);
@@ -2953,8 +2895,8 @@ EGE.cardsView = (function () {
 
   /* The Quick sell button: into picking cards to sell, or back out. Only
      your own collection can be sold from. */
-  function sellButton(modifier) {
-    var b = el('button', 'fb-btn ege-filtersell' + (modifier ? ' ' + modifier : '') + (state.sell ? ' is-on' : ''));
+  function sellButton() {
+    var b = el('button', 'fb-btn ege-filtersell' + (state.sell ? ' is-on' : ''));
     b.type = 'button';
     /* A price tag, the size of the bin beside it; the words only where
        there is room for them (a phone). */
@@ -2965,94 +2907,10 @@ EGE.cardsView = (function () {
     b.disabled = Boolean(state.view) || !state.loaded || Boolean(state.sell && state.sell.busy);
     b.title = state.view ? 'Only your own cards can be quick sold.' : 'Quick sell: pick cards to sell together';
     b.addEventListener('click', function () {
-      if (state.filtersOpen) { openFilters(false); }
+      EGE.cardFinder.closeAll();
       sellMode(!state.sell);
     });
     return b;
-  }
-
-  function openFilters(open) {
-    state.filtersOpen = open;
-    var bar = byId('collectionFilters');
-    bar.classList.toggle('is-open', open);
-    var toggle = bar.querySelector('.ege-filtertoggle');
-    if (toggle) { toggle.setAttribute('aria-expanded', open ? 'true' : 'false'); }
-  }
-
-  /* The EGE and NFL buttons, and the kinds in the drop-down beside them. */
-  var LEAGUES = [['ege', 'EGE'], ['nfl', 'NFL']];
-  var KINDS = [['all', 'All cards'], ['performance', 'Performances'], ['play', 'Plays']];
-
-  /* The six's cards, events' and rewards' included, or the NFL teammates'
-     ('all', both, only for a Want List's cards in the trade builder). */
-  function leagueFits(card, league) {
-    return league === 'all' || (league === 'nfl' ? Boolean(card.nfl) : !card.nfl);
-  }
-
-  /* 'all', one of the six or one NFL teammate by slug, or 'team:DET' for
-     every card of a team's NFL teammates. */
-  function playerFits(card, player) {
-    return player === 'all' ||
-      (player.indexOf('team:') === 0 ? Boolean(card.nfl) && card.simTeam === player.slice(5) : card.slug === player);
-  }
-
-  /* The player drop-down's entries, as [value, name]: the six, or under NFL
-     the teams the six have played for, then the one teammate a See his
-     cards picked. */
-  function whoOptions(league, player) {
-    if (league !== 'nfl') {
-      return [['all', 'Every player']].concat(EGE.players.map(function (p) { return [p.slug, p.name]; }));
-    }
-    /* Lions, Panthers and so on, so it is no wider than the six's names. */
-    var out = [['all', 'Every team']].concat(EGE.nflCards ? EGE.nflCards.teams().map(function (t) {
-      return ['team:' + t.key, t.name.split(' ').pop()];
-    }) : []);
-    var mate = EGE.nflCards && player ? EGE.nflCards.playerOf(player) : null;
-    if (mate) { out.push([mate.slug, mate.name]); }
-    return out;
-  }
-
-  /* The rarity drop-downs: a rarity, every holo (Holo IIs too), every
-     Holo II, every card of an event ('ev:halloween'), or every costume
-     card. */
-  function rarityFits(card, rarity) {
-    return rarity === 'all' || (rarity === 'holo' ? Boolean(card.holo)
-      : rarity === 'holo2' ? Boolean(card.holo2)
-      : rarity === 'costume' ? Boolean(card.costume)
-      : rarity.indexOf('ev:') === 0 ? card.eventKey === rarity.slice(3) : card.rarity === rarity);
-  }
-
-  /* The events' entries at the end of those drop-downs, as [value, name]. */
-  function eventOptions() {
-    return EVENTS.map(function (ev) { return ['ev:' + ev.key, ev.name]; })
-      .concat([['costume', 'Costume']]);
-  }
-
-  /* `first` is when each card was first pulled, for Newest pulls. */
-  function sorter(how, first) {
-    if (how === 'points') {
-      return function (a, b) { return b.points - a.points || EGE.cards.compare(a, b); };
-    }
-    if (how === 'newest') {
-      return function (a, b) {
-        var x = first[a.id] || '';
-        var y = first[b.id] || '';
-        return x < y ? 1 : x > y ? -1 : EGE.cards.compare(a, b);
-      };
-    }
-    /* The newest season first, rarest first inside it. The binder puts the
-       year above each one. */
-    if (how === 'year') {
-      return function (a, b) { return b.season - a.season || EGE.cards.compare(a, b); };
-    }
-    if (how === 'game') {
-      return function (a, b) {
-        return b.season - a.season || b.week - a.week ||
-          (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0) ||
-          (a.kind === b.kind ? (a.id < b.id ? -1 : 1) : a.kind === 'performance' ? -1 : 1);
-      };
-    }
-    return EGE.cards.compare;
   }
 
   function renderCollection() {
@@ -3069,14 +2927,12 @@ EGE.cardsView = (function () {
       renderFilters();
     }
 
+    if (!library) { renderFilters(); }
     var mine = Object.keys(v.owned).map(EGE.cards.byId).filter(Boolean);
-    var shown = mine.filter(function (card) {
-      /* The merge button counts both leagues' cards, so it shows both. */
-      return rarityFits(card, f.rarity) && (f.merge || leagueFits(card, f.league)) &&
-        (f.kind === 'all' || card.kind === f.kind) &&
-        playerFits(card, f.player) &&
-        (!f.merge || (mergeable(card) && v.owned[card.id] >= EGE.cards.HOLO_OF));
-    }).sort(sorter(f.sort, v.first));
+    /* The merge button counts both leagues' cards, so it shows both. */
+    var shown = library.apply(f.merge ? mine.filter(function (card) {
+      return mergeable(card) && v.owned[card.id] >= EGE.cards.HOLO_OF;
+    }) : mine, f.merge ? { league: 'all' } : null);
 
     fillBinder(grid, shown, v);
     markMerge();
@@ -3109,14 +2965,17 @@ EGE.cardsView = (function () {
 
     var empty = byId('collectionEmpty');
     empty.hidden = !v.loaded || shown.length > 0;
+    var fs = library.state();
+    var onlyRarity = fs.rarity.length === 1 ? fs.rarity[0] : null;
+    var onlyEvent = fs.event.length === 1 && fs.event[0] !== 'costume' ? fs.event[0] : null;
     if (v.mine) {
       empty.textContent = mine.length
-        ? (f.rarity === 'holo' && !holos
+        ? (onlyRarity === 'holo' && !holos
           ? 'No holos yet. Get three of one card, then open it and merge them.'
-          : f.rarity === 'holo2' && !holo2s
+          : onlyRarity === 'holo2' && !holo2s
           ? 'No Holo IIs yet. Merge three holos of one card.'
-          : f.rarity.indexOf('ev:') === 0 && !events[f.rarity.slice(3)]
-          ? 'No ' + EGE.cards.eventOf(f.rarity.slice(3)).name + ' cards yet.'
+          : onlyEvent && !events[onlyEvent]
+          ? 'No ' + EGE.cards.eventOf(onlyEvent).name + ' cards yet.'
           : 'Nothing you own matches that. Try another filter.')
         : 'No cards yet. Rip a pack and they land here.';
     } else {
@@ -3147,8 +3006,7 @@ EGE.cardsView = (function () {
   }
 
   function fillBinder(grid, cards, v) {
-    var f = state.filter;
-    var key = [state.view || '', f.league, f.kind, f.player, f.sort, f.rarity, f.merge ? 'merge' : ''].join('|');
+    var key = [state.view || '', library.key(), state.filter.merge ? 'merge' : ''].join('|');
     /* The binder as it stands, card for card. Coming back to the page, or a
        refresh that changed nothing, used to throw every card away and draw
        it again -- the lag going back to Cards, worse the further it had
@@ -3175,7 +3033,8 @@ EGE.cardsView = (function () {
 
   function drawMore(grid, count) {
     var v = binder.view;
-    var byYear = state.filter.sort === 'year';
+    /* Newest or oldest game first puts each season's year over it. */
+    var byYear = library.grouped();
     var upto = Math.min(binder.cards.length, binder.drawn + count);
     var batch = document.createDocumentFragment();
 
@@ -3788,40 +3647,10 @@ EGE.cardsView = (function () {
 
   /* --- searching a pile of cards ------------------------------------------
 
-     Each side of the trade builder has a Sort button over its cards, like
-     the collection's on a phone, and everything for finding a card is in
-     the menu under it: a search box (a player, a school, an opponent, a
-     play, a season), then EGE or NFL, the kind, the player, the season,
-     the rarity and the order. The button counts what is changed from the
-     defaults, and the bin puts them all back. */
-  var FIND_DEFAULT = { q: '', league: 'ege', kind: 'all', player: 'all', season: 'all', rarity: 'all', sort: 'rarity' };
-
-  /* Everything a search can find a card by, in lower case. */
-  var findText = {};
-  function cardText(card) {
-    if (!findText[card.id]) {
-      var team = card.team || {};
-      findText[card.id] = [card.player.name, card.position, team.school, card.versus, card.headline,
-        card.line, card.text, card.event, card.season, card.week ? 'week ' + card.week : '', EGE.cards.rarity(card.rarity).name,
-        card.reward ? 'reward' : card.kind === 'play' ? 'play' : 'performance', card.holo ? 'holo' : '', card.holo2 ? 'holo ii holo2' : '',
-        card.eventKey ? EGE.cards.eventOf(card.eventKey).name : '', card.costume ? 'costume' : '',
-        card.art ? 'card art' : '']
-        .filter(Boolean).join(' ').toLowerCase();
-    }
-    return findText[card.id];
-  }
-
-  function finds(card, f) {
-    if (!leagueFits(card, f.league)) { return false; }
-    if (f.kind !== 'all' && card.kind !== f.kind) { return false; }
-    if (!playerFits(card, f.player)) { return false; }
-    if (f.season !== 'all' && String(card.season) !== f.season) { return false; }
-    if (!rarityFits(card, f.rarity)) { return false; }
-    var words = f.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) { return true; }
-    var text = cardText(card);
-    return words.every(function (w) { return text.indexOf(w) !== -1; });
-  }
+     Each side of the trade builder has the same sort, filter and search bar
+     as the Library (js/card-finder.js), with two filters of its own: the
+     cards one more copy of would make a holo for whoever would get it, and
+     the cards a Want List is after. */
 
   /* Whether one more copy of a card would make a holo for whoever holds
      `counts` ({ id: copies }): two of it, or five, and so on. */
@@ -3830,151 +3659,28 @@ EGE.cardsView = (function () {
     return mergeable(card) && n % EGE.cards.HOLO_OF === EGE.cards.HOLO_OF - 1;
   }
 
-  /* A Sort button and its menu. `onChange` redraws whatever it sorts; the
-     menu itself is never redrawn, so the search box keeps its place while
-     it is typed in. `holo`, given, adds { label } to the orders: just the
-     cards one more copy of would make a holo for whoever holds { counts() },
-     rarest first. `want`, given, adds { label } the same way: just the cards
-     a Want List is after ({ fits(card) }), rarest first; `start` 'want'
-     opens on it, with the EGE and NFL cards both (neither button on) until
-     one is picked. Hands back { node, sort(cards, first) }. */
-  function finder(onChange, holo, want, start) {
-    var f = Object.assign({}, FIND_DEFAULT);
-    if (want && start === 'want') { f.sort = 'want'; f.league = 'all'; }
-    var wrap = el('div', 'ege-finder');
-    var toggle = el('button', 'fb-btn ege-filtertoggle ege-finder__toggle');
-    toggle.type = 'button';
-    toggle.setAttribute('aria-expanded', 'false');
-    var menu = el('div', 'ege-finder__menu');
-    menu.hidden = true;
-    wrap.appendChild(toggle);
-    wrap.appendChild(menu);
-
-    function changes() {
-      return Object.keys(FIND_DEFAULT).filter(function (k) {
-        return k === 'q' ? Boolean(f.q.trim()) : f[k] !== FIND_DEFAULT[k];
-      }).length;
-    }
-
-    function label() {
-      var n = changes();
-      toggle.innerHTML = EGE.icon.html('sort') + '<span>Sort</span>' + (n ? '<b class="ege-filtertoggle__count">' + n + '</b>' : '');
-      toggle.setAttribute('aria-label', 'Sort and search' + (n ? ', ' + n + ' changed' : ''));
-      clear.disabled = !n;
-    }
-
-    function open(on) {
-      menu.hidden = !on;
-      wrap.classList.toggle('is-open', on);
-      toggle.setAttribute('aria-expanded', on ? 'true' : 'false');
-      if (on) { search.focus({ preventScroll: true }); }
-    }
-    toggle.addEventListener('click', function () { open(menu.hidden); });
-
-    function changed() { label(); onChange(); }
-
-    var search = el('input', 'fb-input ege-finder__search');
-    search.type = 'search';
-    search.placeholder = 'Search a player, team or play';
-    search.setAttribute('aria-label', 'Search the cards');
-    search.autocomplete = 'off';
-    noAutocorrect(search);
-    search.addEventListener('input', function () { f.q = search.value; changed(); });
-    search.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); open(false); toggle.focus({ preventScroll: true }); }
-    });
-    menu.appendChild(search);
-
-    /* EGE or NFL; the player drop-down is the league's own. */
-    var kinds = el('div', 'ege-finder__kinds');
-    function markLeague() {
-      leagueChips.forEach(function (c) {
-        var on = c.dataset.league === f.league;
-        c.classList.toggle('is-active', on);
-        c.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
-      var who = selects.player;
-      who.innerHTML = '';
-      who.setAttribute('aria-label', f.league === 'nfl' ? 'Team' : 'Player');
-      whoOptions(f.league).forEach(function (o) { who.appendChild(new Option(o[1], o[0])); });
-      who.value = f.player;
-    }
-    var leagueChips = LEAGUES.map(function (k) {
-      var b = chip(k[1], f.league === k[0], function () {
-        f.league = k[0];
-        f.player = 'all';
-        markLeague();
-        changed();
-      });
-      b.classList.add('ege-filterchip');
-      b.dataset.league = k[0];
-      kinds.appendChild(b);
-      return b;
-    });
-    menu.appendChild(kinds);
-
-    function select(key, aria, options) {
-      var s = el('select', 'fb-select ege-filterselect');
-      s.setAttribute('aria-label', aria);
-      options.forEach(function (o) { s.appendChild(new Option(o[1], o[0])); });
-      s.value = f[key];
-      s.addEventListener('change', function () { f[key] = s.value; changed(); });
-      menu.appendChild(s);
-      return s;
-    }
-    var selects = {
-      kind: select('kind', 'Kind', KINDS),
-      player: select('player', 'Player', whoOptions(f.league)),
-      season: select('season', 'Season', [['all', 'Every season']].concat(EGE.seasonsPlayed().slice().reverse()
-        .map(function (y) { return [String(y), String(y)]; }))),
-      rarity: select('rarity', 'Rarity', [['all', 'All rarities']].concat(EGE.cards.RARITIES.map(function (r) {
-        return [r.key, r.name];
-      })).concat([['holo', 'Holo'], ['holo2', 'Holo II']]).concat(eventOptions())),
-      sort: select('sort', 'Order', [['rarity', 'Rarest first'], ['points', 'Highest score'],
-        ['newest', 'Newest pulls'], ['year', 'By year'], ['game', 'By game']]
-        .concat(holo ? [['holo', holo.label]] : []).concat(want ? [['want', want.label]] : []))
-    };
-
-    var foot = el('div', 'ege-finder__foot');
-    var clear = el('button', 'fb-btn ege-filterclear');
-    clear.type = 'button';
-    clear.title = 'Reset the search and sort';
-    clear.setAttribute('aria-label', 'Reset the search and sort');
-    clear.innerHTML = EGE.icon.html('delete');
-    clear.addEventListener('click', function () {
-      f = Object.assign({}, FIND_DEFAULT);
-      search.value = '';
-      Object.keys(selects).forEach(function (k) { selects[k].value = f[k]; });
-      markLeague();
-      changed();
-    });
-    var done = EGE.icon.add(el('button', 'fb-btn fb-btn--primary ege-finder__done', 'Done'), 'check');
-    done.type = 'button';
-    done.addEventListener('click', function () { open(false); toggle.focus({ preventScroll: true }); });
-    foot.appendChild(clear);
-    foot.appendChild(done);
-    menu.appendChild(foot);
-
-    label();
-    return {
-      node: wrap,
-      /* What of `cards` the menu lets through, in its order; `first` is
-         when each was first pulled, for Newest pulls. */
-      sort: function (cards, first) {
-        var only = f.sort === 'holo' && holo ? holo.counts() || {} : null;
-        var wanted = f.sort === 'want' && want ? want.fits : null;
-        return cards.filter(function (card) {
-          return finds(card, f) && (!only || oneAway(card, only)) && (!wanted || wanted(card));
-        }).sort(sorter(f.sort, first || {}));
+  /* A side's bar. `holo` is { label, counts() }: the cards one more copy of
+     would make a holo for whoever holds counts(). `want` is { label,
+     fits(card) }: the cards a Want List is after. `start` 'want' opens on
+     those, with the EGE and NFL cards both. `pool()` is the side's cards. */
+  function tradeFinder(onChange, side, start) {
+    var holo = side.holo;
+    var want = side.want;
+    return EGE.cardFinder.create({
+      pool: function () {
+        var owned = side.owned() || {};
+        return Object.keys(owned).map(EGE.cards.byId).filter(function (c) { return c && !c.reward; });
       },
-      changed: function () { return changes() > 0; },
-      /* Showing the cards that would make a holo, and whether the copies
-         that decides it are still being read. */
-      holo: function () { return f.sort === 'holo'; },
-      /* Showing the cards a Want List is after. */
-      want: function () { return f.sort === 'want'; },
-      waiting: function () { return f.sort === 'holo' && Boolean(holo) && holo.counts() === null; }
-    };
+      first: function () { return side.first(); },
+      serials: function () { return side.serials(); },
+      start: start === 'want' ? { league: 'all', extras: { want: true } } : null,
+      extras: [
+        { key: 'holo', label: holo.label, icon: 'cards', fits: function (card) { return oneAway(card, holo.counts() || {}); },
+          waiting: function () { return holo.counts() === null; } },
+        { key: 'want', label: want.label, icon: 'list', fits: want.fits }
+      ],
+      onChange: onChange
+    });
   }
 
   /* --- the trade builder ------------------------------------------------- */
@@ -4033,7 +3739,7 @@ EGE.cardsView = (function () {
       top.appendChild(title);
       top.appendChild(tag);
       holder.appendChild(top);
-      var find = finder(function () { fill(); }, side.holo, side.want, startOn);
+      var find = tradeFinder(function () { fill(); }, side, startOn);
       holder.appendChild(find.node);
       var grid = el('div', 'ege-tradegrid');
       holder.appendChild(grid);
@@ -4066,7 +3772,7 @@ EGE.cardsView = (function () {
         }
         /* An event's reward card never trades, so it is not offered. */
         var all = Object.keys(owned).map(EGE.cards.byId).filter(function (c) { return c && !c.reward; });
-        list = find.sort(all, side.first());
+        list = find.apply(all);
         if (!list.length) {
           grid.appendChild(el('p', 'fb-meta', all.length && find.changed()
             ? 'Nothing here matches that. Try another search.' : side.none()));
@@ -4129,7 +3835,8 @@ EGE.cardsView = (function () {
         return node;
       }
 
-      return { fill: fill, grid: grid, holo: find.holo, want: find.want, side: side };
+      return { fill: fill, grid: grid, side: side,
+               holo: function () { return find.extra('holo'); }, want: function () { return find.extra('want'); } };
     }
 
     /* Each side's Sort menu can also show just the cards one more copy of
@@ -5567,8 +5274,7 @@ EGE.cardsView = (function () {
     var see = iconButton('ege-pcard__see', 'cards', 'See ' + player.first + '\u2019s cards');
     see.disabled = !pc.copies;
     see.addEventListener('click', function () {
-      state.filter.league = pc.nfl ? 'nfl' : 'ege';
-      state.filter.player = player.slug;
+      showInLibrary({ league: pc.nfl ? 'nfl' : 'ege', player: [player.slug] });
       setTab('cards');
       if ((state.view || null) !== (whose.mine ? null : whose.email)) {
         pickView(whose.mine ? null : whose.email);
@@ -6882,8 +6588,8 @@ EGE.cardsView = (function () {
     var see = iconButton('ege-pcard__see', 'cards', 'See the ' + team.short + ' cards');
     see.disabled = !tc.cards;
     see.addEventListener('click', function () {
-      state.filter.league = 'nfl';
-      state.filter.player = 'team:' + tc.key;
+      var nflTeam = EGE.nfl && EGE.nfl.teams[tc.key];
+      showInLibrary({ league: 'nfl', team: [nflTeam ? nflTeam.site : tc.key] });
       setTab('cards');
       if ((state.view || null) !== (whose.mine ? null : whose.email)) {
         pickView(whose.mine ? null : whose.email);
@@ -7885,7 +7591,7 @@ EGE.cardsView = (function () {
 
   /* Picking a card to sell, then its price. */
   function openSellPicker() {
-    var pickState = { card: null, rarity: 'all' };
+    var pickState = { card: null };
     var stage = openOverlay('Sell a card', 'ege-rip__stage--trade');
     var panel = el('div', 'fb-panel ege-tradebuilder');
     stage.appendChild(panel);
@@ -7922,45 +7628,66 @@ EGE.cardsView = (function () {
       return n >= EGE.cards.MARKET.minPrice && n <= EGE.cards.MARKET.maxPrice ? n : 0;
     }
 
-    function draw() {
-      col.innerHTML = '';
-      var filter = el('select', 'fb-select ege-filterselect');
-      filter.setAttribute('aria-label', 'Rarity');
-      filter.appendChild(new Option('Every rarity', 'all'));
-      EGE.cards.RARITIES.forEach(function (r) { filter.appendChild(new Option(r.name, r.key)); });
-      filter.value = pickState.rarity;
-      filter.addEventListener('change', function () { pickState.rarity = filter.value; draw(); });
-      col.appendChild(filter);
+    /* Not an event's reward card, which never sells; an event's card that
+       has just been traded is there but waits to be listed. */
+    function sellable() {
+      return ownedIds().map(EGE.cards.byId).filter(function (c) { return c && !c.reward; });
+    }
 
-      /* Not an event's reward card, which never sells; an event's card that
-         has just been traded is there but waits to be listed. */
-      var cards = ownedIds().map(EGE.cards.byId).filter(function (c) {
-        return c && !c.reward && (pickState.rarity === 'all' || c.rarity === pickState.rarity);
-      }).sort(EGE.cards.compare);
-      var grid = el('div', 'ege-tradegrid');
-      cards.forEach(function (card) {
-        var on = pickState.card === card;
-        var node = cardEl(card, { count: state.owned[card.id], serials: state.serials[card.id] });
-        var locked = lockTag(node, state.locks, state.owned, card.id);
-        if (on) { node.classList.add('is-picked'); }
+    /* The same sort, filter and search bar as the Library's (js/card-finder.js),
+       over the cards drawn a few rows at a time. A pick only marks the card
+       picked. */
+    var grid = el('div', 'ege-tradegrid');
+    var pickedNode = null;
+    var lazy = EGE.cardFinder.lazyGrid(grid, grid, function (card) {
+      var node = cardEl(card, { count: state.owned[card.id], serials: state.serials[card.id] });
+      var locked = lockTag(node, state.locks, state.owned, card.id);
+      function mark(on) {
+        node.classList.toggle('is-picked', on);
         node.setAttribute('aria-pressed', on ? 'true' : 'false');
-        pressable(node, describe(card), function () {
-          if (locked) {
-            summary.textContent = 'That ' + eventOfCard(card).name + ' card was traded in the last ' + LOCK_HOURS +
-              ' hours. It can be listed again in ' + waitText(lockedOf(state.locks, card.id)[0]) + '.';
-            return;
-          }
-          pickState.card = on ? null : card;
-          /* A starting price: what the shop would charge for it. */
-          if (pickState.card && !input.value) {
-            input.value = String(EGE.cards.shopPrice(card.rarity) || 30);
-          }
-          draw();
-        });
-        grid.appendChild(node);
+      }
+      mark(pickState.card === card);
+      if (pickState.card === card) { pickedNode = node; }
+      pressable(node, describe(card), function () {
+        if (locked) {
+          summary.textContent = 'That ' + eventOfCard(card).name + ' card was traded in the last ' + LOCK_HOURS +
+            ' hours. It can be listed again in ' + waitText(lockedOf(state.locks, card.id)[0]) + '.';
+          return;
+        }
+        var was = pickState.card === card;
+        if (pickedNode && pickedNode !== node) {
+          pickedNode.classList.remove('is-picked');
+          pickedNode.setAttribute('aria-pressed', 'false');
+        }
+        pickState.card = was ? null : card;
+        pickedNode = was ? null : node;
+        mark(!was);
+        /* A starting price: what the shop would charge for it. */
+        if (pickState.card && !input.value) {
+          input.value = String(EGE.cards.shopPrice(card.rarity) || 30);
+        }
+        update();
       });
-      if (!cards.length) { grid.appendChild(el('p', 'fb-meta', 'No cards of yours here.')); }
-      col.appendChild(grid);
+      return node;
+    });
+    var find = EGE.cardFinder.create({
+      pool: sellable,
+      first: function () { return state.first; },
+      serials: function () { return state.serials; },
+      onChange: function () { draw(); }
+    });
+    col.appendChild(find.node);
+    col.appendChild(grid);
+
+    function draw() {
+      pickedNode = null;
+      var cards = find.apply(sellable());
+      if (!cards.length) {
+        grid.innerHTML = '';
+        grid.appendChild(el('p', 'fb-meta', find.changed() ? 'No cards match that.' : 'No cards of yours here.'));
+      } else {
+        lazy.show(cards);
+      }
       update();
     }
 
@@ -8034,15 +7761,6 @@ EGE.cardsView = (function () {
     built = true;
     if (EGE.nflCards) { EGE.nflCards.onChange(nflLanded); }
     renderFilters();
-    /* A tap outside the phone's Sort menu closes it. A pick inside it redraws
-       the menu, so a tap on something no longer in the page was inside. */
-    document.addEventListener('click', function (event) {
-      if (!state.filtersOpen || !event.target.isConnected) { return; }
-      if (!byId('collectionFilters').contains(event.target)) { openFilters(false); }
-    });
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && state.filtersOpen) { openFilters(false); }
-    });
     byId('tradeNew').addEventListener('click', function () { openTradeBuilder(null); });
     byId('wantsAdd').addEventListener('click', openWantPicker);
     byId('marketSell').addEventListener('click', openSellPicker);
@@ -8188,7 +7906,7 @@ EGE.cardsView = (function () {
   });
 
   function busy() {
-    if (state.hold || rip || state.filtersOpen || state.sell || holoAll.busy || refreshing || polling || state.spinning) { return true; }
+    if (state.hold || rip || EGE.cardFinder.isOpen() || state.sell || holoAll.busy || refreshing || polling || state.spinning) { return true; }
     if (Date.now() - touched < TOUCH_QUIET) { return true; }
     var a = document.activeElement;
     return Boolean(a && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' ||
