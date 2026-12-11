@@ -10173,8 +10173,6 @@ html.ege-noscroll body { overflow: hidden; }
 /* --- the collection -------------------------------------------------------- */
 
 .ege-cardfilters { align-items: stretch; }
-.ege-filterrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.ege-cardfilters .ege-filterrow { align-items: stretch; }
 .ege-filterselect { width: auto; min-width: 0; }
 /* EGE and NFL, sized like the drop-downs beside them rather than like the
    kit's small chips. */
@@ -10728,34 +10726,10 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-tradecol + .ege-tradecol { border-left: var(--fb-border) solid var(--fb-ink); }
 .ege-tradecol__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
-/* Each side's Sort button, and under it the search box and the sorts (Sam,
-   2026-10-16): shut, only the button shows, with a count of what is
-   changed; open, the menu sits between it and the cards. */
 .ege-finder { display: flex; flex-direction: column; gap: 10px; }
-.ege-finder .ege-finder__toggle {
-  display: flex;
-  width: auto;
-  min-height: 42px;
-  align-self: flex-start;
-  padding: 0 16px;
-}
-.ege-finder.is-open .ege-finder__toggle { background: var(--fb-ink); color: var(--fb-cream); }
-.ege-finder__menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px;
-  background: var(--fb-cream);
-  border: var(--fb-border) solid var(--fb-ink);
-  box-shadow: 4px 4px 0 var(--fb-ink);
-}
-.ege-finder__menu[hidden] { display: none; }
-.ege-finder__search { flex: 1 1 100%; min-width: 0; }
+/* The Want List picker's Teams / Players buttons. */
 .ege-finder__kinds { display: flex; gap: 8px; flex: 1 1 100%; }
 .ege-finder__kinds .ege-filterchip { flex: 1 1 0; min-width: 0; padding: 10px 4px; }
-.ege-finder__menu .ege-filterselect { flex: 1 1 calc(50% - 4px); }
-.ege-finder__foot { display: flex; gap: 8px; flex: 1 1 100%; }
-.ege-finder__foot .ege-filterclear { min-height: 42px; }
 .ege-finder__done { flex: 1 1 auto; }
 .ege-tradegrid {
   display: grid;
@@ -11545,8 +11519,7 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-filterclear:disabled { opacity: .4; cursor: default; }
 
 /* Quick sell, a price tag beside the bin and the same size: into picking
-   cards to sell together and out again, dark while it is on. A phone has
-   its own beside the Sort button, with its name on it. */
+   cards to sell together and out again, dark while it is on. */
 .ege-filtersell {
   display: inline-flex;
   align-items: center;
@@ -11562,7 +11535,6 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-filtersell__word { display: none; }
 .ege-filtersell.is-on { background: var(--fb-ink); color: var(--fb-cream); border-color: var(--fb-ink); }
 .ege-filtersell:disabled { opacity: .4; cursor: default; }
-.ege-filtersell--phone { display: none; }
 
 /* The cards that can be merged into a holo, an icon button the size of the
    bin, holo like the ×3 on those cards, and ink with a holo icon while it
@@ -11581,8 +11553,7 @@ html.ege-noscroll body { overflow: hidden; }
 }
 @media (hover: hover) { .fb-btn.ege-filtermerge:hover { filter: brightness(1.06); } }
 .fb-btn.ege-filtermerge.is-on { background: var(--fb-ink); border-color: var(--fb-ink); }
-.ege-filtermerge[hidden],
-.fb-btn.ege-filtermerge--phone { display: none; }
+.ege-filtermerge[hidden] { display: none; }
 /* Two arrows coming together into one, as a mask, so the same icon is ink
    on the holo and holo on the ink. */
 .ege-filtermerge__icon {
@@ -11754,19 +11725,7 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-owner--market { padding-left: 8px; }
 .ege-owner--market .ege-gem { color: var(--fb-diamond-deep, #2a8fb0); }
 
-/* The phone's Sort button and the Done inside its menu; a desktop has the
-   whole row out and needs neither. */
-.ege-filtertoggle,
-.ege-filterdone { display: none; }
-.ege-filtertoggle {
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 47px;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
+/* A count on a button of what is on: the card finder's Filter. */
 .ege-filtertoggle__count {
   min-width: 20px;
   height: 20px;
@@ -12274,7 +12233,6 @@ html.ege-dpop-open body { overflow: hidden; }
      tall as the drop-downs, and the drop-downs each take a line under them.
      47px is what a drop-down measures here at its 16px type. */
   .ege-filterchip { flex: 1 1 0; min-height: 47px; padding: 8px 6px; }
-  .ege-cardfilters .ege-filterselect { flex: 1 1 100%; }
 
   /* Two across: a card narrower than this has type too small to read. */
   .ege-binder { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -12286,44 +12244,9 @@ html.ege-dpop-open body { overflow: hidden; }
   .ege-pcard__bonus { font-size: .8125rem; }
   .ege-filterclear { flex: 0 0 auto; min-height: 47px; }
 
-  /* On a phone the filters scroll away with the page rather than pinning,
-     and are the anchor the Sort menu opens under. */
+  /* On a phone the filters scroll away with the page rather than pinning. */
   .ege-collection .ege-cardfilters { position: relative; top: auto; }
 
-  /* Everything folds behind the Sort button and pops open under it. */
-  .ege-filtertoggle { display: flex; }
-  .ege-cardfilters .ege-filterrow { display: none; }
-  .ege-cardfilters.is-open .ege-filterrow {
-    display: flex;
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(100% - 4px);
-    z-index: 20;
-    padding: 14px;
-    background: var(--fb-cream);
-    border: var(--fb-border) solid var(--fb-ink);
-    box-shadow: 5px 5px 0 var(--fb-ink);
-  }
-  .ege-cardfilters.is-open .ege-filtertoggle { background: var(--fb-ink); color: var(--fb-cream); }
-  /* Two drop-downs a line, so the menu stays short of the island. */
-  .ege-cardfilters.is-open .ege-filterselect {
-    flex: 1 1 calc(50% - 4px);
-    padding-left: 10px;
-    font-size: .875rem;
-    letter-spacing: .04em;
-  }
-  .ege-filterdone { display: block; flex: 1 1 auto; min-height: 47px; }
-
-  /* Quick sell beside the Sort button, not in its menu. */
-  .ege-cardfilters { flex-wrap: nowrap; }
-  .ege-cardfilters > .ege-filtertoggle { flex: 1 1 auto; width: auto; }
-  .ege-filtersell--phone { display: inline-flex; flex: none; padding: 0 14px; }
-  .ege-filtersell--phone .ege-filtersell__word { display: inline; }
-  .ege-filterrow .ege-filtersell { display: none; }
-  .fb-btn.ege-filtermerge--phone { display: inline-grid; flex: none; }
-  .fb-btn.ege-filtermerge--phone[hidden] { display: none; }
-  .ege-filterrow .ege-filtermerge { display: none; }
   .ege-sellbar { padding: 10px; }
   .ege-sellbar__text { flex-basis: 100%; font-size: .875rem; }
   .ege-sellbar__actions { flex: 1 1 100%; }
@@ -14736,6 +14659,285 @@ img.ege-avatarface { object-fit: cover; object-position: center; }
 /* Buy & Rip under a pack bought off its card, until it is torn. */
 .ege-rip__actions > .ege-rip__buy { display: inline-flex; align-items: center; gap: 4px; }
 
+
+/* ==========================================================================
+   Finding a card (js/card-finder.js, Sam 2026-12-11)
+
+   One bar wherever a card is picked: the Library, each side of the trade
+   builder, the showcase picker and the market's Sell picker. EGE / NFL /
+   ALL, the search box, Sort, Filter, the page's own buttons and the bin,
+   then the filters that are on as chips. It reads its own width, not the
+   screen's, so half a trade builder lays out like a phone: the search on a
+   line of its own, Sort and Filter as icons, their menus the bar's width.
+   ========================================================================== */
+
+.ege-cf {
+  container-type: inline-size;
+  position: relative;
+  z-index: 7;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.ege-cf.is-open { z-index: 40; }
+.ege-cardfilters > .ege-cf { flex: 1 1 100%; }
+.ege-cf__bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.ege-cf__leagues { display: flex; gap: 6px; }
+.ege-cf__league { min-height: 47px; }
+
+/* The search box, with its own clear button and the filters it could mean
+   under it. 16px type, so an iPhone does not zoom into it. */
+.ege-cf__searchwrap { position: relative; display: flex; flex: 1 1 220px; min-width: 0; }
+.ege-cf__search {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 47px;
+  padding: 0 4px 0 12px;
+  border: var(--fb-border-thin) solid var(--fb-ink);
+  background: #fff;
+  cursor: text;
+}
+.ege-cf__search:focus-within { border-color: var(--fb-accent); }
+.ege-cf__search > .ege-i { width: 18px; height: 18px; color: var(--fb-muted); }
+.ege-cf__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fb-ink);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ege-cf__input::-webkit-search-cancel-button,
+.ege-cf__input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+.ege-cf__input::placeholder { color: var(--fb-muted); opacity: .8; }
+.fb-btn.ege-cf__wipe { min-width: 0; padding: 8px; border: 0; background: transparent; }
+.fb-btn.ege-cf__wipe > .ege-i { width: 12px; height: 12px; }
+.ege-cf__wipe[hidden] { display: none; }
+
+/* Sort and Filter: a button, and its menu under it. */
+.ege-cf__menu { position: relative; display: flex; }
+.fb-btn.ege-cf__open { min-height: 47px; padding: 0 14px; white-space: nowrap; }
+.fb-btn.ege-cf__open > .ege-i--down { width: 11px; height: 11px; margin-left: -2px; }
+.ege-cf__menu.is-open > .ege-cf__open { background: var(--fb-ink); color: var(--fb-cream); }
+.ege-cf__open .ege-filtertoggle__count { margin-left: -2px; }
+
+.ege-cf__pop,
+.ege-cf__suggest {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  background: var(--fb-cream);
+  border: var(--fb-border) solid var(--fb-ink);
+  box-shadow: 5px 5px 0 var(--fb-ink);
+}
+.ege-cf__pop {
+  display: flex;
+  flex-direction: column;
+  scroll-margin: 12px 0 104px;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  max-height: min(70vh, 500px);
+}
+.ege-cf__menu--filter .ege-cf__pop { width: 380px; }
+.ege-cf__suggest { right: 0; display: grid; gap: 2px; padding: 6px; }
+.ege-cf__pop[hidden],
+.ege-cf__suggest[hidden] { display: none; }
+
+/* A menu's rows: an icon (or a team's mark, or the rarity's colour), the
+   name, how many cards it leaves, and a plus or a tick. */
+.ege-cf__options {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.ege-cf__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--fb-ink);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ege-cf__option > .ege-i { width: 18px; height: 18px; }
+.ege-cf__option > .ege-i:last-child:not(:first-child) { width: 13px; height: 13px; opacity: .55; }
+.ege-cf__option.is-on { background: var(--fb-ink); color: var(--fb-cream); }
+.ege-cf__option.is-on > .ege-i:last-child { opacity: 1; }
+.ege-cf__option:focus-visible { outline: 3px solid var(--fb-accent); outline-offset: -3px; }
+@media (hover: hover) {
+  .ege-cf__option:hover { background: var(--fb-surface); }
+  .ege-cf__option.is-on:hover { background: var(--fb-ink); }
+}
+.ege-cf__optname { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ege-cf__count {
+  font-size: .75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--fb-muted);
+}
+.ege-cf__option.is-on .ege-cf__count { color: inherit; opacity: .75; }
+.ege-cf__logo { flex: none; width: 22px; height: 22px; object-fit: contain; }
+.ege-cf__swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0 3px;
+  border: 2px solid var(--fb-ink);
+  transform: rotate(45deg);
+}
+.ege-cf__sugggroup {
+  min-width: 46px;
+  font-size: .625rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--fb-muted);
+}
+.ege-cf__none { margin: 0; padding: 10px; }
+
+/* The Filter menu: the page's own filters, then the five groups as tabs. */
+.ege-cf__extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 10px 8px;
+  border-bottom: var(--fb-border-thin) dashed rgba(29, 36, 22, .25);
+}
+.ege-cf__extra { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; touch-action: manipulation; }
+.ege-cf__extra > .ege-i { width: 14px; height: 14px; }
+.ege-cf__tabs {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-bottom: var(--fb-border) solid var(--fb-ink);
+}
+.ege-cf__tab {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 2px 8px;
+  border: 0;
+  border-right: var(--fb-border-thin) solid var(--fb-ink);
+  background: transparent;
+  color: var(--fb-ink);
+  font: inherit;
+  font-size: .625rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ege-cf__tab:last-child { border-right: 0; }
+.ege-cf__tab > .ege-i { width: 20px; height: 20px; }
+.ege-cf__tab.is-on { background: var(--fb-ink); color: var(--fb-cream); }
+@media (hover: hover) { .ege-cf__tab:not(.is-on):hover { background: var(--fb-surface); } }
+.ege-cf__dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px !important;
+  background: var(--fb-accent);
+  color: var(--fb-ink);
+  font-size: .625rem;
+  letter-spacing: 0;
+}
+.ege-cf__body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.ege-cf__narrow { flex: none; min-height: 42px; margin: 8px 8px 0; }
+.ege-cf__range { display: flex; align-items: flex-end; gap: 10px; padding: 14px; }
+.ege-cf__rangebox { display: grid; flex: 1 1 0; gap: 6px; min-width: 0; }
+.ege-cf__num { width: 100%; font-size: 16px; }
+.ege-cf__rangedash { padding-bottom: 12px; font-weight: 800; }
+.ege-cf__foot { display: flex; flex: none; padding: 10px; border-top: var(--fb-border-thin) dashed rgba(29, 36, 22, .25); }
+.ege-cf__done { flex: 1 1 auto; }
+
+/* What is on, under the bar: a tap takes one off. */
+.ege-cf__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ege-cf__chips[hidden] { display: none; }
+.ege-cf__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 8px 5px 9px;
+  border: var(--fb-border-thin) solid var(--fb-ink);
+  background: var(--fb-accent);
+  color: var(--fb-ink);
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ege-cf__chip > span:not(.ege-cf__swatch) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ege-cf__chip > .ege-i { width: 14px; height: 14px; }
+.ege-cf__chip > .ege-i:last-child { width: 9px; height: 9px; margin-left: 2px; }
+.ege-cf__chip > .ege-cf__logo { width: 18px; height: 18px; }
+.ege-cf__chip > .ege-cf__swatch { width: 10px; height: 10px; margin: 0 2px; }
+@media (hover: hover) { .ege-cf__chip:hover { background: var(--fb-ink); color: var(--fb-cream); } }
+
+/* The page's own buttons at the end (the Library's whose, merge and Quick
+   sell), then the bin. */
+.ege-cf__own { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+.ege-cf__own .ege-filterselect { min-width: 0; min-height: 47px; }
+.fb-btn.ege-cf__bin { min-height: 47px; }
+
+/* Narrow (a phone, or half a trade builder): the search on a line of its
+   own, then EGE / NFL / ALL, Sort, Filter and the bin, then the page's own
+   buttons. Sort and Filter are their icons, and their menus are the bar's
+   width. */
+@container (max-width: 560px) {
+  .ege-cf__searchwrap { order: -1; flex: 1 1 100%; }
+  .ege-cf__leagues { flex: 1 1 auto; }
+  .ege-cf__leagues > .ege-cf__league { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; }
+  .fb-btn.ege-cf__open { padding: 0 12px; }
+  .ege-cf__open > .ege-i__words,
+  .fb-btn.ege-cf__open > .ege-i--down { display: none; }
+  .ege-cf__menu { position: static; }
+  .ege-cf__pop,
+  .ege-cf__menu--filter .ege-cf__pop { right: 0; width: auto; max-width: none; }
+  .ege-cf__bin { order: 1; }
+  .ege-cf__own { order: 2; flex: 1 1 100%; }
+  .ege-cf__own > .ege-filterselect { flex: 1 1 0; }
+}
+/* The tab names go on the narrowest, the icons say it. */
+@container (max-width: 340px) {
+  .ege-cf__tabname { display: none; }
+  .ege-cf__tab { padding: 12px 2px; }
+}
 
 /* ==========================================================================
    One set of icons, and the controls that wear them (Sam, 2026-12-01)

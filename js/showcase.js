@@ -36,6 +36,7 @@ EGE.showcase = (function () {
   var placing = null;               /* a card's id to put in a spot: { id, scrolled } */
   var ownCards = null;              /* the editor's own collection, once read */
   var ownSerials = null;            /* and its serials */
+  var ownFirst = null;              /* and when each card was first pulled */
   var ownPhotos = null;             /* and their card photos */
   var ownEarned = null;             /* and what their Player and Team Cards have earned */
   var ownSeasons = null;            /* and their Season Cards */
@@ -440,6 +441,7 @@ EGE.showcase = (function () {
     ownLoad = null;
     ownCards = null;
     ownSerials = null;
+    ownFirst = null;
     ownPhotos = null;
     ownEarned = null;
     ownSeasons = null;
@@ -470,6 +472,7 @@ EGE.showcase = (function () {
       if (!all[0] || !editing || shown !== player) { return false; }
       ownCards = all[0].owned;
       ownSerials = all[0].serials || {};
+      ownFirst = all[0].first || {};
       ownPhotos = all[1] || {};
       ownEarned = all[2];
       ownSeasons = all[4] || [];
@@ -488,8 +491,11 @@ EGE.showcase = (function () {
      first, each in the Players page's order (the highest rank, then the
      furthest on), then their cards, rarest first, each kind under its
      heading. Each is { card, node() }, and its face is made only once it
-     is drawn. `put` puts one in the slot. */
-  function pickList(put) {
+     is drawn. `put` puts one in the slot. `find` is the picker's sort,
+     filter and search bar (js/card-finder.js, Sam 2026-12-11): the cards
+     come in its order, and the Player, Season and Team Cards stay while it
+     leaves them (a player, a team, the search). */
+  function pickList(put, find) {
     var owned = ownCards || {};
     var photos = ownPhotos || {};
     var earned = ownEarned;
@@ -512,6 +518,10 @@ EGE.showcase = (function () {
 
     var players = EGE.players.map(function (p) { return EGE.cards.playerCard(p, owned); })
       .filter(function (pc) { return pc.copies > 0 && !isUp(PC + pc.player.slug); })
+      .filter(function (pc) {
+        return find.fitsItem({ nfl: false, slug: pc.player.slug, teamKey: EGE.teamKeyFor(pc.player),
+                               words: pc.player.name + ' player card' });
+      })
       .sort(EGE.cards.byLadder)
       .map(function (pc) {
         var slug = pc.player.slug;
@@ -524,6 +534,12 @@ EGE.showcase = (function () {
     var seasonCards = (ownSeasons || [])
       .map(function (row) { return EGE.cardsView.seasonPc(row, { seasonEarned: ownSeasonEarned }, owned); })
       .filter(function (pc) { return pc && !isUp(SC + pc.seasonCard.season + ':' + pc.player.slug); })
+      .filter(function (pc) {
+        var season = pc.seasonCard.season;
+        return find.fitsItem({ nfl: Boolean(pc.player.nfl), slug: pc.player.slug,
+                               teamKey: pc.player.nfl ? pc.player.site : EGE.teamKeyFor(pc.player, season),
+                               words: pc.player.name + ' ' + season + ' season card' });
+      })
       .sort(function (a, b) {
         return EGE.cards.byLadder(a, b) || b.seasonCard.fpts - a.seasonCard.fpts ||
           b.seasonCard.season - a.seasonCard.season;
@@ -538,15 +554,18 @@ EGE.showcase = (function () {
     /* Only the teams you hold cards of. */
     var teams = (EGE.teamCards && nflReady() ? EGE.teamCards.teamCards(owned) : [])
       .filter(function (tc) { return tc.cards > 0 && !isUp(TC + tc.key); })
+      .filter(function (tc) {
+        var nfl = EGE.nfl.teams[tc.key];
+        return find.fitsItem({ nfl: true, slug: null, teamKey: nfl ? nfl.site : null,
+                               words: (nfl ? nfl.name + ' ' + tc.key + ' ' + EGE.nfl.city(tc.key) : tc.key) + ' team card' });
+      })
       .map(function (tc) {
         return offer(TC + tc.key, function () { return 'the ' + tc.team.name + ' Team Card'; }, function () {
           return EGE.cardsView.teamCardFace(tc, earned ? earned[TC + tc.key] || 0 : null,
             photos['t:' + tc.key] || null, styleFor('t:' + tc.key));
         });
       });
-    var cards = Object.keys(owned).map(EGE.cards.byId).filter(function (card) {
-      return card && !isUp(card.id);
-    }).sort(EGE.cards.compare).map(function (card) {
+    var cards = find.apply(pickPool()).map(function (card) {
       return offer(card.id, function () { return EGE.cardsView.describe(card); }, function () {
         return EGE.cardsView.cardEl(card, { count: owned[card.id], serials: (ownSerials || {})[card.id] });
       });
@@ -559,7 +578,16 @@ EGE.showcase = (function () {
     if (!kinds.length) { return cards; }
     list.push(line('h4', 'ege-showcase__pickhead', 'Cards'));
     return list.concat(cards.length ? cards
-      : [line('p', 'fb-meta ege-showcase__picknote', 'Nothing else in your collection to put up. Rip a pack on the Cards tab.')]);
+      : [line('p', 'fb-meta ege-showcase__picknote', find.changed() ? 'No cards match that.'
+        : 'Nothing else in your collection to put up. Rip a pack on the Cards tab.')]);
+  }
+
+  /* The cards the picker can offer: every one owned that is not up. */
+  function pickPool() {
+    var owned = ownCards || {};
+    return Object.keys(owned).map(EGE.cards.byId).filter(function (card) {
+      return card && !(editing && editing.indexOf(card.id) !== -1);
+    });
   }
 
   /* The picker draws the way the Cards page's binder does (Sam,
@@ -635,16 +663,31 @@ EGE.showcase = (function () {
       /* Shut by now, or another slot's picker open in its place. */
       if (!editing || shown !== player || !stage.isConnected) { return; }
       body.innerHTML = '';
-      var list = ok ? pickList(put) : [];
-      if (!list.length) {
+      /* Nothing at all to offer, whichever league: say so, with no bar. */
+      var everything = ok ? pickList(put, EGE.cardFinder.create({ pool: pickPool, start: { league: 'all' } })) : [];
+      if (!everything.length) {
         body.appendChild(el('p', 'fb-meta', ok
           ? 'Nothing else in your collection to put up. Rip a pack on the Cards tab.'
           : 'Your collection could not be loaded.'));
         return;
       }
+      /* The bar over the cards, the same as the Library's. A change draws
+         the picks again from the top. */
       var grid = el('div', 'ege-tradegrid ege-tradegrid--tall');
+      var find = EGE.cardFinder.create({
+        pool: pickPool,
+        first: function () { return ownFirst || {}; },
+        serials: function () { return ownSerials || {}; },
+        onChange: function () {
+          grid.innerHTML = '';
+          var list = pickList(put, find);
+          if (!list.length) { grid.appendChild(el('p', 'fb-meta ege-showcase__picknote', 'No cards match that.')); return; }
+          drawPicks(grid, list, stage.parentNode);
+        }
+      });
+      body.appendChild(find.node);
       body.appendChild(grid);
-      drawPicks(grid, list, stage.parentNode);
+      drawPicks(grid, pickList(put, find), stage.parentNode);
     });
   }
 
