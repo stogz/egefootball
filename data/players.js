@@ -347,7 +347,10 @@ EGE.players = [
         about: '2019 North Carolina Class 4A Regional Tournament MVP\nWake Forest High School' },
       { name: 'CFB National Championship', season: 2020, scale: 1.35,
         image: 'icon/trophies/parr-2020-cfp-national-championship.webp',
-        about: '2020 College Football National Champion\nAlabama' }
+        about: '2020 College Football National Champion\nAlabama' },
+      { name: 'Super Bowl LXVII Championship', season: 2033, scale: 1.35,
+        image: 'icon/trophies/super-bowl-lxvii.webp',
+        about: '2033 Super Bowl LXVII Champion\nKansas City Chiefs' }
     ]
   },
   {
@@ -476,7 +479,19 @@ EGE.players = [
         about: '2029 NFL Most Valuable Player\nPittsburgh Steelers' },
       { name: 'Offensive Player of the Year', season: 2031, scale: 1.45,
         image: EGE.nflAwardTrophy,
-        about: '2031 Offensive Player of the Year\nKansas City Chiefs' }
+        about: '2031 Offensive Player of the Year\nKansas City Chiefs' },
+      { name: 'Super Bowl LXVI Championship', season: 2032, scale: 1.35,
+        image: 'icon/trophies/stogsdill-2032-super-bowl-lxvi.webp',
+        about: '2032 Super Bowl LXVI Champion\nKansas City Chiefs' },
+      { name: 'Most Valuable Player', season: 2032, scale: 1.45,
+        image: EGE.nflAwardTrophy,
+        about: '2032 NFL Most Valuable Player\nKansas City Chiefs' },
+      { name: 'Super Bowl LXVII Championship', season: 2033, scale: 1.35,
+        image: 'icon/trophies/super-bowl-lxvii.webp',
+        about: '2033 Super Bowl LXVII Champion\nKansas City Chiefs' },
+      { name: 'Super Bowl LXVII MVP', season: 2033,
+        image: EGE.superBowlMvpTrophy,
+        about: '2033 Super Bowl LXVII MVP\nKansas City Chiefs' }
     ]
   },
   {
