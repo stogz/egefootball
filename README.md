@@ -1666,10 +1666,10 @@ worked out from seeded dice, so the site, the Discord bot and the NFL sim
 get the same numbers with nothing stored:
 
 - **Regression**, every offseason, by age (the six are born in 2001: 27 in
-  2028, 34 in 2035). Only physical attributes go (speed, acceleration,
-  agility, strength, jumping, stamina, toughness, injury, throw power, the
-  power and elusive moves); what is learned never does (throw accuracy,
-  route running, catching, BC Vision, blocking technique). It is about 4
+  2028, 34 in 2035). Until 2034 only physical attributes go (speed,
+  acceleration, agility, strength, jumping, stamina, toughness, injury,
+  throw power, the power and elusive moves); what is learned does not
+  (throw accuracy, route running, catching, BC Vision, blocking technique). It is about 4
   points at 27, a −1 on a few things, and grows 45% a year: 6 at 28, 13 at
   30, 28 at 32, 59 at 34. Not every attribute every year: a random few,
   more of them and deeper as he ages, the athletic ones and the ones his
@@ -1681,7 +1681,13 @@ get the same numbers with nothing stored:
   after, and a back, receiver or tight end loses anything above 99 first.
   The 2032 offseason (31) is a severe one, two more than that
   (`EGE.aging.overall.extra`): 9, 8 and 7 with no chambers. 2033 goes back
-  to the curve.
+  to the curve. The 2034 offseason (33) is set outright
+  (`EGE.aging.overall.set`): all six lose exactly 7 overall from what their
+  page showed, whatever the position, and chambers take nothing off it.
+  From 2034 on (`EGE.aging.overall.everything`) age takes from every stat
+  on the player's page, learned ones too (throw accuracy, route running,
+  catching, BC Vision, blocking), the same amount off each: about 5 a stat
+  for the 2034 drop.
 - **Injuries** cost attributes on what was hurt: a hand on catching (a
   quarterback's on his throwing), an ankle on speed and jumping, a knee on
   agility and change of direction, a torn muscle on strength, a concussion
