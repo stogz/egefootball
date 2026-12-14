@@ -350,7 +350,10 @@ EGE.players = [
         about: '2020 College Football National Champion\nAlabama' },
       { name: 'Super Bowl LXVII Championship', season: 2033, scale: 1.35,
         image: 'icon/trophies/super-bowl-lxvii.webp',
-        about: '2033 Super Bowl LXVII Champion\nKansas City Chiefs' }
+        about: '2033 Super Bowl LXVII Champion\nKansas City Chiefs' },
+      { name: 'Super Bowl LXVIII Championship', season: 2034, scale: 1.35,
+        image: 'icon/trophies/super-bowl-lxviii.webp',
+        about: '2034 Super Bowl LXVIII Champion\nKansas City Chiefs' }
     ]
   },
   {
@@ -381,7 +384,10 @@ EGE.players = [
         about: '2029 Offensive Player of the Year\nJacksonville Jaguars' },
       { name: 'Comeback Player of the Year', season: 2029, scale: 1.45,
         image: EGE.nflAwardTrophy,
-        about: '2029 Comeback Player of the Year\nJacksonville Jaguars' }
+        about: '2029 Comeback Player of the Year\nJacksonville Jaguars' },
+      { name: 'Offensive Player of the Year', season: 2033, scale: 1.45,
+        image: EGE.nflAwardTrophy,
+        about: '2033 Offensive Player of the Year\nNew York Giants' }
     ]
   },
   {
@@ -491,7 +497,10 @@ EGE.players = [
         about: '2033 Super Bowl LXVII Champion\nKansas City Chiefs' },
       { name: 'Super Bowl LXVII MVP', season: 2033,
         image: EGE.superBowlMvpTrophy,
-        about: '2033 Super Bowl LXVII MVP\nKansas City Chiefs' }
+        about: '2033 Super Bowl LXVII MVP\nKansas City Chiefs' },
+      { name: 'Super Bowl LXVIII Championship', season: 2034, scale: 1.35,
+        image: 'icon/trophies/super-bowl-lxviii.webp',
+        about: '2034 Super Bowl LXVIII Champion\nKansas City Chiefs' }
     ]
   },
   {
