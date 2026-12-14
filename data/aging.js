@@ -6,15 +6,18 @@
    every year they get older.
 
    Regression. Each offseason takes points off physical attributes only --
-   speed, strength, jumping and the rest. What is learned never goes: pass
-   accuracy, route running, BC Vision, catching, blocking technique. At 27
+   speed, strength, jumping and the rest. What is learned does not go: pass
+   accuracy, route running, BC Vision, catching, blocking technique (until
+   2034, below). At 27
    and 28 it is a handful of points (a -1 on a few things). From 29 (the
    2030 offseason) it is set in overall instead: a back loses 5 at 29, a
    receiver or tight end 4 and a quarterback 3, one more every year after,
    off the athletic stats his overall counts, and a back, receiver or tight
    end loses whatever he has above 99 first. The 2032 offseason, at 31, is a
    severe one: two overall more than that. Each Hyperbaric Chamber he owns
-   takes 7.5% off the age part.
+   takes 7.5% off the age part. The 2034 offseason, at 33, is set outright:
+   all six lose 7 overall, chambers or not, and from then on age takes from
+   every stat, learned ones too, the same off each.
 
    Injuries. An injury costs points on what was hurt -- a hand on catching
    (a quarterback's on his throwing), an ankle on speed and jumping, a torn
@@ -72,7 +75,20 @@ EGE.aging = {
        chambers a back loses 9, a receiver or tight end 8 and a quarterback
        7, instead of 7, 6 and 5. Chambers still take 7.5% each off it, and
        2033 goes back to the curve (8, 7 and 6). */
-    extra: { 2032: 2 }
+    extra: { 2032: 2 },
+    /* Offseasons whose age drop is set outright, in overall off what his
+       page showed: the same for all six, whatever his position, and
+       chambers take nothing off it that offseason (they still count toward
+       every other one). 2034, at 33 (Sam, 2026-12-14: "a steep decline this
+       upcoming season ... a 7 overall drop going into the next season"):
+       with their chambers the curve would have taken only 3 to 6. */
+    set: { 2034: 7 },
+    /* From this offseason on, age takes from every stat on his page, the
+       learned ones too (throw accuracy, route running, catching, BC Vision,
+       blocking), the same amount off each (Sam, 2026-12-14: "should effect
+       even non-athleticism stats and should start effecting all stats
+       universally"). Before it, only the physical stats below. */
+    everything: 2034
   },
 
   /* What each Hyperbaric Chamber owned takes off the regression. */
@@ -84,9 +100,10 @@ EGE.aging = {
      On top of doubling with each one bought in an offseason. */
   training: { age: 26, growth: 1.15 },
 
-  /* What age takes from, and how likely each is to be picked. Anything not
-     here is learned and never regresses. One a player's position counts
-     toward his overall is three times as likely. */
+  /* What age takes from, and how likely each is to be picked, until
+     `overall.everything`: anything not here is learned and did not regress
+     before then. One a player's position counts toward his overall is three
+     times as likely. */
   physical: {
     speed: 3, acceleration: 3, agility: 3, changeOfDirection: 2, jumping: 2,
     stamina: 2, strength: 1.5, injury: 1.5, toughness: 1, throwPower: 2,
@@ -333,18 +350,30 @@ EGE.trainingPriceFactor = function (season) {
     var age = EGE.ageIn(year);
     var per = overallPerPoint(player);
     var have = shown(player);
-    var pool = Object.keys(A.physical).filter(function (key) {
-      return have[key] && per[key] > 0;
+    /* From O.everything on, every stat on his page, learned or not. */
+    var all = typeof O.everything === 'number' && year >= O.everything;
+    var pool = Object.keys(all ? have : A.physical).filter(function (key) {
+      return have[key] && (all || per[key] > 0);
     }).map(function (key) {
-      return { key: key, weight: A.physical[key] };
+      return { key: key, weight: all ? 1 : A.physical[key] };
     });
+    function costOf(key) { return per[key] || 0; }
     var base = (O.points[player.position] !== undefined ? O.points[player.position] : O.points.DEFAULT);
     var target = Math.max(0, base + O.step * (age - O.age) + ((O.extra || {})[year] || 0));
     var keep = Math.max(0, 1 - A.chamberCut * owned);
-    var above = (O.above99 || []).indexOf(player.position) === -1 ? 0 :
-      Math.max(0, rawOverall(startOf(player, year), player.position) - 99);
+    var raw = rawOverall(startOf(player, year), player.position);
+    var above = (O.above99 || []).indexOf(player.position) === -1 ? 0 : Math.max(0, raw - 99);
     var goal = above + target * keep;
     target += above;
+    /* An offseason set outright (O.set): his page goes from the overall it
+       showed to that less the set drop, whatever his position, and chambers
+       take nothing off it. Aimed at the middle of the new number, so the
+       rounding never makes it one more or one less. */
+    var set = O.set && typeof O.set[year] === 'number' ? O.set[year] : null;
+    if (set !== null) {
+      var showed = Math.max(1, Math.min(99, Math.round(raw)));
+      target = goal = Math.max(0, raw - Math.max(1, showed - set));
+    }
     if (!pool.length || target <= 0) {
       return { season: year, age: age, points: 0, saved: 0, chambers: owned, overall: 0, drops: [] };
     }
@@ -354,7 +383,7 @@ EGE.trainingPriceFactor = function (season) {
     function upTo(order, goal) {
       var cost = 0;
       var n = 0;
-      while (n < order.length && cost + per[order[n]] / 2 < goal) { cost += per[order[n]]; n += 1; }
+      while (n < order.length && cost + costOf(order[n]) / 2 < goal) { cost += costOf(order[n]); n += 1; }
       return { n: n, cost: cost };
     }
 
@@ -363,16 +392,30 @@ EGE.trainingPriceFactor = function (season) {
     var counts = {};
     var order = [];
     var cost = 0;
-    while (cost < target && order.length < 500) {
+    while (cost < target && order.length < 3000) {
       /* Nothing goes below 1, so a stat that low has nothing left to give. */
       var open = pool.filter(function (item) { return values[item.key] - (counts[item.key] || 0) > 1; });
       if (!open.length) { break; }
+      if (all) {
+        /* Every stat a point a round, in a shuffled order, so each one
+           loses the same or one less than the rest. */
+        for (var i = open.length - 1; i > 0; i -= 1) {
+          var j = Math.floor(roll() * (i + 1));
+          var swap = open[i]; open[i] = open[j]; open[j] = swap;
+        }
+        for (var m = 0; m < open.length && cost < target; m += 1) {
+          counts[open[m].key] = (counts[open[m].key] || 0) + 1;
+          order.push(open[m].key);
+          cost += costOf(open[m].key);
+        }
+        continue;
+      }
       var key = pick(roll, open, function (item) {
         return item.weight * Math.pow(0.8, counts[item.key] || 0);
       }).key;
       counts[key] = (counts[key] || 0) + 1;
       order.push(key);
-      cost += per[key];
+      cost += costOf(key);
     }
     var full = upTo(order, target);
     var taken = upTo(order.slice(0, full.n), goal);
