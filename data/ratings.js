@@ -171,16 +171,16 @@ EGE.overallOffset = { QB: 7.3, RB: 2.4, WR: 3.5, TE: 3.7 };
    cleared. Nothing else in this file is touched, so leave the markers alone
    and edit inside them freely. */
 /* ege:ratings:start */
-/* Locked on 2026-12-04, at the end of the 2032 season. Every rating
+/* Locked on 2026-12-14, at the end of the 2033 season. Every rating
    point and every offseason workout bought during that season is part of
    these numbers now, and the shop rows behind them have been cleared. */
 EGE.ratings = {
   'jaykeb-stewart': {
     /* General */
-    speed: 61, acceleration: 78, strength: 97, agility: 47, jumping: 99,
-    injury: 99, stamina: 85, toughness: 85,
+    speed: 43, acceleration: 63, strength: 92, agility: 30, jumping: 99,
+    injury: 99, stamina: 83, toughness: 89,
     /* Passing */
-    throwPower: 96, throwUnderPressure: 94, throwAccuracyShort: 97,
+    throwPower: 90, throwUnderPressure: 94, throwAccuracyShort: 97,
     throwAccuracyMid: 94, throwAccuracyDeep: 96, throwOnTheRun: 94,
     playAction: 96,
     /* Receiving */
@@ -188,67 +188,67 @@ EGE.ratings = {
     routeRunningShort: 22, routeRunningMedium: 16, routeRunningDeep: 21,
     release: 22,
     /* Ball Carrier */
-    carrying: 65, breakTackle: 36, trucking: 30, changeOfDirection: 83,
-    bcVision: 37, stiffArm: 41, spinMove: 41, jukeMove: 36, breakSack: 90,
+    carrying: 65, breakTackle: 36, trucking: 30, changeOfDirection: 85,
+    bcVision: 37, stiffArm: 41, spinMove: 41, jukeMove: 36, breakSack: 89,
   },
   'cooper-clark': {
     /* General */
-    speed: 76, acceleration: 84, strength: 99, agility: 68, jumping: 96,
-    injury: 99, stamina: 70, toughness: 77,
+    speed: 71, acceleration: 78, strength: 95, agility: 62, jumping: 96,
+    injury: 99, stamina: 67, toughness: 72,
     /* Passing */
     throwPower: 14, throwUnderPressure: 18, throwAccuracyShort: 12,
     throwAccuracyMid: 9, throwAccuracyDeep: 16, throwOnTheRun: 14,
     playAction: 9,
     /* Receiving */
-    catching: 94, spectacularCatch: 45, catchInTraffic: 61,
-    routeRunningShort: 80, routeRunningMedium: 50, routeRunningDeep: 39,
+    catching: 94, spectacularCatch: 49, catchInTraffic: 71,
+    routeRunningShort: 84, routeRunningMedium: 68, routeRunningDeep: 43,
     release: 53,
     /* Ball Carrier */
-    carrying: 91, breakTackle: 83, trucking: 75, changeOfDirection: 89,
-    bcVision: 94, stiffArm: 65, spinMove: 62, jukeMove: 75, breakSack: 63,
+    carrying: 91, breakTackle: 88, trucking: 72, changeOfDirection: 85,
+    bcVision: 94, stiffArm: 64, spinMove: 60, jukeMove: 73, breakSack: 63,
   },
   'andrew-parr': {
     /* General */
-    speed: 30, acceleration: 48, strength: 95, agility: 36, jumping: 72,
-    injury: 99, stamina: 57, toughness: 90,
+    speed: 20, acceleration: 39, strength: 93, agility: 25, jumping: 64,
+    injury: 99, stamina: 55, toughness: 92,
     /* Passing */
     throwPower: 17, throwUnderPressure: 8, throwAccuracyShort: 10,
     throwAccuracyMid: 8, throwAccuracyDeep: 17, throwOnTheRun: 15,
     playAction: 7,
     /* Receiving */
-    catching: 99, spectacularCatch: 86, catchInTraffic: 99,
-    routeRunningShort: 92, routeRunningMedium: 91, routeRunningDeep: 80,
-    release: 84,
+    catching: 99, spectacularCatch: 87, catchInTraffic: 99,
+    routeRunningShort: 95, routeRunningMedium: 91, routeRunningDeep: 80,
+    release: 89,
     /* Ball Carrier */
-    carrying: 80, breakTackle: 75, trucking: 71, changeOfDirection: 48,
-    bcVision: 51, stiffArm: 48, spinMove: 61, jukeMove: 58, breakSack: 40,
+    carrying: 80, breakTackle: 68, trucking: 65, changeOfDirection: 48,
+    bcVision: 51, stiffArm: 45, spinMove: 61, jukeMove: 58, breakSack: 40,
     /* Blocking */
-    runBlock: 92, passBlock: 84, impactBlocking: 85, runBlockPower: 75,
+    runBlock: 98, passBlock: 88, impactBlocking: 83, runBlockPower: 71,
     runBlockFinesse: 61, passBlockPower: 60, passBlockFinesse: 61,
     leadBlock: 61,
   },
   'sam-stogsdill': {
     /* General */
-    speed: 81, acceleration: 90, strength: 99, agility: 68, jumping: 94,
-    injury: 99, stamina: 75, toughness: 82,
+    speed: 80, acceleration: 88, strength: 99, agility: 65, jumping: 98,
+    injury: 99, stamina: 75, toughness: 83,
     /* Passing */
     throwPower: 13, throwUnderPressure: 17, throwAccuracyShort: 12,
     throwAccuracyMid: 9, throwAccuracyDeep: 15, throwOnTheRun: 13,
     playAction: 9,
     /* Receiving */
-    catching: 89, spectacularCatch: 42, catchInTraffic: 61,
+    catching: 91, spectacularCatch: 42, catchInTraffic: 61,
     routeRunningShort: 77, routeRunningMedium: 33, routeRunningDeep: 38,
     release: 54,
     /* Ball Carrier */
-    carrying: 99, breakTackle: 92, trucking: 96, changeOfDirection: 85,
-    bcVision: 93, stiffArm: 75, spinMove: 77, jukeMove: 77, breakSack: 70,
+    carrying: 99, breakTackle: 92, trucking: 94, changeOfDirection: 81,
+    bcVision: 97, stiffArm: 76, spinMove: 75, jukeMove: 74, breakSack: 70,
   },
   'isaac-vitel': {
     /* General */
-    speed: 33, acceleration: 43, strength: 72, agility: 27, jumping: 73,
+    speed: 17, acceleration: 28, strength: 61, agility: 14, jumping: 73,
     injury: 79, stamina: 56, toughness: 65,
     /* Passing */
-    throwPower: 85, throwUnderPressure: 93, throwAccuracyShort: 90,
+    throwPower: 88, throwUnderPressure: 93, throwAccuracyShort: 90,
     throwAccuracyMid: 92, throwAccuracyDeep: 98, throwOnTheRun: 90,
     playAction: 95,
     /* Receiving */
@@ -256,23 +256,23 @@ EGE.ratings = {
     routeRunningShort: 19, routeRunningMedium: 13, routeRunningDeep: 18,
     release: 19,
     /* Ball Carrier */
-    carrying: 82, breakTackle: 59, trucking: 31, changeOfDirection: 54,
-    bcVision: 68, stiffArm: 39, spinMove: 42, jukeMove: 48, breakSack: 83,
+    carrying: 82, breakTackle: 60, trucking: 33, changeOfDirection: 54,
+    bcVision: 72, stiffArm: 39, spinMove: 43, jukeMove: 51, breakSack: 84,
   },
   'paxon-hatch': {
     /* General */
-    speed: 85, acceleration: 88, strength: 99, agility: 90, jumping: 77,
+    speed: 85, acceleration: 87, strength: 99, agility: 88, jumping: 72,
     injury: 99, stamina: 99, toughness: 81,
     /* Passing */
     throwPower: 8, throwUnderPressure: 18, throwAccuracyShort: 12,
     throwAccuracyMid: 16, throwAccuracyDeep: 12, throwOnTheRun: 14,
     playAction: 7,
     /* Receiving */
-    catching: 95, spectacularCatch: 84, catchInTraffic: 90,
-    routeRunningShort: 89, routeRunningMedium: 90, routeRunningDeep: 87,
+    catching: 95, spectacularCatch: 85, catchInTraffic: 90,
+    routeRunningShort: 90, routeRunningMedium: 90, routeRunningDeep: 89,
     release: 90,
     /* Ball Carrier */
-    carrying: 70, breakTackle: 60, trucking: 78, changeOfDirection: 78,
+    carrying: 70, breakTackle: 70, trucking: 78, changeOfDirection: 85,
     bcVision: 50, stiffArm: 58, spinMove: 54, jukeMove: 74, breakSack: 41,
     /* Blocking */
     runBlock: 48, passBlock: 50, impactBlocking: 53, runBlockPower: 50,
@@ -280,46 +280,45 @@ EGE.ratings = {
     leadBlock: 50,
   },
 };
-EGE.ratingsLockedSeason = 2032;
+EGE.ratingsLockedSeason = 2033;
 /* Where the numbers above stood when that season kicked off: only the
    attributes that moved, at their old values. It is what the ticker on a
    player's ratings measures the season's climb from. */
 EGE.ratingsSeasonStart = {
-  season: 2032,
+  season: 2033,
   changes: {
     'jaykeb-stewart': {
-      speed: 75, acceleration: 90, strength: 99, agility: 63, jumping: 95,
-      injury: 96, stamina: 86, toughness: 81, throwPower: 97,
-      breakSack: 94,
+      speed: 61, acceleration: 78, strength: 97, agility: 47, stamina: 85,
+      toughness: 85, throwPower: 96, changeOfDirection: 83, breakSack: 90,
     },
     'cooper-clark': {
-      speed: 81, acceleration: 91, agility: 74, jumping: 93, stamina: 78,
-      toughness: 78, catching: 92, routeRunningShort: 76, breakTackle: 89,
-      trucking: 79, changeOfDirection: 86, stiffArm: 66, spinMove: 68,
-      jukeMove: 76,
+      speed: 76, acceleration: 84, strength: 99, agility: 68, stamina: 70,
+      toughness: 77, spectacularCatch: 45, catchInTraffic: 61,
+      routeRunningShort: 80, routeRunningMedium: 50, routeRunningDeep: 39,
+      breakTackle: 83, trucking: 75, changeOfDirection: 89, stiffArm: 65,
+      spinMove: 62, jukeMove: 75,
     },
     'andrew-parr': {
-      speed: 42, acceleration: 57, strength: 94, agility: 46, jumping: 77,
-      toughness: 86, spectacularCatch: 90, catchInTraffic: 96,
-      routeRunningShort: 90, routeRunningMedium: 90, breakTackle: 80,
-      trucking: 76, stiffArm: 52, runBlock: 91, impactBlocking: 81,
-      runBlockPower: 80,
+      speed: 30, acceleration: 48, strength: 95, agility: 36, jumping: 72,
+      stamina: 57, toughness: 90, spectacularCatch: 86,
+      routeRunningShort: 92, release: 84, breakTackle: 75, trucking: 71,
+      stiffArm: 48, runBlock: 92, passBlock: 84, impactBlocking: 85,
+      runBlockPower: 75,
     },
     'sam-stogsdill': {
-      speed: 88, acceleration: 92, agility: 75, jumping: 90, stamina: 81,
-      toughness: 81, breakTackle: 90, trucking: 98, changeOfDirection: 91,
-      stiffArm: 77, spinMove: 78, jukeMove: 82,
+      speed: 81, acceleration: 90, agility: 68, jumping: 94,
+      toughness: 82, catching: 89, trucking: 96, changeOfDirection: 85,
+      bcVision: 93, stiffArm: 75, spinMove: 77, jukeMove: 77,
     },
     'isaac-vitel': {
-      speed: 48, acceleration: 57, strength: 79, agility: 43, jumping: 71,
-      injury: 77, stamina: 58, toughness: 63, throwPower: 88,
-      throwAccuracyDeep: 97, playAction: 94, carrying: 81,
-      breakTackle: 55, changeOfDirection: 52, bcVision: 66, stiffArm: 38,
-      spinMove: 41, jukeMove: 45, breakSack: 87,
+      speed: 33, acceleration: 43, strength: 72, agility: 27,
+      throwPower: 85, breakTackle: 59, trucking: 31, bcVision: 68,
+      spinMove: 42, jukeMove: 48, breakSack: 83,
     },
     'paxon-hatch': {
-      speed: 87, acceleration: 93, agility: 92, jumping: 83,
-      spectacularCatch: 85, breakTackle: 59, changeOfDirection: 77,
+      acceleration: 88, agility: 90, jumping: 77, spectacularCatch: 84,
+      routeRunningShort: 89, routeRunningDeep: 87, breakTackle: 60,
+      changeOfDirection: 78,
     },
   }
 };
