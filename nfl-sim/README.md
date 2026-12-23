@@ -572,7 +572,8 @@ In two parts, so Sam can look at the pre-draft trades between them.
    - **The 99s** (section 2).
    - The six do not age here: their overalls move when they train on the site.
 2. **Retirements**, likelier the older and the worse he is, by position. A
-   free agent nobody signs for a year retires too.
+   free agent nobody signs for a year retires too. None of the six ever does
+   on his own; Sam retires them (section 8, Retiring by hand).
 3. **Cap casualties.** A team over the new cap cuts the veterans it overpays
    most for what they now are, until it is under.
 4. **Contracts.** Each team re-signs the expiring players it still wants and
@@ -950,6 +951,29 @@ Signed before he misses a game, the two are one move, still a signing.
 Between seasons a cut is the offseason's free agency as before; in the
 playoffs none of the six can be waived.
 
+**Retiring by hand** (`lib/retire.js`, Sam 2026-12-23). Sam can retire
+anybody at any point, on a team or a free agent: `retire "Name"`, or
+**Retire** on the NFL Sim tab (the six) and in a player's pop-up (everybody
+else). He is off his team with his contract from the week the league plays
+next; `retired` is the first season he is not in, `retiredWeek` the week if
+he left in the middle of one, and `retiredSet` says Sam did it, so the
+offseason leaves him his skills. Undoing a week takes it back like any
+other change.
+
+- One of the six moves to nobody with `retired` in `egeTrades`
+  (`sim_trades` keeps it as `to_team` 'RET'). He ages every offseason, and
+  his overall stays what the website has for him, so regression goes on.
+  `six-offers.js` keeps his offers coming: made again each week of the
+  season and each offseason (`askedAt`), without holding any team's money
+  or a roster spot as a free agent's do. The draft waits for him as it does
+  for a free agent, until `accept` signs him or `stay andrew-parr` (**Stay
+  retired**, kept as `stays`, the season it answers for) leaves him out of
+  it. Retiring him in the offseason is the answer for that one.
+- Anybody else comes back with `unretire "Name"` (**Bring back**): a free
+  agent, aged a year for each offseason he missed. One who retired on his
+  own had his skills dropped, so he gets new ones that fit his overall and
+  archetype.
+
 **The trade finder** (`lib/trade-finder.js`, `find-trades "Name"`, or **Find
 trades** in a player's pop-up on the Teams pages) looks at every other team
 for one player and keeps those that suit him better, all told: his stars in
@@ -1101,6 +1125,9 @@ node nfl-sim/sim.js edit "Drake Maye" --ovr 85 [--pot 95]
 node nfl-sim/sim.js contract "Drake Maye" --apy 12 --through 2027
                                                 change what a player is paid and for how long
 node nfl-sim/sim.js release "Drake Maye"        cut a player (one of the six in season: waived)
+node nfl-sim/sim.js retire "Drake Maye"         he retires, whenever it is
+node nfl-sim/sim.js stay andrew-parr            a retired one of the six stays retired this season
+node nfl-sim/sim.js unretire "Drake Maye"       a retired player back as a free agent
 node nfl-sim/sim.js archetype [cooper-clark "Receiving Back"]
                                                 the six's archetypes, or set one ("" clears it)
 node nfl-sim/sim.js direction CHI rebuild      set a team competing, retooling or rebuilding (auto: the sim's pick)
@@ -1226,6 +1253,7 @@ nfl-sim/
     trade-builder.js     what the admin page's trade builder shows: values, needs, cap before and after, suggested trades, Players on the Market
     six-trades.js        the six, traded: when they move, and the new team's games for the site
     six-offers.js        the six in free agency: every team's offer, and the one Sam takes
+    retire.js            retiring by hand, and coming back
     fit.js               fit as 0-5 stars, players and teams (an admin's only)
     tendencies.js        how a team calls plays and who gets the ball (an admin's only)
     weeks.js             a week as it was played, from the game log (an admin's only)

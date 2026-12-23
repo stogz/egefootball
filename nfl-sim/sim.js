@@ -39,6 +39,10 @@
      node nfl-sim/sim.js contract "Name" [--apy 12.5] [--through 2027]   set his contract
      node nfl-sim/sim.js release "Name"         cut him: a free agent from now on (one of the
                                                 six in season is waived: offers, and no games)
+     node nfl-sim/sim.js retire "Name"          he retires, whenever it is (the six keep getting
+                                                offers: "accept" brings one back)
+     node nfl-sim/sim.js stay andrew-parr       he stays retired, and the draft goes on without him
+     node nfl-sim/sim.js unretire "Name"        a retired player back as a free agent
      node nfl-sim/sim.js archetype sam-stogsdill "Power Back"   one of the six's archetype
                                                 (no archetype: back to the one his skills give)
      node nfl-sim/sim.js scheme DET offense "Air Raid"   switch a team's scheme (it keeps it)
@@ -132,7 +136,7 @@ function scoreLine(g) {
 function sixLines(league) {
   return run.sixNow(league).map((s) => {
     const line = run.sixLine(s);
-    return s.name + ' (' + s.pos + ', ' + s.team + ', ' + s.ovr + ')' + (s.out ? ' [out: ' + s.out.what + ']' : '') +
+    return s.name + ' (' + s.pos + ', ' + (s.retired ? 'retired' : s.team) + ', ' + s.ovr + ')' + (s.out ? ' [out: ' + s.out.what + ']' : '') +
       (line ? ': ' + line : '');
   });
 }
@@ -187,7 +191,7 @@ function main() {
       if (last) { say('Last champion: ' + (last.champion ? TEAMS[last.champion].name : 'none') + ' (' + last.season + ')'); }
       const pending = trades.loadQueue(league).filter((t) => t.status === 'pending');
       say('Trades waiting for you: ' + pending.length);
-      const free = run.offers(league);
+      const free = run.offers(league).filter((w) => w.asking);
       if (free.length) { say('In free agency, waiting on you: ' + free.map((w) => w.name).join(', ') + ' ("offers")'); }
       say('');
       sixLines(league).forEach((l) => say(l));
@@ -300,7 +304,8 @@ function main() {
       if (!p) { say('No player ' + rest.join(' ') + '.'); break; }
       const drafted = p.draft && p.draft.year ? 'Drafted ' + p.draft.year + ' round ' + p.draft.round + ', pick ' + p.draft.pick + '.' : 'Undrafted.';
       if (p.status === 'retired') {
-        say(p.name + ': ' + p.pos + ', retired after the ' + (p.retired - 1) + ' season at ' + (p.age - 1) + ', last rated ' + p.ovr + '. ' + drafted);
+        say(p.name + ': ' + p.pos + ', retired ' + (p.retiredWeek ? 'before Week ' + p.retiredWeek + ' of ' + p.retired :
+          'after the ' + (p.retired - 1) + ' season') + (p.retiredSet ? '' : ' at ' + (p.age - 1)) + ', last rated ' + p.ovr + '. ' + drafted);
         break;
       }
       say(p.name + ': ' + p.pos + ', ' + (p.status === 'fa' ? 'free agent' : p.team) + ', age ' + p.age + ', overall ' + p.ovr +
@@ -465,7 +470,7 @@ function main() {
       const free = run.offers(league);
       if (!free.length) { say('None of the six is a free agent.'); break; }
       free.forEach((w) => {
-        say(w.name + ' (' + w.pos + ', ' + w.ovr + ', age ' + w.age + (w.from ? ', last with ' + w.from : '') + '), worth $' + w.ask + 'M a year:');
+        say(w.name + ' (' + w.pos + ', ' + w.ovr + ', age ' + w.age + (w.retired ? ', retired' : '') + (w.from ? ', last with ' + w.from : '') + '), worth $' + w.ask + 'M a year:');
         w.offers.forEach((o) => {
           const role = o.role.starts ? 'starts' + (o.role.over ? ' over ' + o.role.over.name + ' (' + o.role.over.ovr + ')' : '') :
             'behind ' + o.role.behind.name + ' (' + o.role.behind.ovr + ')';
@@ -476,6 +481,27 @@ function main() {
         say('');
       });
       say('Take one with "accept SLUG TEAM", e.g. accept ' + free[0].slug + ' ' + free[0].offers[0].team + '.');
+      free.filter((w) => w.retired && w.asking).forEach((w) => say('Or leave him retired with "stay ' + w.slug + '".'));
+      break;
+    }
+    case 'retire': {
+      const p = findPlayer(league, rest.join(' '));
+      if (!p) { say('No player ' + rest.join(' ') + '.'); break; }
+      const r = run.retire(league, p.id);
+      say(r.summary + (r.offers ? ' ' + r.offers + (r.offers === 1 ? ' team would' : ' teams would') + ' have him back ("offers").' : ''));
+      break;
+    }
+    case 'stay': {
+      const r = run.stayRetired(league, rest[0]);
+      say(r.name + ' stays retired in ' + r.season + '.');
+      break;
+    }
+    case 'unretire': {
+      const name = rest.join(' ').toLowerCase();
+      const p = league.players.find((x) => x.name.toLowerCase() === name && x.status === 'retired');
+      if (!p) { say('Nobody retired is called ' + rest.join(' ') + '.'); break; }
+      const r = run.comeBack(league, p.id);
+      say(r.summary + ' He is ' + r.age + ', rated ' + r.ovr + '.');
       break;
     }
     case 'accept': {
@@ -605,7 +631,7 @@ function main() {
       break;
     }
     default:
-      say('Unknown command ' + command + '. Commands: status, week, season, playoffs, resim, undo, standings, rankings, team, player, matchup, tendencies, games, offseason, draft, draft-order, upload-draft, trades, approve, reject, trade, edit, contract, release, archetype, scheme, direction, find-trades, rosters, report, reset, import-site, site, export.');
+      say('Unknown command ' + command + '. Commands: status, week, season, playoffs, resim, undo, standings, rankings, team, player, matchup, tendencies, games, offseason, draft, draft-order, upload-draft, trades, approve, reject, trade, edit, contract, release, retire, stay, unretire, archetype, scheme, direction, find-trades, rosters, report, reset, import-site, site, export.');
       done();
       return;
   }

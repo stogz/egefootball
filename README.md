@@ -1708,7 +1708,9 @@ get the same numbers with nothing stored:
 is locked, when they are folded into `data/ratings.js` like any purchase, so
 every page, overall and price shows them. In the **Shop**, Your Inventory
 has a dashed **Regression** box under "Applied to your ratings" with
-everything age and injuries took this season, added up per attribute.
+everything age and injuries took this season, added up per attribute. A
+retired player regresses too, without the box (see Retiring, and coming
+back).
 
 ### Rating points
 
@@ -3668,6 +3670,42 @@ states play their first round across three different Saturdays, and a week is
 the bucket the admin publishes, not a row on a calendar — so every playoff
 game is week 14, and the schedule draws a dotted rule above the first of
 them.
+
+### Retiring, and coming back
+
+Anybody can retire whenever Sam says so (Sam, 2026-12-23): one of the six,
+or any other player in the NFL sim, in the season or between seasons.
+
+**One of the six** has a **Retire** button (twice, to be sure) under The
+six in the NFL on the NFL Sim tab, and beside his name under Free agency
+when he is waiting to sign, where retiring lets the draft go on. It is a
+move to nobody, like being waived, that says so: `{ week: 9, from:
+'newYorkGiants', to: null, retired: true }` in the season's `trades`
+(`to_team` 'RET' in `sim_trades`). While he is retired (`EGE.isRetired`):
+
+- The Players page has him at the end of the line, after everybody who
+  plays, the latest to retire last. *Retired* stands where his team was.
+- No page shows his overall: not his card, his own page (the overall box
+  and the ratings below it, in any season), the League's search or the
+  Shop, which still sells him everything. A past season's team page keeps
+  the overall he had then.
+- His page reads *2034 · Retired*, and a season he left in the middle ends
+  with a *Retired* row under his last game.
+- He keeps getting older. Regression comes every offseason as it does for
+  the other five (`data/aging.js`), and his attributes fall with nobody
+  shown it: his Shop has no Regression box and no −5 beside a rating.
+
+**Coming back** is signing with a team. Free agency on the NFL Sim tab has
+a retired player's offers all year: new ones every week of the season, and
+every offseason he is asked for before the draft, which waits until Sam
+signs him or presses **Stay retired**. From the week he signs he has the
+new team's games, his overall and his place in line again, and his
+schedule says *Signed with Houston*. In the playoffs nobody makes offers.
+
+**Any other NFL player** has **Retire** in his pop-up for an admin, on the
+season the sim is playing, from wherever it opens. He is off his team, is
+listed as retired in the League's search, and his pop-up has **Bring
+back**, which makes him a free agent, older by the offseasons he missed.
 
 ### The rest of the draw
 

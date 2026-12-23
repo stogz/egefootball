@@ -21,6 +21,13 @@
    from the week the league plays next, every other team that wants him
    makes an offer, and he is on nobody's schedule until Sam picks one --
    a week or more if Sam likes. The team that let him go makes none.
+
+   One who has retired (Sam, 2026-12-23, lib/retire.js) is asked back all
+   the same: he has offers every offseason, made once free agency is over,
+   and new ones every week of the season, so Sam can bring him back
+   whenever he likes. They are only ever asked: no team keeps money or a
+   place for him. The draft waits on him too, until he signs one or Sam
+   has him stay retired for the year (stay).
    ========================================================================== */
 
 'use strict';
@@ -68,11 +75,12 @@ function standing(league, p, key) {
   return { starts: false, over: null, behind: { name: weakest.name, ovr: weakest.ovr } };
 }
 
-/* Money a team has offered the six, other than `slug`. */
+/* Money a team has offered the six, other than `slug`: nothing for one
+   who has retired. */
 function setAside(league, but) {
   const out = {};
   Object.keys(league.egeOffers || {}).forEach((slug) => {
-    if (slug === but) { return; }
+    if (slug === but || league.egeOffers[slug].retired) { return; }
     league.egeOffers[slug].offers.forEach((o) => { out[o.team] = (out[o.team] || 0) + o.apy; });
   });
   return out;
@@ -83,12 +91,16 @@ function setAside(league, but) {
    deals pay for (the offseason's own, while it is run). */
 function makeOffers(league, p, season) {
   season = season || firstSeason(league);
-  const rng = seeded((league.seed || 'ege-nfl') + (league.take ? ':take' + league.take : '') + ':offers:' + season + ':' + p.ege);
+  const retired = p.status === 'retired';
+  const rng = seeded((league.seed || 'ege-nfl') + (league.take ? ':take' + league.take : '') + ':offers:' + season + ':' + p.ege +
+    (retired && inWeeks(league) ? ':week' + league.week : ''));
   const levels = starterLevels(league);
   const ask = marketPay(p, season);
   const from = p.lastTeam && TEAMS[p.lastTeam] ? p.lastTeam : null;
   const others = setAside(league, p.ege);
-  const reserve = IN_SEASON.indexOf(league.phase) === -1 ? DRAFT_RESERVE * capFor(season) : 0;
+  /* By the time a retired player is asked back free agency is over, and
+     what is kept for the draft class is most of what anybody has left. */
+  const reserve = IN_SEASON.indexOf(league.phase) === -1 && !retired ? DRAFT_RESERVE * capFor(season) : 0;
   /* The team that waived him this season is done with him. */
   const waivedBy = p.waived && p.waived.season === league.season ? p.waived.team : null;
   const offers = [];
@@ -127,6 +139,8 @@ function makeOffers(league, p, season) {
   offers.sort((a, b) => b.apy - a.apy || b.years - a.years);
   league.egeOffers = league.egeOffers || {};
   league.egeOffers[p.ege] = { season, from, offers };
+  /* When they were made, for a retired player to have new ones (fill). */
+  if (retired) { league.egeOffers[p.ege].retired = askedAt(league); }
   return league.egeOffers[p.ege];
 }
 
@@ -183,6 +197,18 @@ function freeSix(league) {
   return league.players.filter((p) => p.ege && p.status === 'fa');
 }
 
+/* The six who have retired and could be asked back: not in the playoffs,
+   when nobody signs anybody. */
+function retiredSix(league) {
+  return league.phase === 'playoffs' ? [] : league.players.filter((p) => p.ege && p.status === 'retired');
+}
+
+function inWeeks(league) { return league.phase === 'regular' || league.phase === 'deadline'; }
+
+/* When a retired player's offers are from: this week of the season, or
+   this part of the offseason. */
+function askedAt(league) { return league.season + ':' + (inWeeks(league) ? 'week' + league.week : league.phase); }
+
 /* Fresh offers for every one of the six who is a free agent: the
    offseason's, once the expiring deals are done (the league is in the new
    season by then). Returns who has how many. */
@@ -193,7 +219,8 @@ function offerAll(league) {
 }
 
 /* Offers for any of the six who is a free agent and has none for the
-   season (one cut, one not drafted), and none kept for anybody who has
+   season (one cut, one not drafted), new ones for one who has retired
+   whenever the league has moved on, and none kept for anybody who has
    signed since. */
 function fill(league) {
   const free = new Set();
@@ -202,7 +229,19 @@ function fill(league) {
     const had = (league.egeOffers || {})[p.ege];
     if (!had || had.season !== firstSeason(league)) { makeOffers(league, p); }
   });
+  retiredSix(league).forEach((p) => {
+    free.add(p.ege);
+    const had = (league.egeOffers || {})[p.ege];
+    if (!had || had.retired !== askedAt(league)) { makeOffers(league, p); }
+  });
   Object.keys(league.egeOffers || {}).forEach((slug) => { if (!free.has(slug)) { drop(league, slug); } });
+}
+
+/* A free agent who retires instead: the offers he had stand, in case he
+   thinks again, but no team keeps anything for him any more. */
+function keepAsked(league, slug) {
+  const had = (league.egeOffers || {})[slug];
+  if (had && had.season === firstSeason(league) && !inWeeks(league)) { had.retired = askedAt(league); }
 }
 
 function drop(league, slug) {
@@ -225,14 +264,18 @@ function holds(league) {
 
 /* The six waiting on Sam, with every offer as the page shows it: the
    terms, and where he would stand there now, how he fits its scheme, what
-   kind of team it is and how it did last season. */
+   kind of team it is and how it did last season. The free agents first,
+   then anybody `retired` (the season he is retired from, and the `week`),
+   who is only waited on (`asking`) before the draft, until Sam has said he
+   stays retired. */
 function waiting(league) {
   const last = (league.history || []).slice(-1)[0];
-  return freeSix(league).map((p) => {
+  return freeSix(league).concat(retiredSix(league)).map((p) => {
     const had = (league.egeOffers || {})[p.ege] || { offers: [], from: p.lastTeam || null };
     return {
       slug: p.ege, id: p.id, name: p.name, pos: p.pos, ovr: p.ovr, age: p.age, archetype: p.archetype || null,
-      from: had.from, waived: Boolean(p.waived), ask: marketPay(p, firstSeason(league)),
+      from: had.from, waived: Boolean(p.waived), retired: p.status === 'retired' ? p.retired : null, week: p.retiredWeek || null,
+      asking: p.status === 'fa' || asked(league, p), ask: marketPay(p, firstSeason(league)),
       offers: had.offers.map((o) => {
         const t = league.teams.find((x) => x.key === o.team);
         const fit = playerFit(league, p, o.team);
@@ -250,14 +293,31 @@ function waiting(league) {
   });
 }
 
-/* The names of the six still to sign, for the draft to wait on. */
-function unsigned(league) { return freeSix(league).map((p) => p.name); }
+/* Whether the draft waits on a retired player: Sam has not said this
+   offseason whether he comes back. */
+function asked(league, p) { return p.status === 'retired' && league.phase === 'draft' && p.stays !== league.season; }
+
+/* The names of the six still to sign, or retired and still to be asked,
+   for the draft to wait on. */
+function unsigned(league) {
+  return freeSix(league).concat(retiredSix(league).filter((p) => asked(league, p))).map((p) => p.name);
+}
+
+/* A retired player stays retired this year: the draft goes on without him.
+   His offers stand all the same, in case Sam thinks again. */
+function stay(league, slug) {
+  const p = league.byId.get('ege:' + slug);
+  if (!p || p.status !== 'retired') { throw new Error((p ? p.name : slug) + ' has not retired.'); }
+  p.stays = firstSeason(league);
+  return { name: p.name, season: p.stays };
+}
 
 /* He takes `key`'s offer: on its deal from the season it starts, and on
    the site from that season's Week 1 if it is a new team (six-trades.js). */
 function accept(league, slug, key) {
   const p = league.byId.get('ege:' + slug);
-  if (!p || p.status !== 'fa') { throw new Error((p ? p.name : slug) + ' is not a free agent.'); }
+  if (!p || (p.status !== 'fa' && p.status !== 'retired')) { throw new Error((p ? p.name : slug) + ' is not a free agent.'); }
+  const back = p.status === 'retired';
   const had = (league.egeOffers || {})[slug];
   const offer = had && had.offers.find((o) => o.team === key);
   if (!offer) { throw new Error((TEAMS[key] ? 'The ' + TEAMS[key].name + ' have' : 'Nobody has') + ' made ' + p.name + ' an offer.'); }
@@ -265,17 +325,16 @@ function accept(league, slug, key) {
   p.team = key;
   p.status = 'active';
   p.contract = { through: offer.through, apy: offer.apy };
-  delete p.faSince;
-  delete p.waived;
+  ['faSince', 'waived', 'retired', 'retiredWeek', 'retiredSet', 'agedIn', 'stays'].forEach((k) => { delete p[k]; });
   noteSigning(league, p, key, from);
   const moved = sixTrades.record(league, p, from, key);
   drop(league, slug);
   index(league);
-  const summary = p.name + (key === from ? ' re-signs with the ' : ' signs with the ') + TEAMS[key].name + ': ' + offer.years +
+  const summary = p.name + (back ? ' comes out of retirement and signs with the ' : key === from ? ' re-signs with the ' : ' signs with the ') + TEAMS[key].name + ': ' + offer.years +
     (offer.years === 1 ? ' year' : ' years') + ', $' + offer.apy + 'M a year.';
   (league.transactions = league.transactions || []).push({ season: league.season, week: league.week, phase: league.phase,
                                                            kind: 'signing', id: p.id, summary });
-  return { name: p.name, pos: p.pos, team: key, from, years: offer.years, contract: Object.assign({}, p.contract), moved, summary };
+  return { name: p.name, pos: p.pos, team: key, from, years: offer.years, contract: Object.assign({}, p.contract), back, moved, summary };
 }
 
 /* One of the six waived in the regular season: a free agent from the week
@@ -302,4 +361,4 @@ function waive(league, slug) {
   return { name: p.name, pos: p.pos, slug, from, offers, moved, summary };
 }
 
-module.exports = { makeOffers, offerAll, fill, drop, holds, waiting, unsigned, accept, waive, firstSeason, interested };
+module.exports = { makeOffers, offerAll, fill, drop, keepAsked, holds, waiting, unsigned, stay, accept, waive, firstSeason, interested };

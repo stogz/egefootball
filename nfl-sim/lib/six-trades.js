@@ -18,6 +18,9 @@
    (`to` null), so from that week his schedule is empty, and it stays empty
    for as long as he goes unsigned. The team that signs him is a move of
    its own from the week it does, and comes from nobody.
+
+   Retiring (Sam, 2026-12-23, lib/retire.js) is a move to nobody too, marked
+   `retired`, and stands every season until he signs again.
    ========================================================================== */
 
 'use strict';
@@ -49,27 +52,32 @@ function movesBefore(league, slug, at) {
 }
 
 /* One of the six has gone from `from` to `to` (sim keys; `to` null for a
-   waiver). Two moves before he plays a game are one, and one that sends
-   him back where he was is none. After a waiver he comes from nobody,
-   whatever team let him go; one who signs before he has missed a game is
-   `signed`, so the site has him signing rather than traded. */
-function record(league, p, from, to) {
+   waiver, or with `retired` for a retirement). Two moves before he plays a
+   game are one, and one that sends him back where he was is none. After a
+   waiver he comes from nobody, whatever team let him go; one who signs
+   before he has missed a game is `signed`, so the site has him signing
+   rather than traded. */
+function record(league, p, from, to, retired) {
   if (!p || !p.ege) { return null; }
   to = to || null;
+  retired = Boolean(retired) && !to;
   const at = startOf(league);
   const list = league.egeTrades = league.egeTrades || [];
   const before = movesBefore(league, p.ege, at).pop();
   if (before && before.to === null) { from = null; }
+  const wasRetired = Boolean(before && before.retired);
   const same = list.filter((t) => t.slug === p.ege && t.season === at.season && t.week === at.week)[0];
   if (same) {
     if (same.to === null && to) { same.signed = true; }
     if (!to) { delete same.signed; }
     same.to = to;
-    if (same.from === to) { list.splice(list.indexOf(same), 1); }
+    if (retired) { same.retired = true; } else { delete same.retired; }
+    if (same.from === to && retired === wasRetired) { list.splice(list.indexOf(same), 1); }
     return same;
   }
-  if ((from || null) === to) { return null; }
+  if ((from || null) === to && retired === wasRetired) { return null; }
   const move = { slug: p.ege, season: at.season, week: at.week, from: from || null, to };
+  if (retired) { move.retired = true; }
   list.push(move);
   return move;
 }
@@ -186,14 +194,16 @@ function rowsFor(league, season, key, week) {
 }
 
 /* Every move of the six the league has made, as the site stores it:
-   { season, week, slug, from, to, games }, the teams by their keys on the
-   site and `games` the new team's rows from that week on. A waiver goes to
-   nobody with no games, and a signing comes from nobody. */
+   { season, week, slug, from, to, retired, games }, the teams by their
+   keys on the site and `games` the new team's rows from that week on. A
+   waiver goes to nobody with no games, as does retiring (`retired`), and a
+   signing comes from nobody. */
 function siteTrades(league) {
   return (league.egeTrades || []).map((t) => ({
     season: t.season, week: t.week, slug: t.slug,
     from: t.from && TEAMS[t.from] && !t.signed ? TEAMS[t.from].site : null,
     to: t.to ? TEAMS[t.to].site : null,
+    retired: Boolean(t.retired),
     games: t.to ? rowsFor(league, t.season, t.to, t.week) : []
   }));
 }
@@ -202,7 +212,8 @@ function siteTrades(league) {
    season the sim has moved on to before the file has their games (Sam,
    2026-10-30): each on the team he is with, and a free agent on the one he
    left until he signs, since signing anywhere else is a move from Week 1
-   like any other. One still waived has none until he signs. */
+   like any other. One still waived has none until he signs, and nor has
+   one who has retired. */
 function seasonGames(league, season) {
   const out = {};
   league.players.filter((p) => p.ege && (p.status === 'active' || p.status === 'fa')).forEach((p) => {
@@ -224,9 +235,10 @@ function layOver(site, league) {
     if (!forSeason) { return; }
     const trades = forSeason.trades = forSeason.trades || {};
     const had = (trades[t.slug] || []).filter((x) => x.week === t.week)[0];
-    if (had && had.to === t.to) { return; }
-    trades[t.slug] = (trades[t.slug] || []).filter((x) => x.week !== t.week).concat([{ week: t.week, from: t.from, to: t.to }])
-      .sort((a, b) => a.week - b.week);
+    if (had && had.to === t.to && Boolean(had.retired) === t.retired) { return; }
+    const move = { week: t.week, from: t.from, to: t.to };
+    if (t.retired) { move.retired = true; }
+    trades[t.slug] = (trades[t.slug] || []).filter((x) => x.week !== t.week).concat([move]).sort((a, b) => a.week - b.week);
     forSeason.games[t.slug] = (forSeason.games[t.slug] || []).filter((g) => g.playoff || g.week < t.week).concat(t.games)
       .sort((a, b) => a.week - b.week);
   });

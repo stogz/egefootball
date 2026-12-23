@@ -584,18 +584,53 @@ EGE.teamKeyFor = function (player, season, week) {
    to }: from that week of that season he plays for `to`. Each season's
    file keeps its own (`trades`, by slug), with the trades the NFL Sim tab
    made that are not written into it yet laid over it (js/stored-weeks.js).
-   The games from that week on are the new team's. */
+   The games from that week on are the new team's. `to` is null for one who
+   is waived, or who retires (`retired`): he plays for nobody. */
 EGE.tradesFor = function (player) {
   var out = [];
   if (!player) { return out; }
   Object.keys(EGE.stats || {}).forEach(function (year) {
     var trades = (EGE.stats[year] && EGE.stats[year].trades) || {};
     (trades[player.slug] || []).forEach(function (trade) {
-      out.push({ season: Number(year), week: trade.week, from: trade.from, to: trade.to });
+      var move = { season: Number(year), week: trade.week, from: trade.from, to: trade.to };
+      if (trade.retired) { move.retired = true; }
+      out.push(move);
     });
   });
   return out.sort(function (a, b) { return a.season - b.season || a.week - b.week; });
 };
+
+/* The retirement a player was in that season (that week of it, given one;
+   without, by the end of it), as EGE.tradesFor has it, or null: the last
+   move he had made by then was retiring (Sam, 2026-12-23). */
+EGE.retirementFor = function (player, season, week) {
+  var year = season || EGE.currentSeason;
+  var upTo = typeof week === 'number' ? week : Infinity;
+  var last = EGE.tradesFor(player).filter(function (move) {
+    return move.season < year || (move.season === year && move.week <= upTo);
+  }).pop();
+  return last && last.retired ? last : null;
+};
+
+/* When a player retired, as things stand, { season, week }, or null for one
+   who has not: the last move of all he has made is retiring, a move for a
+   season still to come with no file on the page yet included (one who goes
+   once the season is over retires from the next). */
+EGE.retiredSince = function (player) {
+  if (!player) { return null; }
+  var last = EGE.tradesFor(player).pop() || null;
+  var stored = EGE.storedWeeks ? EGE.storedWeeks.trades() : [];
+  stored.forEach(function (row) {
+    if (row.slug !== player.slug || (EGE.stats || {})[row.season]) { return; }
+    if (last && (row.season < last.season || (row.season === last.season && row.week < last.week))) { return; }
+    last = { season: row.season, week: row.week, retired: row.to_team === EGE.storedWeeks.RETIRED };
+  });
+  return last && last.retired ? { season: last.season, week: last.week } : null;
+};
+
+/* His overall is nobody's business once he is (Sam, 2026-12-23): it goes on
+   falling with age in case he comes back, and no page shows it. */
+EGE.isRetired = function (player) { return Boolean(EGE.retiredSince(player)); };
 
 /* What a player's page header calls his position in a season: what he
    played then, if he played something else, or what he plays now. */
@@ -631,6 +666,8 @@ EGE.classFor = function (player, season) {
   if (!found) { return null; }
   if (found.tier === 'highSchool') { return found.class; }
 
+  if (EGE.retirementFor(player, year)) { return 'Retired'; }
+
   /* In the NFL a season is how far into his career he is: his first is
      his rookie year. */
   var pro = EGE.nflYearFor(player, year);
@@ -657,12 +694,14 @@ EGE.eligibilityYearFor = function (player, season) {
 };
 
 /* Which season of his NFL career a player is in, 1 for his rookie year,
-   or null for a season he is not in the NFL. */
+   or null for a season he is not in the NFL. One he is retired for from
+   start to finish is not a season of it. */
 EGE.nflYearFor = function (player, season) {
   var year = season || EGE.currentSeason;
   if (!player || EGE.tierFor(year, player) !== 'nfl') { return null; }
   return EGE.seasons.filter(function (s) {
-    return s.year <= year && EGE.tierFor(s.year, player) === 'nfl';
+    return s.year <= year && EGE.tierFor(s.year, player) === 'nfl' &&
+      !(EGE.retirementFor(player, s.year, 1) && EGE.retirementFor(player, s.year));
   }).length;
 };
 

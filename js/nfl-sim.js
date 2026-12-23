@@ -5460,10 +5460,12 @@ module.exports = { mockDraft, letterFor };
         (lib/aging.js); the rating scale held where it was; then
         the 99s -- at most one a position, and the best at a position who
         reaches 96 is one;
-     3. retirements;
+     3. retirements, but for the six, who only retire when Sam says
+        (lib/retire.js);
      4. cap casualties; expiring contracts re-signed or let go (the six's
         always let go, and every team that wants one makes him an offer
-        for Sam to pick from, lib/six-offers.js); free agency;
+        for Sam to pick from, lib/six-offers.js); free agency; then
+        offers for any of the six who has retired;
      5. team ratings, then each team's mode (compete, retool, rebuild)
         and whether it changes coaches or schemes;
      6. pre-draft trade proposals for Sam.
@@ -5693,7 +5695,8 @@ function startOffseason(league, rng) {
   league.season += 1;
   const changes = [];
   league.players.forEach((p) => {
-    if (p.status === 'retired') { return; }
+    /* One of the six gets older in retirement: he can still come back. */
+    if (p.status === 'retired' && !p.ege) { return; }
     const age = ageOn(p.born, league.season);
     if (age !== null) { p.age = age; }
     if (p.status !== 'active' && p.status !== 'fa') { return; }
@@ -5719,9 +5722,10 @@ function startOffseason(league, rng) {
     }
   });
   /* Retired players keep only who they were, to keep the world file small:
-     his archetype and size too, for the site's search (2026-10-26). */
+     his archetype and size too, for the site's search (2026-10-26). One
+     Sam retired keeps the rest as well, for a comeback (lib/retire.js). */
   league.players.forEach((p) => {
-    if (p.status !== 'retired') { return; }
+    if (p.status !== 'retired' || p.retiredSet) { return; }
     ['skills', 'contract', 'injury', 'faSince', 'archetypeSet', 'durability', 'longevity', 'pfr', 'otc']
       .forEach((k) => { delete p[k]; });
   });
@@ -5757,6 +5761,8 @@ function startOffseason(league, rng) {
   applyOfficial(league);
   report.moves = queueMoves(league, held, 'offseason');
   report.trades = propose(league, 'offseason', rng);
+  /* Offers for the six who have retired, from what the teams have left. */
+  sixOffers.fill(league);
   return report;
 }
 
@@ -5766,7 +5772,8 @@ function finishOffseason(league, rng, place) {
   if (league.phase !== 'draft') { throw new Error('Not draft time (phase: ' + league.phase + ').'); }
   const unsigned = sixOffers.unsigned(league);
   if (unsigned.length) {
-    throw new Error('Pick where ' + unsigned.join(' and ') + (unsigned.length === 1 ? ' signs' : ' sign') + ' before the draft.');
+    throw new Error('Before the draft, sign ' + unsigned.join(', ').replace(/, ([^,]*)$/, ' and $1') +
+      (sixOffers.waiting(league).some((w) => w.retired && w.asking) ? ', or have them stay retired.' : '.'));
   }
   const report = { season: league.season };
   report.expired = closeWindow(league, 'offseason');
@@ -5969,6 +5976,152 @@ function fillPicks(league, first) {
 }
 
 module.exports = { THROUGH, AHEAD, nextDraft, lastDraft, fillPicks };
+
+  };
+
+  sources["retire"] = function (module, exports, require, __dirname) {
+/* ==========================================================================
+   EGE Football NFL sim — retiring by hand, and coming back
+   Sam can retire anybody whenever he likes (Sam, 2026-12-23): one of the
+   six or any other player, on a team or a free agent, in the season or
+   between seasons. He is off his team from the week the league plays next,
+   his contract with him, and his season's stats stay as he left them.
+   Everybody else still retires on his own in the offseason (offseason.js),
+   except the six, who only ever do it here.
+
+   A retired player keeps `retired`, the first season he is not in: this
+   one, or the next once the playoffs have started. One who goes in the
+   middle of a season keeps the week too (`retiredWeek`). `retiredSet` says
+   Sam did it, so the offseason leaves him his skills and the rest, for if
+   he comes back.
+
+   Coming back is not the same for everybody:
+
+   - One of the six is asked for again (six-offers.js): there are offers for
+     him every offseason, before the draft, which waits until he has signed
+     one or Sam has him stay retired, and every week of the season. He gets
+     older and regresses on the website all the while (data/aging.js), so he
+     comes back as good as his age has left him.
+   - Anybody else is made a free agent (comeBack). The offseasons he missed
+     are played out for him then, a year of aging each.
+   ========================================================================== */
+
+'use strict';
+
+const { release } = require('./rosters');
+const { develop } = require('./aging');
+const { ageOn } = require('./offseason');
+const { SKILLS, skillsFrom, archetypeOf } = require('./skills');
+const { index } = require('./league');
+const { seeded } = require('./rng');
+const { TEAMS } = require('./teams');
+const sixTrades = require('./six-trades');
+const sixOffers = require('./six-offers');
+
+function log(league, id, summary) {
+  (league.transactions = league.transactions || []).push({ season: league.season, week: league.week, phase: league.phase,
+                                                           kind: 'retire', id, summary });
+}
+
+/* Retires a player. Returns who, the team he was on (null for a free
+   agent), when he is retired from, and for one of the six the move the
+   site is told of and how many teams would have him back. */
+function retire(league, id) {
+  const p = league.byId.get(id);
+  if (p && p.status === 'retired') { throw new Error(p.name + ' has already retired.'); }
+  if (!p || (p.status !== 'active' && p.status !== 'fa')) { throw new Error((p ? p.name : id) + ' is not in the league.'); }
+  const from = TEAMS[p.team] ? p.team : null;
+  const over = league.phase === 'playoffs' || league.phase === 'offseason';
+  const during = (league.phase === 'regular' || league.phase === 'deadline') && league.week > 1;
+  if (from) { release(p, league.season); }
+  p.team = null;
+  p.status = 'retired';
+  p.retired = over ? league.season + 1 : league.season;
+  if (during) { p.retiredWeek = league.week; }
+  p.retiredSet = true;
+  /* The last season he was aged for, for a comeback. */
+  p.agedIn = league.season;
+  ['contract', 'injury', 'faSince', 'waived'].forEach((k) => { delete p[k]; });
+  let moved = null;
+  let offers = null;
+  if (p.ege) {
+    moved = sixTrades.record(league, p, from || p.lastTeam || null, null, true);
+    /* Retiring him between seasons is Sam's answer for the season to come. */
+    if (league.phase === 'draft' || league.phase === 'offseason') { p.stays = p.retired; }
+    if (from) { sixOffers.drop(league, p.ege); } else { sixOffers.keepAsked(league, p.ege); }
+    sixOffers.fill(league);
+    offers = ((league.egeOffers || {})[p.ege] || { offers: [] }).offers.length;
+  }
+  index(league);
+  const summary = p.name + ' (' + p.pos + (from ? ', ' + TEAMS[from].name : '') + ') retires' +
+    (during ? ' before Week ' + league.week : '') + '.';
+  log(league, p.id, summary);
+  return { id: p.id, name: p.name, pos: p.pos, ege: p.ege || null, from, retired: p.retired, week: p.retiredWeek || null,
+           offers, moved, summary };
+}
+
+/* Skills for a player whose own went with him when he retired, near what
+   his archetype says he was. */
+function skillsAgain(p, rng) {
+  if (!SKILLS[p.pos]) { return; }
+  const was = p.archetype;
+  for (let i = 0; i < 40; i += 1) {
+    const z = {};
+    Object.keys(SKILLS[p.pos]).forEach((skill) => { z[skill] = rng.gauss(); });
+    p.skills = skillsFrom(p.pos, p.ovr, z);
+    p.archetype = archetypeOf(p.pos, p.skills, p.ovr);
+    if (!was || p.archetype === was) { return; }
+  }
+}
+
+/* A retired player who is not one of the six back in the league, as a free
+   agent any team can sign, a year older for every offseason he missed. */
+function comeBack(league, id) {
+  const p = league.byId.get(id);
+  if (!p || p.status !== 'retired') { throw new Error((p ? p.name : id) + ' has not retired.'); }
+  if (p.ege) { throw new Error(p.name + ' comes back by signing one of his offers.'); }
+  const rng = seeded((league.seed || 'ege-nfl') + (league.take ? ':take' + league.take : '') + ':comeback:' + league.season + ':' + p.id);
+  const before = p.ovr;
+  for (let year = (p.agedIn || p.retired || league.season) + 1; year <= league.season; year += 1) {
+    const age = ageOn(p.born, year);
+    p.age = age !== null ? age : (p.age || 30) + 1;
+    develop(p, rng, rng.gauss, 0);
+  }
+  if (!p.skills) { skillsAgain(p, rng); }
+  if (typeof p.durability !== 'number') { p.durability = Math.round(60 + rng() * 25); }
+  if (typeof p.longevity !== 'number') { p.longevity = 50; }
+  p.status = 'fa';
+  p.team = 'FA';
+  p.faSince = league.season;
+  ['retired', 'retiredWeek', 'retiredSet', 'agedIn'].forEach((k) => { delete p[k]; });
+  index(league);
+  const summary = p.name + ' (' + p.pos + ') comes out of retirement as a free agent.';
+  log(league, p.id, summary);
+  return { id: p.id, name: p.name, pos: p.pos, age: p.age, before, ovr: p.ovr, summary };
+}
+
+/* A player as the site's rosters have him ({ name, pos, espn, ege, team,
+   age, college }), which carry no ids: the one in the league he is, in one
+   of `statuses` ('active', 'fa', 'retired'). Null with nobody like him, or
+   two who cannot be told apart. */
+function find(league, row, statuses) {
+  if (row.ege) {
+    const six = league.byId.get('ege:' + row.ege);
+    return six && statuses.indexOf(six.status) !== -1 ? six : null;
+  }
+  let found = league.players.filter((p) => p.name === row.name && p.pos === row.pos && !p.ege && statuses.indexOf(p.status) !== -1);
+  const narrow = (test) => {
+    const some = found.length > 1 ? found.filter(test) : [];
+    if (some.length) { found = some; }
+  };
+  narrow((p) => row.espn && String(p.espn) === String(row.espn));
+  narrow((p) => row.team && (p.status === 'active' ? p.team : p.lastTeam) === row.team);
+  narrow((p) => row.age && p.age === row.age);
+  narrow((p) => row.college && p.college === row.college);
+  return found.length === 1 ? found[0] : null;
+}
+
+module.exports = { retire, comeBack, find };
 
   };
 
@@ -6673,6 +6826,7 @@ const { siteResults } = require('./site');
 const { applyOfficial } = require('./draft-plan');
 const rewind = require('./rewind');
 const sixOffers = require('./six-offers');
+const retirement = require('./retire');
 
 function rngFor(league, what) {
   return seeded((league.seed || 'ege-nfl') + (league.take ? ':take' + league.take : '') + ':' + league.season + ':' +
@@ -6702,7 +6856,12 @@ function open(world, seed) {
   return league;
 }
 
-function save(league) { saveLeague(league); }
+/* A retired player's offers go with the week, so they are brought up to
+   it before the league is saved: every open after it reads the same. */
+function save(league) {
+  sixOffers.fill(league);
+  saveLeague(league);
+}
 
 /* What the next step is, in a word the admin page can put on a button. */
 function nextStep(league) {
@@ -6842,12 +7001,12 @@ function queue(league, all) {
   return trades.loadQueue(league).filter((t) => all || t.status === 'pending');
 }
 
-/* The six, as they stand: who, where (a free agent too), how good, hurt,
-   and their season. */
+/* The six, as they stand: who, where (a free agent or `retired` too), how
+   good, hurt, and their season. */
 function sixNow(league) {
-  return league.players.filter((p) => p.ege && (p.status === 'active' || p.status === 'fa')).map((p) => ({
-    slug: p.ege, name: p.name, pos: p.pos, team: p.team,
-    teamName: p.status === 'fa' ? 'Free agent' : TEAMS[p.team] ? TEAMS[p.team].name : p.team, ovr: p.ovr,
+  return league.players.filter((p) => p.ege && ['active', 'fa', 'retired'].indexOf(p.status) !== -1).map((p) => ({
+    slug: p.ege, name: p.name, pos: p.pos, team: p.team, retired: p.status === 'retired',
+    teamName: p.status === 'retired' ? 'Retired' : p.status === 'fa' ? 'Free agent' : TEAMS[p.team] ? TEAMS[p.team].name : p.team, ovr: p.ovr,
     out: p.injury ? { what: p.injury.what, games: p.injury.games } : null,
     stats: (league.stats || {})[p.id] || {}
   }));
@@ -6867,7 +7026,8 @@ module.exports = {
   rngFor, hooks, open, save, nextStep, playNext, playOn, playPlayoffs, offseason, draft, importSite, queue, sixNow, sixLine,
   undo, resim, resimGame, scriptGame, savePoints: rewind.points,
   approve: trades.approve, reject: trades.reject, proposeOwn: trades.proposeOwn,
-  offers: sixOffers.waiting, acceptOffer: sixOffers.accept, waive: sixOffers.waive
+  offers: sixOffers.waiting, acceptOffer: sixOffers.accept, waive: sixOffers.waive, stayRetired: sixOffers.stay,
+  retire: retirement.retire, comeBack: retirement.comeBack, findPlayer: retirement.find
 };
 
   };
@@ -9768,10 +9928,13 @@ function freeAgents(league, site, lines) {
     });
 }
 
-/* And everybody who has retired, with the season he retired before and the
-   team he last played for: the newest season kept in the world with him on
+/* And everybody who has retired, with the season he retired before (and
+   the `week` of it, for one who went in the middle of it) and the team he
+   last played for: the newest season kept in the world with him on
    a roster (lib/history.js), or the one that let him go. A retired player
-   keeps only who he was in the world (lib/offseason.js), so no skills. */
+   keeps only who he was in the world (lib/offseason.js), so no skills. One
+   of the six has no overall here either: his is not public any more (Sam,
+   2026-12-23). */
 function retiredPlayers(league, site, lines) {
   const lastTeam = {};
   seasons(league).filter((s) => s !== league.season).forEach((s) => {
@@ -9787,11 +9950,17 @@ function retiredPlayers(league, site, lines) {
     .sort((a, b) => (b.retired || 0) - (a.retired || 0) || b.ovr - a.ovr || a.name.localeCompare(b.name))
     .map((p) => {
       const row = {
-        name: p.name, pos: p.pos, ovr: p.ovr, age: p.age, retired: p.retired || null,
-        team: lastTeam[p.id] || (p.lastTeam && TEAMS[p.lastTeam] ? p.lastTeam : null),
+        name: p.name, pos: p.pos, ovr: p.ege ? null : p.ovr, age: p.age, retired: p.retired || null,
+        team: (p.retiredSet && TEAMS[p.lastTeam] ? p.lastTeam : null) || lastTeam[p.id] ||
+          (p.lastTeam && TEAMS[p.lastTeam] ? p.lastTeam : null),
         height: p.height || null, weight: p.weight || null, archetype: p.archetype || null, college: siteCollege(site, p),
         draft: draftRow(p)
       };
+      if (p.retiredWeek) { row.week = p.retiredWeek; }
+      /* The season `age` is as of, when it is not the one he retired from:
+         one of the six gets older all the same (lib/retire.js). */
+      const aged = p.ege ? league.season : p.agedIn || p.retired;
+      if (aged && aged !== p.retired) { row.ageIn = aged; }
       if (p.espn) { row.espn = String(p.espn); }
       if (p.collegePhoto) { row.collegePhoto = true; }
       if (p.ege) { row.ege = p.ege; }
@@ -9829,6 +9998,13 @@ module.exports = { siteResults, sixEdits, seasonFileText, simResults, playoffDra
    from the week the league plays next, every other team that wants him
    makes an offer, and he is on nobody's schedule until Sam picks one --
    a week or more if Sam likes. The team that let him go makes none.
+
+   One who has retired (Sam, 2026-12-23, lib/retire.js) is asked back all
+   the same: he has offers every offseason, made once free agency is over,
+   and new ones every week of the season, so Sam can bring him back
+   whenever he likes. They are only ever asked: no team keeps money or a
+   place for him. The draft waits on him too, until he signs one or Sam
+   has him stay retired for the year (stay).
    ========================================================================== */
 
 'use strict';
@@ -9876,11 +10052,12 @@ function standing(league, p, key) {
   return { starts: false, over: null, behind: { name: weakest.name, ovr: weakest.ovr } };
 }
 
-/* Money a team has offered the six, other than `slug`. */
+/* Money a team has offered the six, other than `slug`: nothing for one
+   who has retired. */
 function setAside(league, but) {
   const out = {};
   Object.keys(league.egeOffers || {}).forEach((slug) => {
-    if (slug === but) { return; }
+    if (slug === but || league.egeOffers[slug].retired) { return; }
     league.egeOffers[slug].offers.forEach((o) => { out[o.team] = (out[o.team] || 0) + o.apy; });
   });
   return out;
@@ -9891,12 +10068,16 @@ function setAside(league, but) {
    deals pay for (the offseason's own, while it is run). */
 function makeOffers(league, p, season) {
   season = season || firstSeason(league);
-  const rng = seeded((league.seed || 'ege-nfl') + (league.take ? ':take' + league.take : '') + ':offers:' + season + ':' + p.ege);
+  const retired = p.status === 'retired';
+  const rng = seeded((league.seed || 'ege-nfl') + (league.take ? ':take' + league.take : '') + ':offers:' + season + ':' + p.ege +
+    (retired && inWeeks(league) ? ':week' + league.week : ''));
   const levels = starterLevels(league);
   const ask = marketPay(p, season);
   const from = p.lastTeam && TEAMS[p.lastTeam] ? p.lastTeam : null;
   const others = setAside(league, p.ege);
-  const reserve = IN_SEASON.indexOf(league.phase) === -1 ? DRAFT_RESERVE * capFor(season) : 0;
+  /* By the time a retired player is asked back free agency is over, and
+     what is kept for the draft class is most of what anybody has left. */
+  const reserve = IN_SEASON.indexOf(league.phase) === -1 && !retired ? DRAFT_RESERVE * capFor(season) : 0;
   /* The team that waived him this season is done with him. */
   const waivedBy = p.waived && p.waived.season === league.season ? p.waived.team : null;
   const offers = [];
@@ -9935,6 +10116,8 @@ function makeOffers(league, p, season) {
   offers.sort((a, b) => b.apy - a.apy || b.years - a.years);
   league.egeOffers = league.egeOffers || {};
   league.egeOffers[p.ege] = { season, from, offers };
+  /* When they were made, for a retired player to have new ones (fill). */
+  if (retired) { league.egeOffers[p.ege].retired = askedAt(league); }
   return league.egeOffers[p.ege];
 }
 
@@ -9991,6 +10174,18 @@ function freeSix(league) {
   return league.players.filter((p) => p.ege && p.status === 'fa');
 }
 
+/* The six who have retired and could be asked back: not in the playoffs,
+   when nobody signs anybody. */
+function retiredSix(league) {
+  return league.phase === 'playoffs' ? [] : league.players.filter((p) => p.ege && p.status === 'retired');
+}
+
+function inWeeks(league) { return league.phase === 'regular' || league.phase === 'deadline'; }
+
+/* When a retired player's offers are from: this week of the season, or
+   this part of the offseason. */
+function askedAt(league) { return league.season + ':' + (inWeeks(league) ? 'week' + league.week : league.phase); }
+
 /* Fresh offers for every one of the six who is a free agent: the
    offseason's, once the expiring deals are done (the league is in the new
    season by then). Returns who has how many. */
@@ -10001,7 +10196,8 @@ function offerAll(league) {
 }
 
 /* Offers for any of the six who is a free agent and has none for the
-   season (one cut, one not drafted), and none kept for anybody who has
+   season (one cut, one not drafted), new ones for one who has retired
+   whenever the league has moved on, and none kept for anybody who has
    signed since. */
 function fill(league) {
   const free = new Set();
@@ -10010,7 +10206,19 @@ function fill(league) {
     const had = (league.egeOffers || {})[p.ege];
     if (!had || had.season !== firstSeason(league)) { makeOffers(league, p); }
   });
+  retiredSix(league).forEach((p) => {
+    free.add(p.ege);
+    const had = (league.egeOffers || {})[p.ege];
+    if (!had || had.retired !== askedAt(league)) { makeOffers(league, p); }
+  });
   Object.keys(league.egeOffers || {}).forEach((slug) => { if (!free.has(slug)) { drop(league, slug); } });
+}
+
+/* A free agent who retires instead: the offers he had stand, in case he
+   thinks again, but no team keeps anything for him any more. */
+function keepAsked(league, slug) {
+  const had = (league.egeOffers || {})[slug];
+  if (had && had.season === firstSeason(league) && !inWeeks(league)) { had.retired = askedAt(league); }
 }
 
 function drop(league, slug) {
@@ -10033,14 +10241,18 @@ function holds(league) {
 
 /* The six waiting on Sam, with every offer as the page shows it: the
    terms, and where he would stand there now, how he fits its scheme, what
-   kind of team it is and how it did last season. */
+   kind of team it is and how it did last season. The free agents first,
+   then anybody `retired` (the season he is retired from, and the `week`),
+   who is only waited on (`asking`) before the draft, until Sam has said he
+   stays retired. */
 function waiting(league) {
   const last = (league.history || []).slice(-1)[0];
-  return freeSix(league).map((p) => {
+  return freeSix(league).concat(retiredSix(league)).map((p) => {
     const had = (league.egeOffers || {})[p.ege] || { offers: [], from: p.lastTeam || null };
     return {
       slug: p.ege, id: p.id, name: p.name, pos: p.pos, ovr: p.ovr, age: p.age, archetype: p.archetype || null,
-      from: had.from, waived: Boolean(p.waived), ask: marketPay(p, firstSeason(league)),
+      from: had.from, waived: Boolean(p.waived), retired: p.status === 'retired' ? p.retired : null, week: p.retiredWeek || null,
+      asking: p.status === 'fa' || asked(league, p), ask: marketPay(p, firstSeason(league)),
       offers: had.offers.map((o) => {
         const t = league.teams.find((x) => x.key === o.team);
         const fit = playerFit(league, p, o.team);
@@ -10058,14 +10270,31 @@ function waiting(league) {
   });
 }
 
-/* The names of the six still to sign, for the draft to wait on. */
-function unsigned(league) { return freeSix(league).map((p) => p.name); }
+/* Whether the draft waits on a retired player: Sam has not said this
+   offseason whether he comes back. */
+function asked(league, p) { return p.status === 'retired' && league.phase === 'draft' && p.stays !== league.season; }
+
+/* The names of the six still to sign, or retired and still to be asked,
+   for the draft to wait on. */
+function unsigned(league) {
+  return freeSix(league).concat(retiredSix(league).filter((p) => asked(league, p))).map((p) => p.name);
+}
+
+/* A retired player stays retired this year: the draft goes on without him.
+   His offers stand all the same, in case Sam thinks again. */
+function stay(league, slug) {
+  const p = league.byId.get('ege:' + slug);
+  if (!p || p.status !== 'retired') { throw new Error((p ? p.name : slug) + ' has not retired.'); }
+  p.stays = firstSeason(league);
+  return { name: p.name, season: p.stays };
+}
 
 /* He takes `key`'s offer: on its deal from the season it starts, and on
    the site from that season's Week 1 if it is a new team (six-trades.js). */
 function accept(league, slug, key) {
   const p = league.byId.get('ege:' + slug);
-  if (!p || p.status !== 'fa') { throw new Error((p ? p.name : slug) + ' is not a free agent.'); }
+  if (!p || (p.status !== 'fa' && p.status !== 'retired')) { throw new Error((p ? p.name : slug) + ' is not a free agent.'); }
+  const back = p.status === 'retired';
   const had = (league.egeOffers || {})[slug];
   const offer = had && had.offers.find((o) => o.team === key);
   if (!offer) { throw new Error((TEAMS[key] ? 'The ' + TEAMS[key].name + ' have' : 'Nobody has') + ' made ' + p.name + ' an offer.'); }
@@ -10073,17 +10302,16 @@ function accept(league, slug, key) {
   p.team = key;
   p.status = 'active';
   p.contract = { through: offer.through, apy: offer.apy };
-  delete p.faSince;
-  delete p.waived;
+  ['faSince', 'waived', 'retired', 'retiredWeek', 'retiredSet', 'agedIn', 'stays'].forEach((k) => { delete p[k]; });
   noteSigning(league, p, key, from);
   const moved = sixTrades.record(league, p, from, key);
   drop(league, slug);
   index(league);
-  const summary = p.name + (key === from ? ' re-signs with the ' : ' signs with the ') + TEAMS[key].name + ': ' + offer.years +
+  const summary = p.name + (back ? ' comes out of retirement and signs with the ' : key === from ? ' re-signs with the ' : ' signs with the ') + TEAMS[key].name + ': ' + offer.years +
     (offer.years === 1 ? ' year' : ' years') + ', $' + offer.apy + 'M a year.';
   (league.transactions = league.transactions || []).push({ season: league.season, week: league.week, phase: league.phase,
                                                            kind: 'signing', id: p.id, summary });
-  return { name: p.name, pos: p.pos, team: key, from, years: offer.years, contract: Object.assign({}, p.contract), moved, summary };
+  return { name: p.name, pos: p.pos, team: key, from, years: offer.years, contract: Object.assign({}, p.contract), back, moved, summary };
 }
 
 /* One of the six waived in the regular season: a free agent from the week
@@ -10110,7 +10338,7 @@ function waive(league, slug) {
   return { name: p.name, pos: p.pos, slug, from, offers, moved, summary };
 }
 
-module.exports = { makeOffers, offerAll, fill, drop, holds, waiting, unsigned, accept, waive, firstSeason, interested };
+module.exports = { makeOffers, offerAll, fill, drop, keepAsked, holds, waiting, unsigned, stay, accept, waive, firstSeason, interested };
 
   };
 
@@ -10135,6 +10363,9 @@ module.exports = { makeOffers, offerAll, fill, drop, holds, waiting, unsigned, a
    (`to` null), so from that week his schedule is empty, and it stays empty
    for as long as he goes unsigned. The team that signs him is a move of
    its own from the week it does, and comes from nobody.
+
+   Retiring (Sam, 2026-12-23, lib/retire.js) is a move to nobody too, marked
+   `retired`, and stands every season until he signs again.
    ========================================================================== */
 
 'use strict';
@@ -10166,27 +10397,32 @@ function movesBefore(league, slug, at) {
 }
 
 /* One of the six has gone from `from` to `to` (sim keys; `to` null for a
-   waiver). Two moves before he plays a game are one, and one that sends
-   him back where he was is none. After a waiver he comes from nobody,
-   whatever team let him go; one who signs before he has missed a game is
-   `signed`, so the site has him signing rather than traded. */
-function record(league, p, from, to) {
+   waiver, or with `retired` for a retirement). Two moves before he plays a
+   game are one, and one that sends him back where he was is none. After a
+   waiver he comes from nobody, whatever team let him go; one who signs
+   before he has missed a game is `signed`, so the site has him signing
+   rather than traded. */
+function record(league, p, from, to, retired) {
   if (!p || !p.ege) { return null; }
   to = to || null;
+  retired = Boolean(retired) && !to;
   const at = startOf(league);
   const list = league.egeTrades = league.egeTrades || [];
   const before = movesBefore(league, p.ege, at).pop();
   if (before && before.to === null) { from = null; }
+  const wasRetired = Boolean(before && before.retired);
   const same = list.filter((t) => t.slug === p.ege && t.season === at.season && t.week === at.week)[0];
   if (same) {
     if (same.to === null && to) { same.signed = true; }
     if (!to) { delete same.signed; }
     same.to = to;
-    if (same.from === to) { list.splice(list.indexOf(same), 1); }
+    if (retired) { same.retired = true; } else { delete same.retired; }
+    if (same.from === to && retired === wasRetired) { list.splice(list.indexOf(same), 1); }
     return same;
   }
-  if ((from || null) === to) { return null; }
+  if ((from || null) === to && retired === wasRetired) { return null; }
   const move = { slug: p.ege, season: at.season, week: at.week, from: from || null, to };
+  if (retired) { move.retired = true; }
   list.push(move);
   return move;
 }
@@ -10303,14 +10539,16 @@ function rowsFor(league, season, key, week) {
 }
 
 /* Every move of the six the league has made, as the site stores it:
-   { season, week, slug, from, to, games }, the teams by their keys on the
-   site and `games` the new team's rows from that week on. A waiver goes to
-   nobody with no games, and a signing comes from nobody. */
+   { season, week, slug, from, to, retired, games }, the teams by their
+   keys on the site and `games` the new team's rows from that week on. A
+   waiver goes to nobody with no games, as does retiring (`retired`), and a
+   signing comes from nobody. */
 function siteTrades(league) {
   return (league.egeTrades || []).map((t) => ({
     season: t.season, week: t.week, slug: t.slug,
     from: t.from && TEAMS[t.from] && !t.signed ? TEAMS[t.from].site : null,
     to: t.to ? TEAMS[t.to].site : null,
+    retired: Boolean(t.retired),
     games: t.to ? rowsFor(league, t.season, t.to, t.week) : []
   }));
 }
@@ -10319,7 +10557,8 @@ function siteTrades(league) {
    season the sim has moved on to before the file has their games (Sam,
    2026-10-30): each on the team he is with, and a free agent on the one he
    left until he signs, since signing anywhere else is a move from Week 1
-   like any other. One still waived has none until he signs. */
+   like any other. One still waived has none until he signs, and nor has
+   one who has retired. */
 function seasonGames(league, season) {
   const out = {};
   league.players.filter((p) => p.ege && (p.status === 'active' || p.status === 'fa')).forEach((p) => {
@@ -10341,9 +10580,10 @@ function layOver(site, league) {
     if (!forSeason) { return; }
     const trades = forSeason.trades = forSeason.trades || {};
     const had = (trades[t.slug] || []).filter((x) => x.week === t.week)[0];
-    if (had && had.to === t.to) { return; }
-    trades[t.slug] = (trades[t.slug] || []).filter((x) => x.week !== t.week).concat([{ week: t.week, from: t.from, to: t.to }])
-      .sort((a, b) => a.week - b.week);
+    if (had && had.to === t.to && Boolean(had.retired) === t.retired) { return; }
+    const move = { week: t.week, from: t.from, to: t.to };
+    if (t.retired) { move.retired = true; }
+    trades[t.slug] = (trades[t.slug] || []).filter((x) => x.week !== t.week).concat([move]).sort((a, b) => a.week - b.week);
     forSeason.games[t.slug] = (forSeason.games[t.slug] || []).filter((g) => g.playoff || g.week < t.week).concat(t.games)
       .sort((a, b) => a.week - b.week);
   });

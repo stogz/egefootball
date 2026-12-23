@@ -506,8 +506,9 @@ EGE.exports = (function () {
   }
 
   /* The six traded in the NFL sim, by slug, each { week, from, to }: from
-     that week on his games are `to`'s (EGE.tradesFor). A file with none
-     writes nothing, so every season before them comes out as it went in. */
+     that week on his games are `to`'s (EGE.tradesFor), or nobody's, with
+     `retired` on one who has retired. A file with none writes nothing, so
+     every season before them comes out as it went in. */
   function tradeLines(trades) {
     var slugs = Object.keys(trades || {}).filter(function (slug) { return (trades[slug] || []).length; });
     if (!slugs.length) { return []; }
@@ -518,7 +519,8 @@ EGE.exports = (function () {
     slugs.forEach(function (slug, at) {
       out.push('    ' + quote(slug) + ': [');
       trades[slug].forEach(function (trade, n) {
-        out.push('      { week: ' + trade.week + ', from: ' + quote(trade.from || null) + ', to: ' + quote(trade.to) + ' }' +
+        out.push('      { week: ' + trade.week + ', from: ' + quote(trade.from || null) + ', to: ' + quote(trade.to) +
+          (trade.retired ? ', retired: true' : '') + ' }' +
           (n < trades[slug].length - 1 ? ',' : ''));
       });
       out.push('    ]' + (at < slugs.length - 1 ? ',' : ''));
@@ -708,7 +710,8 @@ EGE.exports = (function () {
       '',
       '   `trades` is the six traded in the NFL sim that season, by slug: from',
       "   `week` on he plays for `to` (a key in EGE.teams) and his games are its",
-      '   games, and the ones before it are the ones he played for `from`.',
+      '   games, and the ones before it are the ones he played for `from`. `to`',
+      '   is null while he is nobody\'s, with `retired: true` once he has retired.',
       '   ========================================================================== */',
       ''
     ];

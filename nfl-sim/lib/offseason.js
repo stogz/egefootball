@@ -10,10 +10,12 @@
         (lib/aging.js); the rating scale held where it was; then
         the 99s -- at most one a position, and the best at a position who
         reaches 96 is one;
-     3. retirements;
+     3. retirements, but for the six, who only retire when Sam says
+        (lib/retire.js);
      4. cap casualties; expiring contracts re-signed or let go (the six's
         always let go, and every team that wants one makes him an offer
-        for Sam to pick from, lib/six-offers.js); free agency;
+        for Sam to pick from, lib/six-offers.js); free agency; then
+        offers for any of the six who has retired;
      5. team ratings, then each team's mode (compete, retool, rebuild)
         and whether it changes coaches or schemes;
      6. pre-draft trade proposals for Sam.
@@ -243,7 +245,8 @@ function startOffseason(league, rng) {
   league.season += 1;
   const changes = [];
   league.players.forEach((p) => {
-    if (p.status === 'retired') { return; }
+    /* One of the six gets older in retirement: he can still come back. */
+    if (p.status === 'retired' && !p.ege) { return; }
     const age = ageOn(p.born, league.season);
     if (age !== null) { p.age = age; }
     if (p.status !== 'active' && p.status !== 'fa') { return; }
@@ -269,9 +272,10 @@ function startOffseason(league, rng) {
     }
   });
   /* Retired players keep only who they were, to keep the world file small:
-     his archetype and size too, for the site's search (2026-10-26). */
+     his archetype and size too, for the site's search (2026-10-26). One
+     Sam retired keeps the rest as well, for a comeback (lib/retire.js). */
   league.players.forEach((p) => {
-    if (p.status !== 'retired') { return; }
+    if (p.status !== 'retired' || p.retiredSet) { return; }
     ['skills', 'contract', 'injury', 'faSince', 'archetypeSet', 'durability', 'longevity', 'pfr', 'otc']
       .forEach((k) => { delete p[k]; });
   });
@@ -307,6 +311,8 @@ function startOffseason(league, rng) {
   applyOfficial(league);
   report.moves = queueMoves(league, held, 'offseason');
   report.trades = propose(league, 'offseason', rng);
+  /* Offers for the six who have retired, from what the teams have left. */
+  sixOffers.fill(league);
   return report;
 }
 
@@ -316,7 +322,8 @@ function finishOffseason(league, rng, place) {
   if (league.phase !== 'draft') { throw new Error('Not draft time (phase: ' + league.phase + ').'); }
   const unsigned = sixOffers.unsigned(league);
   if (unsigned.length) {
-    throw new Error('Pick where ' + unsigned.join(' and ') + (unsigned.length === 1 ? ' signs' : ' sign') + ' before the draft.');
+    throw new Error('Before the draft, sign ' + unsigned.join(', ').replace(/, ([^,]*)$/, ' and $1') +
+      (sixOffers.waiting(league).some((w) => w.retired && w.asking) ? ', or have them stay retired.' : '.'));
   }
   const report = { season: league.season };
   report.expired = closeWindow(league, 'offseason');
