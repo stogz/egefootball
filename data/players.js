@@ -678,7 +678,9 @@ EGE.teamFor = function (player, season, week) {
    in the same class. */
 var COLLEGE_CLASSES = ['Freshman Year', 'Sophomore Year', 'Junior Year', 'Senior Year', 'Fifth Year'];
 var NFL_CLASSES = ['Rookie Year', 'Second Year', 'Third Year', 'Fourth Year', 'Fifth Year',
-                   'Sixth Year', 'Seventh Year', 'Eighth Year', 'Ninth Year', 'Tenth Year'];
+                   'Sixth Year', 'Seventh Year', 'Eighth Year', 'Ninth Year', 'Tenth Year',
+                   'Eleventh Year', 'Twelfth Year', 'Thirteenth Year', 'Fourteenth Year', 'Fifteenth Year',
+                   'Sixteenth Year', 'Seventeenth Year', 'Eighteenth Year', 'Nineteenth Year', 'Twentieth Year'];
 
 EGE.classFor = function (player, season) {
   var year = season || EGE.currentSeason;
@@ -691,7 +693,7 @@ EGE.classFor = function (player, season) {
   /* In the NFL a season is how far into his career he is: his first is
      his rookie year. */
   var pro = EGE.nflYearFor(player, year);
-  if (pro) { return NFL_CLASSES[Math.min(pro, NFL_CLASSES.length) - 1]; }
+  if (pro) { return NFL_CLASSES[pro - 1] || EGE.ordinal(pro).toLowerCase() + ' Year'; }
 
   /* The redshirt year itself is just that; after it, the class is the
      year of eligibility he is in -- a freshman again the year after. */
