@@ -580,6 +580,17 @@ EGE.teamKeyFor = function (player, season, week) {
   return key || null;
 };
 
+/* The team his own page has him on for a season: the one he ended it with,
+   or for one who retired in the middle of it, the last he had. */
+EGE.pageTeamKeyFor = function (player, season) {
+  var year = season || EGE.currentSeason;
+  var key = EGE.teamKeyFor(player, year);
+  var retired = key ? null : EGE.retirementFor(player, year);
+  if (!retired || retired.season !== year) { return key; }
+  for (var week = retired.week - 1; week > 0 && !key; week -= 1) { key = EGE.teamKeyFor(player, year, week); }
+  return key;
+};
+
 /* Every trade that moved a player, oldest first, as { season, week, from,
    to }: from that week of that season he plays for `to`. Each season's
    file keeps its own (`trades`, by slug), with the trades the NFL Sim tab
@@ -610,6 +621,15 @@ EGE.retirementFor = function (player, season, week) {
     return move.season < year || (move.season === year && move.week <= upTo);
   }).pop();
   return last && last.retired ? last : null;
+};
+
+/* Whether a season is one he sat out in retirement: retired by the end of
+   it, with no game of his in it. One he left in the middle is not, nor one
+   he came back for. */
+EGE.retiredAllSeason = function (player, season) {
+  var year = season || EGE.currentSeason;
+  return Boolean(EGE.retirementFor(player, year)) &&
+    !EGE.gamesFor(player, year).some(function (game) { return !game.bye; });
 };
 
 /* When a player retired, as things stand, { season, week }, or null for one
@@ -666,7 +686,7 @@ EGE.classFor = function (player, season) {
   if (!found) { return null; }
   if (found.tier === 'highSchool') { return found.class; }
 
-  if (EGE.retirementFor(player, year)) { return 'Retired'; }
+  if (EGE.retiredAllSeason(player, year)) { return 'Retired'; }
 
   /* In the NFL a season is how far into his career he is: his first is
      his rookie year. */
@@ -694,14 +714,14 @@ EGE.eligibilityYearFor = function (player, season) {
 };
 
 /* Which season of his NFL career a player is in, 1 for his rookie year,
-   or null for a season he is not in the NFL. One he is retired for from
-   start to finish is not a season of it. */
+   or null for a season he is not in the NFL. One he sat out in retirement
+   is not a season of it. */
 EGE.nflYearFor = function (player, season) {
   var year = season || EGE.currentSeason;
   if (!player || EGE.tierFor(year, player) !== 'nfl') { return null; }
   return EGE.seasons.filter(function (s) {
     return s.year <= year && EGE.tierFor(s.year, player) === 'nfl' &&
-      !(EGE.retirementFor(player, s.year, 1) && EGE.retirementFor(player, s.year));
+      !EGE.retiredAllSeason(player, s.year);
   }).length;
 };
 

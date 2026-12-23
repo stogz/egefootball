@@ -382,7 +382,9 @@ EGE.exports = (function () {
     playoffLines(forSeason).forEach(function (line) { lines.push(line); });
     lines.push('  games: {');
 
-    EGE.players.forEach(function (player) {
+    /* Nobody who sat the season out in retirement: it is not one of his. */
+    var inIt = EGE.players.filter(function (player) { return !EGE.retiredAllSeason(player, season); });
+    inIt.forEach(function (player) {
       var games = forSeason.games[player.slug] || [];
       var team = EGE.teamFor(player, season);
       /* Every team his games were for, in order: more than one after a
@@ -424,7 +426,7 @@ EGE.exports = (function () {
     /* eslint-disable no-new-func */
     new Function('window', out);
     /* eslint-enable no-new-func */
-    EGE.players.forEach(function (player) {
+    inIt.forEach(function (player) {
       if (out.indexOf(quote(player.slug)) === -1) {
         throw new Error(player.name + ' went missing from the file.');
       }

@@ -3689,8 +3689,12 @@ move to nobody, like being waived, that says so: `{ week: 9, from:
   and the ratings below it, in any season), the League's search or the
   Shop, which still sells him everything. A past season's team page keeps
   the overall he had then.
-- His page reads *2034 · Retired*, and a season he left in the middle ends
-  with a *Retired* row under his last game.
+- His page opens on the last season he played in, with its stats and
+  schedule, for as long as he is retired, and says *Retired* across the top
+  of it. A season he sat out (`EGE.retiredAllSeason`) is not in his season
+  list, nor among the games in the season's file, only his move under
+  `trades`. One he left in the middle ends with a *Retired* row under his
+  last game, and has him on the team he left.
 - He keeps getting older. Regression comes every offseason as it does for
   the other five (`data/aging.js`), and his attributes fall with nobody
   shown it: his Shop has no Regression box and no −5 beside a rating.

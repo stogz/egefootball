@@ -84,13 +84,13 @@
      live season's school unless told another -- a roster card is always the
      live season, a player page is whichever one is picked. */
   function schoolLine(player, className, season) {
-    var team = EGE.teamFor(player, season);
+    var team = EGE.teams[EGE.pageTeamKeyFor(player, season)] || null;
     var line = el('div', 'ege-school' + (className ? ' ' + className : ''));
 
-    /* In the NFL with no team: retired, or waived and not signed yet. */
+    /* In the NFL with no team: waived, and not signed yet. */
     if (!team) {
       line.appendChild(el('span', 'ege-school__name',
-        EGE.retirementFor(player, season) ? 'Retired' : EGE.tierFor(season, player) === 'nfl' ? 'Free Agent' : 'School ' + TBD));
+        EGE.tierFor(season, player) === 'nfl' ? 'Free Agent' : 'School ' + TBD));
       return line;
     }
 
@@ -250,21 +250,17 @@
 
   /* --- player view ------------------------------------------------------ */
 
-  /* His class that season, or that he has retired: from the day he does,
-     on the live season's page too when it is next season he is out of. */
-  function classIn(player, season) {
-    return season === EGE.currentSeason && EGE.isRetired(player) ? 'Retired' : EGE.classFor(player, season);
-  }
-
   function renderPlayer(player) {
     renderSeasonBar(player);
     var season = shownSeason();
 
     /* His own page is the one place his class is said, and it is his: a
-       redshirt year puts him a year behind everybody else. */
-    var klass = classIn(player, season);
+       redshirt year puts him a year behind everybody else. The season one
+       who has retired opens on, his last, says that he has. */
+    var klass = EGE.classFor(player, season);
     document.getElementById('playerStripLabel').textContent = season +
-      (klass ? ' \u00b7 ' + klass : '') + ' \u00b7 ' + (EGE.levelFor(player, season) || '');
+      (klass ? ' \u00b7 ' + klass : '') + ' \u00b7 ' + (EGE.levelFor(player, season) || '') +
+      (EGE.isRetired(player) && season === openingSeason(player) ? ' \u00b7 Retired' : '');
 
     showPhoto(document.getElementById('playerPhoto'), player.headshot, player.name);
 
@@ -273,7 +269,7 @@
     /* A college season's school is a way through to its team page, opened
        on the season this page is showing. */
     var line = schoolLine(player, 'ege-school--lg', season);
-    var teamKey = EGE.tierFor(season) !== 'highSchool' ? EGE.teamKeyFor(player, season) : null;
+    var teamKey = EGE.tierFor(season) !== 'highSchool' ? EGE.pageTeamKeyFor(player, season) : null;
     if (teamKey && EGE.teams[teamKey]) {
       var toTeam = el('a', 'ege-school__link');
       toTeam.href = '#teams/' + EGE.teamSlug(teamKey);
@@ -293,13 +289,13 @@
     document.getElementById('playerPosition').textContent =
       EGE.positionFor(player, season) || TBD;
     /* The team's wins and losses over the season on show, 0-0 until the
-       first result is published. A season he is retired for has none. */
+       first result is published. */
     var record = document.getElementById('playerRecord');
-    record.textContent = EGE.retirementFor(player, season) && !EGE.gamesFor(player, season).length ? '\u2013'
-      : EGE.recordFor(player, season).text;
+    record.textContent = EGE.recordFor(player, season).text;
     /* The run the team is on, green for wins and red for losses, while the
-       season is still being played. Once it is over the record says it all. */
-    var streak = EGE.streakFor(player, season);
+       season is still being played. Once it is over, or he has retired, the
+       record says it all. */
+    var streak = EGE.retirementFor(player, season) ? null : EGE.streakFor(player, season);
     if (streak && !EGE.seasonOverFor(player, season)) {
       record.appendChild(el('span', 'ege-record__dot', ' \u00b7 '));
       var run = el('span', 'ege-streak ege-streak--' + (streak.won ? 'win' : 'loss'),
@@ -589,17 +585,22 @@
   var showGrades = false;
   var schedulePlayer = null;
 
-  /* Which season a player page is showing. The live one: with one season on
-     the ladder so far there is nothing to choose between, and the picker
-     that used to sit in the schedule's head is gone. Everything reads this
-     rather than EGE.currentSeason directly, so adding a way back to an older
-     year is a change to this function and nothing else. */
+  /* Which season a player page is showing: the one picked, or the one his
+     page opens on. Everything reads this rather than EGE.currentSeason
+     directly. */
   function shownSeason() {
-    return viewedSeason || EGE.currentSeason;
+    return viewedSeason || openingSeason(seasonFor ? EGE.playerBySlug(seasonFor) : null);
+  }
+
+  /* The season a player's page opens on: the live one, or for one who has
+     retired the last he played in (Sam, 2026-12-23). */
+  function openingSeason(player) {
+    if (!player || !EGE.retiredAllSeason(player, EGE.currentSeason)) { return EGE.currentSeason; }
+    return loggedSeasons(player).filter(function (year) { return year <= EGE.currentSeason; }).pop() || EGE.currentSeason;
   }
 
   /* The season picked on the switcher under the player header, or null for
-     the live one. Opening a different player goes back to the live season:
+     the one it opens on. Opening a different player goes back to that:
      the switcher is for looking back at one player, not a setting. */
   var viewedSeason = null;
   var seasonFor = null;
@@ -607,10 +608,11 @@
   /* Every season with a file in stats/, up to the live one. A season still to
      come is on the ladder in data/players.js but has nothing to show --
      except to an admin, who sees a season from the day its file goes in, so
-     it can be looked over before it is rolled over to. */
-  function loggedSeasons() {
+     it can be looked over before it is rolled over to. A season he sat out
+     in retirement is not one of his. */
+  function loggedSeasons(player) {
     return EGE.seasonsPlayed().filter(function (year) {
-      return year <= EGE.currentSeason || EGE.wallet.admin();
+      return (year <= EGE.currentSeason || EGE.wallet.admin()) && !EGE.retiredAllSeason(player, year);
     });
   }
 
@@ -625,7 +627,9 @@
       viewedSeason = null;
     }
 
-    var years = loggedSeasons();
+    var years = loggedSeasons(player);
+    /* The one on show may be gone since: he has retired from it. */
+    if (viewedSeason && years.indexOf(viewedSeason) === -1) { viewedSeason = null; }
     var season = shownSeason();
     var bar = document.getElementById('seasonBar');
     bar.hidden = years.length < 2;
@@ -658,7 +662,7 @@
     var options = document.getElementById('seasonPick').options;
     Array.prototype.forEach.call(options, function (option) {
       var year = Number(option.value);
-      var klass = player ? classIn(player, year) : null;
+      var klass = player ? EGE.classFor(player, year) : null;
       option.textContent = (narrowBar.matches || !klass
         ? String(year)
         : year + ' \u00b7 ' + klass) + (isPreview(year) ? ' \u00b7 Preview' : '');
@@ -681,7 +685,7 @@
   }
 
   function stepSeason(by) {
-    var years = loggedSeasons();
+    var years = loggedSeasons(EGE.playerBySlug(seasonFor));
     var next = years[years.indexOf(shownSeason()) + by];
     if (next) { showSeason(next); }
   }
@@ -1565,7 +1569,6 @@
     panel.hidden = false;
     document.getElementById('scheduleTableWrap').hidden = !games.length;
     document.getElementById('scheduleEmpty').hidden = Boolean(games.length);
-    document.querySelector('#scheduleEmpty .ege-note').textContent = EGE.retirementFor(player, season) ? 'Retired.' : 'No schedule yet.';
 
     if (!games.length) {
       setLegend('scheduleFoot', 'scheduleLegend', '');

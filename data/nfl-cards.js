@@ -891,7 +891,7 @@ EGE.nflCards = (function () {
      is `live`, priced on liveBasis; its `pays` is that basis and `soFar`
      what its games so far pay. */
   function egeSeasonQuote(player, season) {
-    if (!player || !EGE.gamesPlayed) { return null; }
+    if (!player || !EGE.gamesPlayed || EGE.retiredAllSeason(player, season)) { return null; }
     var byWeek = {};
     var teams = {};
     EGE.gamesPlayed(player, season).forEach(function (game) {
@@ -914,7 +914,8 @@ EGE.nflCards = (function () {
     if (live) {
       if (!regularWeeksOut(season)) { return null; }
       var last = season > 2018 ? egeSeasonQuote(player, season - 1) : null;
-      pays = liveBasis(soFar, season, last ? last.pays : 0);
+      /* One who has retired since has no pace to go on. */
+      if (!EGE.retirementFor(player, season)) { pays = liveBasis(soFar, season, last ? last.pays : 0); }
     }
     if (!pays) { return null; }
     var points = weeks.reduce(function (sum, w) { return sum + w[1]; }, 0);
