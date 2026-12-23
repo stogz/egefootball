@@ -84,7 +84,7 @@
      live season's school unless told another -- a roster card is always the
      live season, a player page is whichever one is picked. */
   function schoolLine(player, className, season) {
-    var team = EGE.teamFor(player, season);
+    var team = EGE.teams[EGE.pageTeamKeyFor(player, season)] || null;
     var line = el('div', 'ege-school' + (className ? ' ' + className : ''));
 
     /* In the NFL with no team: waived, and not signed yet. */
@@ -143,10 +143,19 @@
     return box;
   }
 
+  /* One of the six's overall, wherever it is shown: his now, and nothing
+     once he has retired (Sam, 2026-12-23) -- but a season gone by still has
+     the sim's from then, given his row in its rosters. */
+  function sixOverall(player, sim, season) {
+    if (!EGE.isRetired(player)) { return EGE.overallFor(player); }
+    return sim && season < EGE.currentSeason && typeof sim.ovr === 'number' ? sim.ovr : null;
+  }
+
   /* --- player cards ----------------------------------------------------- */
 
   /* The headshot across the top, and under it the name, the school with its
-     mark, the way in, and the overall in a box on the right.
+     mark, the way in, and the overall in a box on the right. One who has
+     retired says so in the school's place, and has no overall.
 
      No league line and no position or season chip: both are on the player's
      own page, one tap away, and what a roster is for is telling six people
@@ -167,12 +176,16 @@
     var body = el('div', 'ege-card__body');
     var text = el('div', 'ege-card__text');
     text.appendChild(el('h3', 'ege-card__name', player.name));
-    text.appendChild(schoolLine(player));
+    if (EGE.isRetired(player)) {
+      text.appendChild(el('div', 'ege-school')).appendChild(el('span', 'ege-school__name', 'Retired'));
+    } else {
+      text.appendChild(schoolLine(player));
+    }
     var go = text.appendChild(el('span', 'ege-card__go', 'View player'));
     go.appendChild(EGE.icon('go'));
     body.appendChild(text);
 
-    var box = overallBox(EGE.overallFor(player), 'ege-ovrbox--card');
+    var box = overallBox(sixOverall(player), 'ege-ovrbox--card');
     if (box) { body.appendChild(box); }
 
     card.appendChild(body);
@@ -181,8 +194,14 @@
 
   /* Best first, three across, so the top three are the top row. A player
      with no ratings yet has no overall to be ranked on and goes last; names
-     break a tie, so the order never wobbles between two equal players. */
+     break a tie, so the order never wobbles between two equal players.
+     Retiring puts a player at the end of the line, behind anybody who
+     retired before him (Sam, 2026-12-23). */
   function byOverall(a, b) {
+    var gone = [EGE.retiredSince(a), EGE.retiredSince(b)];
+    if (gone[0] || gone[1]) {
+      return !gone[0] ? -1 : !gone[1] ? 1 : gone[0].season - gone[1].season || gone[0].week - gone[1].week || a.name.localeCompare(b.name);
+    }
     var left = EGE.overallFor(a);
     var right = EGE.overallFor(b);
     if (left === right) { return a.name.localeCompare(b.name); }
@@ -236,10 +255,12 @@
     var season = shownSeason();
 
     /* His own page is the one place his class is said, and it is his: a
-       redshirt year puts him a year behind everybody else. */
+       redshirt year puts him a year behind everybody else. The season one
+       who has retired opens on, his last, says that he has. */
     var klass = EGE.classFor(player, season);
     document.getElementById('playerStripLabel').textContent = season +
-      (klass ? ' \u00b7 ' + klass : '') + ' \u00b7 ' + (EGE.levelFor(player, season) || '');
+      (klass ? ' \u00b7 ' + klass : '') + ' \u00b7 ' + (EGE.levelFor(player, season) || '') +
+      (EGE.isRetired(player) && season === openingSeason(player) ? ' \u00b7 Retired' : '');
 
     showPhoto(document.getElementById('playerPhoto'), player.headshot, player.name);
 
@@ -248,7 +269,7 @@
     /* A college season's school is a way through to its team page, opened
        on the season this page is showing. */
     var line = schoolLine(player, 'ege-school--lg', season);
-    var teamKey = EGE.tierFor(season) !== 'highSchool' ? EGE.teamKeyFor(player, season) : null;
+    var teamKey = EGE.tierFor(season) !== 'highSchool' ? EGE.pageTeamKeyFor(player, season) : null;
     if (teamKey && EGE.teams[teamKey]) {
       var toTeam = el('a', 'ege-school__link');
       toTeam.href = '#teams/' + EGE.teamSlug(teamKey);
@@ -272,8 +293,9 @@
     var record = document.getElementById('playerRecord');
     record.textContent = EGE.recordFor(player, season).text;
     /* The run the team is on, green for wins and red for losses, while the
-       season is still being played. Once it is over the record says it all. */
-    var streak = EGE.streakFor(player, season);
+       season is still being played. Once it is over, or he has retired, the
+       record says it all. */
+    var streak = EGE.retirementFor(player, season) ? null : EGE.streakFor(player, season);
     if (streak && !EGE.seasonOverFor(player, season)) {
       record.appendChild(el('span', 'ege-record__dot', ' \u00b7 '));
       var run = el('span', 'ege-streak ege-streak--' + (streak.won ? 'win' : 'loss'),
@@ -563,17 +585,22 @@
   var showGrades = false;
   var schedulePlayer = null;
 
-  /* Which season a player page is showing. The live one: with one season on
-     the ladder so far there is nothing to choose between, and the picker
-     that used to sit in the schedule's head is gone. Everything reads this
-     rather than EGE.currentSeason directly, so adding a way back to an older
-     year is a change to this function and nothing else. */
+  /* Which season a player page is showing: the one picked, or the one his
+     page opens on. Everything reads this rather than EGE.currentSeason
+     directly. */
   function shownSeason() {
-    return viewedSeason || EGE.currentSeason;
+    return viewedSeason || openingSeason(seasonFor ? EGE.playerBySlug(seasonFor) : null);
+  }
+
+  /* The season a player's page opens on: the live one, or for one who has
+     retired the last he played in (Sam, 2026-12-23). */
+  function openingSeason(player) {
+    if (!player || !EGE.retiredAllSeason(player, EGE.currentSeason)) { return EGE.currentSeason; }
+    return loggedSeasons(player).filter(function (year) { return year <= EGE.currentSeason; }).pop() || EGE.currentSeason;
   }
 
   /* The season picked on the switcher under the player header, or null for
-     the live one. Opening a different player goes back to the live season:
+     the one it opens on. Opening a different player goes back to that:
      the switcher is for looking back at one player, not a setting. */
   var viewedSeason = null;
   var seasonFor = null;
@@ -581,10 +608,11 @@
   /* Every season with a file in stats/, up to the live one. A season still to
      come is on the ladder in data/players.js but has nothing to show --
      except to an admin, who sees a season from the day its file goes in, so
-     it can be looked over before it is rolled over to. */
-  function loggedSeasons() {
+     it can be looked over before it is rolled over to. A season he sat out
+     in retirement is not one of his. */
+  function loggedSeasons(player) {
     return EGE.seasonsPlayed().filter(function (year) {
-      return year <= EGE.currentSeason || EGE.wallet.admin();
+      return (year <= EGE.currentSeason || EGE.wallet.admin()) && !EGE.retiredAllSeason(player, year);
     });
   }
 
@@ -599,7 +627,9 @@
       viewedSeason = null;
     }
 
-    var years = loggedSeasons();
+    var years = loggedSeasons(player);
+    /* The one on show may be gone since: he has retired from it. */
+    if (viewedSeason && years.indexOf(viewedSeason) === -1) { viewedSeason = null; }
     var season = shownSeason();
     var bar = document.getElementById('seasonBar');
     bar.hidden = years.length < 2;
@@ -655,7 +685,7 @@
   }
 
   function stepSeason(by) {
-    var years = loggedSeasons();
+    var years = loggedSeasons(EGE.playerBySlug(seasonFor));
     var next = years[years.indexOf(shownSeason()) + by];
     if (next) { showSeason(next); }
   }
@@ -1445,7 +1475,7 @@
   /* Where a move sent him, between his last game for one team and his
      first for the next: the new team's mark and its city, a way through to
      its page -- Traded to, or Signed with after a waiver (Sam, 2026-11-12),
-     and a plain Waived row for the waiver itself. A row nobody sees after
+     and a plain Waived row for the waiver itself, or Retired. A row nobody sees after
      it keeps the striping, as under the scouting report. */
   function appendMove(body, move, season) {
     var team = move.to ? EGE.teams[move.to] : null;
@@ -1455,7 +1485,7 @@
     cell.colSpan = document.querySelectorAll('#scheduleTableWrap thead th:not([hidden])').length;
     if (!team) {
       var waived = el('span', 'ege-traded__link');
-      waived.appendChild(el('span', 'ege-traded__text', 'Waived'));
+      waived.appendChild(el('span', 'ege-traded__text', move.retired ? 'Retired' : 'Waived'));
       cell.appendChild(waived);
     } else {
       var nfl = EGE.nfl.keyForSite(move.to);
@@ -1851,8 +1881,8 @@
      nobody has moved on. */
   var nflShown = null;
 
-  /* A sim row as a room's row. One of the six is his own: the overall,
-     headshot and size his page has. Everybody else is the sim's, with
+  /* A sim row as a room's row. One of the six is his own: the overall (none
+     once he has retired: sixOverall), headshot and size his page has. Everybody else is the sim's, with
      ESPN's headshot. His fit on the team in stars too, for everybody (Sam,
      2026-10-21): an admin's from the world, anybody else's as published. */
   function nflRow(sim, season, key, admin) {
@@ -1862,7 +1892,7 @@
       fit: admin && admin.fits ? admin.fits.players[sim.name + '|' + sim.pos] || null : publicFit(sim, season, key),
       out: nflOut(sim, player, season),
       name: player ? player.name : sim.name,
-      overall: player ? EGE.overallFor(player) : sim.ovr,
+      overall: player ? sixOverall(player, sim, season) : sim.ovr,
       height: player && player.height ? player.height : sim.height,
       weight: player && player.weight ? player.weight : sim.weight,
       archetype: sim.archetype,
@@ -1937,7 +1967,7 @@
     if (row.where) { end.appendChild(row.where); }
     if (row.out) { end.appendChild(injuryBox(row.out)); }
     if (row.sorted && !row.sortedFirst) { end.appendChild(row.sorted); }
-    var box = row.retired ? retiredBox(row.retired) : overallBox(row.overall, 'ege-ovrbox--chip');
+    var box = row.retired ? retiredBox(row) : overallBox(row.overall, 'ege-ovrbox--chip');
     if (box) { end.appendChild(box); }
     card.appendChild(end);
     /* A free agent's suitors go under his name, a row of their own in the
@@ -2010,15 +2040,18 @@
   }
 
   /* A retired player's in the search, where his overall would be. The sim
-     retires a player as the season after his last begins, so `season` is
-     the one he did not play. */
-  function retiredText(season) {
-    return typeof season === 'number' ? 'Retired after the ' + (season - 1) + ' season' : 'Retired';
+     retires a player as the season after his last begins, so `retired` is
+     the one he did not play -- unless he went in the middle of it, before
+     `retiredWeek` (Sam, 2026-12-23). */
+  function retiredText(row) {
+    if (typeof row.retired !== 'number') { return 'Retired'; }
+    return row.retiredWeek ? 'Retired before Week ' + row.retiredWeek + ' of ' + row.retired
+      : 'Retired after the ' + (row.retired - 1) + ' season';
   }
 
-  function retiredBox(season) {
+  function retiredBox(row) {
     var box = el('span', 'ege-retbox', 'Retired');
-    box.title = retiredText(season);
+    box.title = retiredText(row);
     return box;
   }
 
@@ -2566,7 +2599,7 @@
       return {
         caps: pay.caps,
         players: (admin.league.byTeam.get(admin.key) || []).map(function (p) {
-          return { id: p.id, name: p.name, pos: p.pos, ege: p.ege || null, ovr: payOverall(p), contract: p.contract || null };
+          return { id: p.id, name: p.name, pos: p.pos, ege: p.ege || null, ovr: payOverall(p, season), contract: p.contract || null };
         })
       };
     }
@@ -2575,16 +2608,16 @@
     return {
       caps: all.caps,
       players: rows.map(function (p) {
-        return { name: p.name, pos: p.pos, ege: p.ege || null, ovr: payOverall(p), contract: p.contract || null };
+        return { name: p.name, pos: p.pos, ege: p.ege || null, ovr: payOverall(p, season), contract: p.contract || null };
       })
     };
   }
 
   /* His overall as his box in the rooms has it: one of the six's from his
      own page. */
-  function payOverall(p) {
+  function payOverall(p, season) {
     var player = p.ege ? EGE.playerBySlug(p.ege) : null;
-    return player ? EGE.overallFor(player) : p.ovr;
+    return player ? sixOverall(player, p, season) : p.ovr;
   }
 
   /* What he is paid in `year`: his yearly average while his deal runs. */
@@ -3027,6 +3060,63 @@
         });
       });
     });
+  }
+
+  /* Retire in an admin's pop-up, for anybody in the league (Sam,
+     2026-12-23), then Retire {name}? to be sure: he is out of it from the
+     week it plays next (nfl-sim/lib/retire.js). On somebody who has
+     retired it is Bring back, which makes him a free agent. One of the six
+     comes back by signing an offer on the NFL Sim tab instead. */
+  function nflRetire(row, panel, tools) {
+    if (row.retired && row.player) { return; }
+    var words = row.retired ? 'Bring back' : 'Retire';
+    var icon = row.retired ? 'refresh' : 'flag';
+    var b = EGE.icon.add(el('button', 'fb-btn ege-person__edit ege-person__retire', words), icon);
+    b.type = 'button';
+    var problem = el('p', 'ege-note ege-note--error');
+    problem.hidden = true;
+    tools.appendChild(b);
+    panel.appendChild(problem);
+    var armed = false;
+    b.addEventListener('click', function () {
+      if (!armed) {
+        armed = true;
+        EGE.icon.label(b, icon, words + ' ' + row.name + '?');
+        b.classList.add('is-armed');
+        return;
+      }
+      b.disabled = true;
+      problem.hidden = true;
+      EGE.nflSimAdmin.change(function (league) {
+        var run = EGE.nflSim.run;
+        var who = { name: row.sim.name, pos: row.sim.pos, espn: row.sim.espn, ege: row.sim.ege, age: row.sim.age,
+                    college: row.sim.college, team: row.team };
+        var p = run.findPlayer(league, who, row.retired ? ['retired'] : ['active', 'fa']);
+        if (!p) { throw new Error('The sim does not have ' + row.name + (row.retired ? ' retired.' : ' in the league.')); }
+        return row.retired ? run.comeBack(league, p.id) : run.retire(league, p.id);
+      }).then(function () {
+        EGE.cardsView.closeOverlay();
+        redrawPeople();
+      }, function (err) {
+        if (err && err.saved) { redrawPeople(); }
+        b.disabled = false;
+        problem.textContent = err.message || String(err);
+        problem.hidden = false;
+      });
+    });
+  }
+
+  /* Whichever page is showing the league's players, drawn again. */
+  function redrawPeople() {
+    if (nflShown) {
+      var at = nflShown.split(':');
+      renderNflRoster(at[0], Number(at[1]));
+    }
+    if (onLeague()) {
+      renderSearch();
+      renderLeague();
+      renderLeagueLists();
+    }
   }
 
   /* --- the trade finder ------------------------------------------------------
@@ -4074,7 +4164,7 @@
     var sim = now.sim;
     var first = sim.draft && sim.draft.year ? sim.draft.year
       : live - Math.max(1, sim.years || 1) + 1;
-    var last = now.retired ? (typeof sim.retired === 'number' ? sim.retired - 1 : live) : live;
+    var last = now.retired ? (typeof sim.retired === 'number' ? sim.retired - (sim.week ? 0 : 1) : live) : live;
     return all.filter(function (year) {
       return (year >= first && year <= last) || year === row.season || year === now.season;
     });
@@ -4404,7 +4494,7 @@
     if (!row.retired && sim.contract && year && sim.contract.through >= year) {
       fillContract(deal, row, year);
     } else {
-      deal.appendChild(el('p', 'ege-person__text', row.retired ? retiredText(row.retired) : sim.contract
+      deal.appendChild(el('p', 'ege-person__text', row.retired ? retiredText(row) : sim.contract
         ? moneyText(sim.contract.apy) + ' a year through ' + sim.contract.through
         : row.freeAgent ? 'Free agent' : 'None'));
     }
@@ -4422,12 +4512,17 @@
       more.appendChild(go);
     }
 
-    /* An admin's Edit and Find trades, on the season the sim is playing. */
-    if (row.admin && EGE.wallet.admin()) {
+    /* An admin's Edit and Find trades, on the season the sim is playing,
+       and Retire, wherever his pop-up was opened from. */
+    if (EGE.wallet.admin() && EGE.nflSimAdmin) {
       var tools = el('div', 'fb-row fb-row--wrap ege-person__tools');
       more.appendChild(tools);
-      nflEditor(row, more, rating, tools);
-      nflTradeFinder(row, more, tools);
+      if (row.admin) {
+        nflEditor(row, more, rating, tools);
+        nflTradeFinder(row, more, tools);
+      }
+      if (current) { nflRetire(row, more, tools); }
+      if (!tools.children.length) { tools.remove(); }
     }
     if (!more.children.length) { more.remove(); }
     box.appendChild(panel);
@@ -5128,7 +5223,7 @@
   /* His overall as his card has it: one of the six's is the site's own. */
   function searchOverall(hit) {
     var player = hit.player || (hit.sim.ege ? EGE.playerBySlug(hit.sim.ege) : null);
-    return player ? EGE.overallFor(player) : hit.sim.ovr;
+    return player ? sixOverall(player) : hit.sim.ovr;
   }
 
   function searchAge(hit) { return hit.sim && typeof hit.sim.age === 'number' ? hit.sim.age : null; }
@@ -5295,7 +5390,7 @@
   function searchPlayerLine(hit, season, sort) {
     if (hit.how === 'six') {
       var player = hit.player;
-      return rosterLine({ name: player.name, player: player, overall: EGE.overallFor(player),
+      return rosterLine({ name: player.name, player: player, overall: sixOverall(player),
                           height: player.height, weight: player.weight });
     }
     var row = nflHitRow(hit, season);
@@ -5310,6 +5405,7 @@
     if (hit.how === 'fa') { row.freeAgent = true; }
     if (hit.how === 'retired') {
       row.retired = hit.sim.retired || true;
+      row.retiredWeek = hit.sim.week || null;
       row.out = null;
     }
     return row;
@@ -5703,10 +5799,11 @@
   }
 
   /* His age the year he was drafted: the rosters have it as of the live
-     season, or of the one he retired before. */
+     season, or of the one he retired before, or `ageIn` for one Sam retired,
+     where that is another. */
   function draftAge(sim, season) {
     if (typeof sim.age !== 'number') { return null; }
-    var then = typeof sim.retired === 'number' ? sim.retired : season;
+    var then = sim.ageIn || (typeof sim.retired === 'number' ? sim.retired : season);
     return sim.age - (then - sim.draft.year);
   }
 
@@ -5766,7 +5863,7 @@
         }));
       } else if (column.key === 'ovr') {
         cell.classList.add('ege-drafttable__ovr');
-        var box = row.retired ? retiredBox(row.retired) : overallBox(row.overall, 'ege-ovrbox--cell');
+        var box = row.retired ? retiredBox(row) : overallBox(row.overall, 'ege-ovrbox--cell');
         if (box) { cell.appendChild(box); }
       } else if (column.key === 'pos') {
         cell.textContent = x.hit.sim.pos;
@@ -9062,8 +9159,10 @@
     holder.appendChild(progress);
   }
 
+  /* None of it for one who has retired (Sam, 2026-12-23): his ratings go
+     on falling with age where nobody sees them, in case he comes back. */
   function renderRatings(player) {
-    var ratings = EGE.ratingsFor(player);
+    var ratings = EGE.isRetired(player) ? null : EGE.ratingsFor(player);
     var holder = document.getElementById('ratingsGroups');
     holder.innerHTML = '';
 
@@ -9473,7 +9572,8 @@
 
     var value = el('td', 'num');
     value.appendChild(el('strong', null, row.value));
-    if (row.base !== row.value) {
+    /* Not what age has taken off one who has retired. */
+    if (row.base !== row.value && !EGE.isRetired(shopState.player)) {
       var moved = row.value - row.base;
       value.appendChild(el('span', 'ege-upgrade__moved', ' ' + (moved > 0 ? '+' : '') + moved));
     }
@@ -9678,7 +9778,8 @@
     if (!ovrBar || !shopState.player) { return; }
     ovrBar.innerHTML = '';
 
-    var at = EGE.economy.nextOverall(shopState.player);
+    /* No overall to be seen once he has retired. */
+    var at = EGE.isRetired(shopState.player) ? null : EGE.economy.nextOverall(shopState.player);
     ovrBar.hidden = !at;
     if (!at) { return; }
 
@@ -9936,9 +10037,10 @@
 
   /* Under it, in the same dashed box: everything age and injuries have taken
      off him this season, all together (data/aging.js). Nothing before
-     regression starts, or while nothing has been taken. */
+     regression starts, or while nothing has been taken, or once he has
+     retired, when it goes on out of sight. */
   function buildRegression(player) {
-    var wear = player && EGE.wearFor ? EGE.wearFor(player, EGE.currentSeason) : null;
+    var wear = player && EGE.wearFor && !EGE.isRetired(player) ? EGE.wearFor(player, EGE.currentSeason) : null;
     var totals = wear ? wear.total : {};
     var keys = Object.keys(totals).filter(function (key) { return totals[key] < 0; });
     if (!keys.length) { return null; }
@@ -11624,6 +11726,11 @@
       setNav('players');
       document.title = player.name;
     } else {
+      /* Coming back to it, whoever has moved or retired since it was drawn. */
+      if (viewHome.hidden) {
+        roster.innerHTML = '';
+        renderRoster();
+      }
       show(viewHome);
       setNav('players');
       document.title = 'EGE Football';

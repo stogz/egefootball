@@ -1030,10 +1030,13 @@ function freeAgents(league, site, lines) {
     });
 }
 
-/* And everybody who has retired, with the season he retired before and the
-   team he last played for: the newest season kept in the world with him on
+/* And everybody who has retired, with the season he retired before (and
+   the `week` of it, for one who went in the middle of it) and the team he
+   last played for: the newest season kept in the world with him on
    a roster (lib/history.js), or the one that let him go. A retired player
-   keeps only who he was in the world (lib/offseason.js), so no skills. */
+   keeps only who he was in the world (lib/offseason.js), so no skills. One
+   of the six has no overall here either: his is not public any more (Sam,
+   2026-12-23). */
 function retiredPlayers(league, site, lines) {
   const lastTeam = {};
   seasons(league).filter((s) => s !== league.season).forEach((s) => {
@@ -1049,11 +1052,17 @@ function retiredPlayers(league, site, lines) {
     .sort((a, b) => (b.retired || 0) - (a.retired || 0) || b.ovr - a.ovr || a.name.localeCompare(b.name))
     .map((p) => {
       const row = {
-        name: p.name, pos: p.pos, ovr: p.ovr, age: p.age, retired: p.retired || null,
-        team: lastTeam[p.id] || (p.lastTeam && TEAMS[p.lastTeam] ? p.lastTeam : null),
+        name: p.name, pos: p.pos, ovr: p.ege ? null : p.ovr, age: p.age, retired: p.retired || null,
+        team: (p.retiredSet && TEAMS[p.lastTeam] ? p.lastTeam : null) || lastTeam[p.id] ||
+          (p.lastTeam && TEAMS[p.lastTeam] ? p.lastTeam : null),
         height: p.height || null, weight: p.weight || null, archetype: p.archetype || null, college: siteCollege(site, p),
         draft: draftRow(p)
       };
+      if (p.retiredWeek) { row.week = p.retiredWeek; }
+      /* The season `age` is as of, when it is not the one he retired from:
+         one of the six gets older all the same (lib/retire.js). */
+      const aged = p.ege ? league.season : p.agedIn || p.retired;
+      if (aged && aged !== p.retired) { row.ageIn = aged; }
       if (p.espn) { row.espn = String(p.espn); }
       if (p.collegePhoto) { row.collegePhoto = true; }
       if (p.ege) { row.ege = p.ege; }

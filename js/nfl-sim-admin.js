@@ -454,13 +454,13 @@ EGE.nflSimAdmin = (function () {
      replaces, and a booster off a week that is now his bye
      (EGE.wallet.clearTradedStickers). A waiver goes to nobody
      (EGE.storedWeeks.WAIVED) with no games, so every sticker from its week
-     on comes off. */
+     on comes off; so does retiring (EGE.storedWeeks.RETIRED). */
 
   var TRADES = 'sim_trades';
 
   function tradeKey(t) { return t.season + '|' + t.slug + '|' + t.week; }
 
-  function toTeam(t) { return t.to || EGE.storedWeeks.WAIVED; }
+  function toTeam(t) { return t.to || (t.retired ? EGE.storedWeeks.RETIRED : EGE.storedWeeks.WAIVED); }
 
   function tradeHint(message) {
     return message + (/sim_trades/.test(message) ? ' Run supabase/schema.sql again first.' : '');
@@ -977,6 +977,9 @@ EGE.nflSimAdmin = (function () {
           got.schemes.forEach(function (n) { lines.push(n); });
           (got.sixOffers || []).forEach(function (f) {
             lines.push(f.name + ' is a free agent: ' + f.offers + (f.offers === 1 ? ' offer' : ' offers') + ' below.');
+          });
+          sim().run.offers(l).filter(function (w) { return w.retired; }).forEach(function (w) {
+            lines.push(w.name + ' is retired: ' + w.offers.length + (w.offers.length === 1 ? ' offer' : ' offers') + ' to come back below.');
           });
           if (got.moves.length) { lines.push(got.moves.length + ' big free-agent moves are waiting below.'); }
           lines.push(got.trades.length + ' pre-draft trade proposals are waiting below.');
@@ -1874,8 +1877,11 @@ EGE.nflSimAdmin = (function () {
      the site has him or where his grade takes him. */
   function drawDraft(part, r, league) {
     var inLeague = {};
-    /* A free agent too: he is in the league, waiting on his offers. */
-    league.players.forEach(function (p) { if (p.ege && (p.status === 'active' || p.status === 'fa')) { inLeague[p.ege] = true; } });
+    /* A free agent too: he is in the league, waiting on his offers. And one
+       who has retired: he has been drafted. */
+    league.players.forEach(function (p) {
+      if (p.ege && ['active', 'fa', 'retired'].indexOf(p.status) !== -1) { inLeague[p.ege] = true; }
+    });
     var kept = sim().draftPlan.saved(league);
     (kept ? kept.picks : []).forEach(function (p) { if (p.ege) { inLeague[p.ege] = true; } });
     var waiting = EGE.players.filter(function (player) { return !inLeague[player.slug]; });
@@ -1913,8 +1919,8 @@ EGE.nflSimAdmin = (function () {
         part.appendChild(line);
       });
     }
-    var unsigned = sim().run.offers(league).map(function (w) { return w.name; });
-    if (unsigned.length) { part.appendChild(el('p', 'fb-meta', 'Sign ' + unsigned.join(' and ') + ' first.')); }
+    var unsigned = toSign(league);
+    if (unsigned) { part.appendChild(el('p', 'fb-meta', unsigned + ' first.')); }
     r.appendChild(button('Run the ' + league.season + ' draft', true, function () {
       var place = {};
       Object.keys(picks).forEach(function (slug) {
@@ -1947,7 +1953,7 @@ EGE.nflSimAdmin = (function () {
         }
         return { title: 'The ' + got.season + ' draft', lines: lines, rounds: rounds };
       });
-    }, unsigned.length > 0));
+    }, Boolean(unsigned)));
   }
 
   /* --- a draft written by hand -------------------------------------------
@@ -2112,7 +2118,12 @@ EGE.nflSimAdmin = (function () {
      where he would stand there, his fit in its scheme, and what kind of
      team it is. The draft waits until all of them have signed. One waived
      in season (The six in the NFL, below) is here the same way, with every
-     team but the one that let him go, for as many weeks as he waits. */
+     team but the one that let him go, for as many weeks as he waits.
+
+     One can retire instead (Sam, 2026-12-23, nfl-sim/lib/retire.js), here or
+     below, and is here all the same from then on: signing an offer brings
+     him back, whenever that is. Before each draft Sam has to say, though:
+     an offer, or Stay retired. His overall is not shown while he is. */
 
   var MODES = { compete: 'Competing', retool: 'Retooling', rebuild: 'Rebuilding' };
 
@@ -2136,6 +2147,31 @@ EGE.nflSimAdmin = (function () {
     return 'Behind ' + role.behind.name + ' (' + role.behind.ovr + ')';
   }
 
+  /* What the draft is waiting on: 'Sign Sam Stogsdill', 'Sign Andrew Parr or
+     pick Stay retired', or '' for nothing. */
+  function toSign(league) {
+    var asking = sim().run.offers(league).filter(function (w) { return w.asking; });
+    if (!asking.length) { return ''; }
+    return 'Sign ' + asking.map(function (w) { return w.name; }).join(', ').replace(/, ([^,]*)$/, ' and $1') +
+      (asking.some(function (w) { return w.retired; }) ? ' or pick Stay retired' : '');
+  }
+
+  /* Retire, then Retire {name}? to be sure: out of the league from the week
+     it plays next, with his contract. */
+  function retireButton(id, name) {
+    var armed = false;
+    var b = button('Retire', false, function () {
+      if (!armed) {
+        armed = true;
+        b.textContent = 'Retire ' + name + '?';
+        b.classList.add('is-armed');
+        return;
+      }
+      step(function (l) { return { title: sim().run.retire(l, id).summary, lines: [] }; });
+    });
+    return b;
+  }
+
   function drawFreeAgency(body, league) {
     var free = sim().run.offers(league);
     if (!free.length) { return; }
@@ -2144,7 +2180,19 @@ EGE.nflSimAdmin = (function () {
       var box = el('div', 'ege-sim__fa');
       var head = el('div', 'ege-sim__fahead');
       head.appendChild(el('span', 'ege-sim__faname', w.name));
-      head.appendChild(el('span', 'fb-meta', [w.pos, w.ovr + ' OVR', 'age ' + w.age].concat(w.from ? [nick(w.from)] : []).join(' \u00b7 ')));
+      if (w.retired) { head.appendChild(el('span', 'ege-sim__fatag', 'Retired')); }
+      head.appendChild(el('span', 'fb-meta', [w.pos].concat(w.retired ? [] : [w.ovr + ' OVR'], ['age ' + w.age], w.from ? [nick(w.from)] : [])
+        .join(' \u00b7 ')));
+      if (!w.retired) {
+        head.appendChild(retireButton(w.id, w.name));
+      } else if (w.asking) {
+        head.appendChild(button('Stay retired', false, function () {
+          step(function (l) {
+            var got = sim().run.stayRetired(l, w.slug);
+            return { title: got.name + ' stays retired in ' + got.season, lines: [] };
+          });
+        }));
+      }
       box.appendChild(head);
       var wrap = el('div', 'fb-tablewrap');
       var table = el('table', 'fb-table ege-sim__offers');
@@ -2178,7 +2226,8 @@ EGE.nflSimAdmin = (function () {
         act.appendChild(button('Sign', false, function () {
           step(function (l) {
             var got = sim().run.acceptOffer(l, w.slug, o.team);
-            return { title: got.name + (got.team === got.from ? ' re-signs with the ' : ' signs with the ') + teamName(got.team),
+            return { title: got.name + (got.back ? ' comes out of retirement with the ' : got.team === got.from ? ' re-signs with the '
+              : ' signs with the ') + teamName(got.team),
                      lines: [got.summary] };
           });
         }));
@@ -3131,9 +3180,10 @@ EGE.nflSimAdmin = (function () {
     var wrap = el('div', 'fb-tablewrap');
     var table = el('table', 'fb-table ege-sim__six');
     var head = el('tr');
-    /* Only in the regular season: between seasons a cut is free agency's. */
+    /* Waiving is only for the regular season: between seasons a cut is free
+       agency's. Retiring is for whenever. */
     var waiving = league.phase === 'regular' || league.phase === 'deadline';
-    ['Player', 'Team', 'OVR', 'In the sim\u2019s games'].concat(waiving ? [''] : []).forEach(function (h) {
+    ['Player', 'Team', 'OVR', 'In the sim\u2019s games', ''].forEach(function (h) {
       head.appendChild(el('th', null, h));
     });
     var thead = el('thead');
@@ -3145,19 +3195,20 @@ EGE.nflSimAdmin = (function () {
       var tr = el('tr');
       tr.appendChild(el('td', null, s.name + (s.out ? ' (out: ' + s.out.what + ')' : '')));
       tr.appendChild(el('td', null, s.teamName));
-      tr.appendChild(el('td', 'num', String(s.ovr)));
+      tr.appendChild(el('td', 'num', s.retired ? '' : String(s.ovr)));
       tr.appendChild(el('td', null, sim().run.sixLine(s) || '–'));
-      if (waiving) {
-        var act = el('td', 'ege-sim__faact');
-        if (s.team !== 'FA') { act.appendChild(waiveButton(s)); }
-        tr.appendChild(act);
+      var act = el('td', 'ege-sim__faact');
+      if (!s.retired) {
+        if (waiving && s.team !== 'FA') { act.appendChild(waiveButton(s)); }
+        act.appendChild(retireButton('ege:' + s.slug, s.name));
       }
+      tr.appendChild(act);
       tbody.appendChild(tr);
     });
     if (!six.length) {
       var none = el('tr');
       var cell = el('td', null, 'None of the six are in the league yet.');
-      cell.colSpan = waiving ? 5 : 4;
+      cell.colSpan = 5;
       none.appendChild(cell);
       tbody.appendChild(none);
     }
@@ -3359,7 +3410,7 @@ EGE.nflSimAdmin = (function () {
     var next = year + 1;
     var moved = league.season > year;
     var drafted = moved && league.phase !== 'draft';
-    var unsigned = moved ? sim().run.offers(league).map(function (w) { return w.name; }) : [];
+    var unsigned = moved ? toSign(league) : '';
     var unpublished = waiting().filter(function (w) { return w.season === year; });
     var rolled = EGE.currentSeason > year;
     var missing = [];
@@ -3383,7 +3434,7 @@ EGE.nflSimAdmin = (function () {
 
     item(!unpublished.length, unpublished.length ? 'Publish ' + weekLabel(league, unpublished[0]) : 'Every ' + year + ' week out');
     item(moved, 'Run the ' + next + ' offseason');
-    item(moved && !unsigned.length, unsigned.length ? 'Sign ' + unsigned.join(' and ') : 'Free agents signed');
+    item(moved && !unsigned, unsigned || 'Free agents signed');
     item(drafted, 'Run the ' + next + ' draft');
     var files = el('span', 'ege-sim__todoact');
     files.appendChild(button('Download all', false, function () { downloadOffseason(year); }));
@@ -3577,7 +3628,7 @@ EGE.nflSimAdmin = (function () {
     var phase = PHASES[league.phase] || league.phase;
     var next = league.phase === 'regular' || league.phase === 'deadline' ? ' · Week ' + league.week + ' next' : '';
     box.appendChild(el('p', 'ege-sim__where', league.season + ' · ' + phase + next));
-    var pending = sim().run.queue(league).length + sim().run.offers(league).length;
+    var pending = sim().run.queue(league).length + sim().run.offers(league).filter(function (w) { return w.asking; }).length;
     if (pending) { box.appendChild(el('p', 'fb-meta', pending + ' waiting for your approval.')); }
     var champ = (league.history || []).slice(-1)[0];
     if (champ && champ.champion) { box.appendChild(el('p', 'fb-meta', 'Last champion: ' + teamName(champ.champion) + ' (' + champ.season + ').')); }

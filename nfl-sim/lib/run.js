@@ -25,6 +25,7 @@ const { siteResults } = require('./site');
 const { applyOfficial } = require('./draft-plan');
 const rewind = require('./rewind');
 const sixOffers = require('./six-offers');
+const retirement = require('./retire');
 
 function rngFor(league, what) {
   return seeded((league.seed || 'ege-nfl') + (league.take ? ':take' + league.take : '') + ':' + league.season + ':' +
@@ -54,7 +55,12 @@ function open(world, seed) {
   return league;
 }
 
-function save(league) { saveLeague(league); }
+/* A retired player's offers go with the week, so they are brought up to
+   it before the league is saved: every open after it reads the same. */
+function save(league) {
+  sixOffers.fill(league);
+  saveLeague(league);
+}
 
 /* What the next step is, in a word the admin page can put on a button. */
 function nextStep(league) {
@@ -194,12 +200,12 @@ function queue(league, all) {
   return trades.loadQueue(league).filter((t) => all || t.status === 'pending');
 }
 
-/* The six, as they stand: who, where (a free agent too), how good, hurt,
-   and their season. */
+/* The six, as they stand: who, where (a free agent or `retired` too), how
+   good, hurt, and their season. */
 function sixNow(league) {
-  return league.players.filter((p) => p.ege && (p.status === 'active' || p.status === 'fa')).map((p) => ({
-    slug: p.ege, name: p.name, pos: p.pos, team: p.team,
-    teamName: p.status === 'fa' ? 'Free agent' : TEAMS[p.team] ? TEAMS[p.team].name : p.team, ovr: p.ovr,
+  return league.players.filter((p) => p.ege && ['active', 'fa', 'retired'].indexOf(p.status) !== -1).map((p) => ({
+    slug: p.ege, name: p.name, pos: p.pos, team: p.team, retired: p.status === 'retired',
+    teamName: p.status === 'retired' ? 'Retired' : p.status === 'fa' ? 'Free agent' : TEAMS[p.team] ? TEAMS[p.team].name : p.team, ovr: p.ovr,
     out: p.injury ? { what: p.injury.what, games: p.injury.games } : null,
     stats: (league.stats || {})[p.id] || {}
   }));
@@ -219,5 +225,6 @@ module.exports = {
   rngFor, hooks, open, save, nextStep, playNext, playOn, playPlayoffs, offseason, draft, importSite, queue, sixNow, sixLine,
   undo, resim, resimGame, scriptGame, savePoints: rewind.points,
   approve: trades.approve, reject: trades.reject, proposeOwn: trades.proposeOwn,
-  offers: sixOffers.waiting, acceptOffer: sixOffers.accept, waive: sixOffers.waive
+  offers: sixOffers.waiting, acceptOffer: sixOffers.accept, waive: sixOffers.waive, stayRetired: sixOffers.stay,
+  retire: retirement.retire, comeBack: retirement.comeBack, findPlayer: retirement.find
 };

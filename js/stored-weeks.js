@@ -44,7 +44,9 @@
    A waiver (Sam, 2026-11-12) is a row to nobody: `to_team` WAIVED, no
    games, and in `trades` a move `to` null, so from that week his schedule
    is empty (EGE.teamKeyFor has no team for him) until a signing, a row of
-   its own from nobody, gives him the new team's games.
+   its own from nobody, gives him the new team's games. Retiring (Sam,
+   2026-12-23) is the same with `to_team` RETIRED, and the move is marked
+   `retired` in `trades` (EGE.retirementFor).
 
    Depends on: data/players.js, data/games.js, the season files and
    data/nfl-results.js. Read by the Discord bot too (bot/site-data.js).
@@ -63,6 +65,9 @@ EGE.storedWeeks = (function () {
 
   /* sim_trades' to_team for one of the six waived: on nobody's team. */
   var WAIVED = 'FA';
+
+  /* And for one who has retired. */
+  var RETIRED = 'RET';
 
   /* What a playoff fixture can change on a game the file already has: the
      round played again can send him somewhere else. */
@@ -217,17 +222,20 @@ EGE.storedWeeks = (function () {
   /* One trade: his games from its week on are the new team's, the ones
      before it and any playoff game the file has stay -- and so does any
      game the file already has a score in, which he has played. A waiver
-     has no games to give him. */
+     has no games to give him, and nor does retiring. */
   function layTrade(row) {
     var forSeason = EGE.stats[row.season];
     if (!forSeason || !row.slug || !row.to_team) { return; }
     var week = Number(row.week);
-    var to = row.to_team === WAIVED ? null : row.to_team;
+    var retired = row.to_team === RETIRED;
+    var to = retired || row.to_team === WAIVED ? null : row.to_team;
     var filed = ((forSeason.trades || {})[row.slug] || []).filter(function (t) { return t.week === week; })[0];
-    if (filed && (filed.to || null) === to) { return; }
+    if (filed && (filed.to || null) === to && Boolean(filed.retired) === retired) { return; }
+    var move = { week: week, from: row.from_team || null, to: to };
+    if (retired) { move.retired = true; }
     if (!forSeason.trades) { set(forSeason, 'trades', {}); }
     set(forSeason.trades, row.slug, (forSeason.trades[row.slug] || []).filter(function (t) { return t.week !== week; })
-      .concat([{ week: week, from: row.from_team || null, to: to }]).sort(byWeek));
+      .concat([move]).sort(byWeek));
     var games = (forSeason.games[row.slug] || []).filter(function (g) {
       return g.playoff || g.week < week || EGE.hasResult(g);
     });
@@ -382,6 +390,7 @@ EGE.storedWeeks = (function () {
     filedWeeks: filedWeeks,
     overFile: overFile,
     WAIVED: WAIVED,
+    RETIRED: RETIRED,
     version: function () { return version; }
   };
 })();

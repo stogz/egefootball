@@ -2667,11 +2667,17 @@ html[data-nav='autohide'] .fb-nav.is-tucked {
 .ege-sim__fadeal { display: block; font-weight: 800; white-space: nowrap; }
 .ege-sim__fatotal { display: block; font-size: var(--fb-small); color: var(--fb-muted); white-space: nowrap; }
 .ege-sim__fafit { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ege-sim__fahead .ege-sim__fatag { margin-left: 0; }
+.ege-sim__fahead .fb-btn { margin-left: auto; padding-top: 6px; padding-bottom: 6px; }
 .ege-sim__faact { text-align: right; }
+.ege-sim__six .ege-sim__faact { white-space: nowrap; }
+.ege-sim__faact .fb-btn + .fb-btn { margin-left: 6px; }
+.ege-sim__faact .fb-btn.is-armed,
+.ege-sim__fahead .fb-btn.is-armed { background: #c62828; border-color: var(--fb-ink); color: #fff; }
 .ege-sim__faact .fb-btn { padding-top: 6px; padding-bottom: 6px; }
 /* On a phone each offer is a card, Sign beside the team, so nothing has to
    be scrolled sideways to take one. The six in the NFL the same, with
-   Waive where Sign is. */
+   Waive and Retire where Sign is. */
 @media (max-width: 640px) {
   .ege-sim__offers, .ege-sim__six { display: block; min-width: 0; table-layout: auto; }
   .ege-sim__offers thead, .ege-sim__six thead { display: none; }
@@ -7184,7 +7190,8 @@ a.ege-person__team:focus-visible { outline: 2px solid #fff; outline-offset: 3px;
 .ege-person__field .fb-select { width: 100%; min-width: 0; }
 .ege-person__tools { gap: 8px; }
 .ege-contract__cut { margin-left: auto; }
-.ege-contract__cut.is-armed { background: #c62828; border-color: var(--fb-ink); color: #fff; }
+.ege-contract__cut.is-armed,
+.ege-person__retire.is-armed { background: #c62828; border-color: var(--fb-ink); color: #fff; }
 
 /* The trade finder, under an admin's tools in the pop-up. */
 .ege-finder { display: grid; gap: 10px; padding-top: 12px; border-top: var(--fb-border-thin) solid rgba(29, 36, 22, .2); }

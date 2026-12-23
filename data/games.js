@@ -938,14 +938,17 @@ EGE.teamKeyBySlug = function (slug) {
    { key, team, players: [...] }, in the order the players are listed. One
    traded during the season is on each team he played for, the one he
    ended with first. A signing comes from nobody: the team he was with the
-   week before it, if any (signed the week he was waived), is the one. */
+   week before it, if any (signed the week he was waived), is the one. One
+   who retired before the season is on nobody's. */
 EGE.teamsIn = function (season) {
   var year = season || EGE.currentSeason;
   var byKey = {};
   var order = [];
   EGE.players.forEach(function (player) {
     var keys = [EGE.teamKeyFor(player, year)];
-    EGE.tradesFor(player).filter(function (trade) { return trade.season === year; }).reverse().forEach(function (trade) {
+    EGE.tradesFor(player).filter(function (trade) {
+      return trade.season === year && !(trade.retired && trade.week <= 1);
+    }).reverse().forEach(function (trade) {
       keys.push(trade.from || (trade.week > 1 ? EGE.teamKeyFor(player, year, trade.week - 1) : null));
     });
     keys.forEach(function (key, i) {
@@ -1076,6 +1079,10 @@ EGE.rosterFor = function (teamKey, season) {
     used[moved] = true;
   });
 
+  /* One of the six who has retired shows no overall, and keeps his place in
+     the room. */
+  function rated(row) { return row.overall || (row.player && EGE.overallFor(row.player)) || 0; }
+
   var rooms = {};
   positions.forEach(function (position) {
     rooms[position] = ours.filter(function (player) {
@@ -1085,9 +1092,9 @@ EGE.rosterFor = function (teamKey, season) {
                weight: player.weight,
                year: nfl ? EGE.nflYearFor(player, year) : EGE.collegeYearFor(player, year),
                redshirting: !nfl && Boolean(player.redshirt === year), nfl: nfl,
-               overall: EGE.overallFor(player), player: player };
+               overall: EGE.isRetired(player) ? null : EGE.overallFor(player), player: player };
     }).concat(real[position]).sort(function (a, b) {
-      return ((b.overall || 0) - (a.overall || 0)) || (b.player ? 1 : 0) - (a.player ? 1 : 0);
+      return rated(b) - rated(a) || (b.player ? 1 : 0) - (a.player ? 1 : 0);
     });
   });
   rooms.season = years.length ? years[0] : year;
