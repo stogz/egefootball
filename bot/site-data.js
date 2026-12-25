@@ -37,6 +37,7 @@ const BEFORE = [
    the post builder. */
 const AFTER = [
   'data/games.js',
+  'data/christmas-game.js',
   'js/stored-weeks.js',
   'js/discord-post.js'
 ];

@@ -128,6 +128,14 @@ function storedTrades() {
   return supabase('sim_trades?select=season,slug,week,from_team,to_team,games,saved_at');
 }
 
+/* The version of the headshots "Update headshots" on the admin page last
+   gave out (site_settings, js/wallet.js), or null. */
+function headshotVersion() {
+  return supabase('site_settings?key=eq.headshots&select=value').then(function (rows) {
+    return rows && rows[0] ? rows[0].value : null;
+  });
+}
+
 function markPosted(season, week, leagues, done) {
   const body = { posted_leagues: leagues };
   if (done) { body.posted_at = new Date().toISOString(); }
@@ -223,6 +231,14 @@ async function main() {
     EGE.storedWeeks.apply(await storedWeeks(), trades);
   } catch (err) {
     console.log('(no stored weeks: ' + err.message + ')');
+  }
+
+  /* The later of it and the one in the code, as in the browser. */
+  try {
+    const version = await headshotVersion();
+    if (version && version > EGE.headshotVersion) { EGE.headshotVersion = version; }
+  } catch (err) {
+    console.log('(no saved headshot version: ' + err.message + ')');
   }
 
   const hooks = args.dryRun ? {} : await webhooks();

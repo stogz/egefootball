@@ -57,10 +57,11 @@ and data until it is confirmed — no placeholder guesses that later read as fac
 
 Headshots live in `headshot/`, keyed by last name: `parr.png`, `clark.png`,
 `hatch.png`, `vitel.png`, `stogsdill.png`, `stewart.png`. Replacing one under the
-same name? Change `EGE.headshotVersion` in `data/players.js` as well: Discord
-keeps its own copy of any image a post links to and goes by the address, so
-the Discord posts only pick up a new picture once that version (on the end of
-the address) changes. School marks live in
+same name? Press **Update headshots** on the admin page's Weeks tab once it is
+up (*The headshots in the posts*, under *How the Discord post gets sent*):
+Discord keeps its own copy of any image a post links to and goes by the
+address, so its posts only pick up a new picture once the version on the end
+of the address changes. School marks live in
 `icon/`, keyed by school: `carlsbad.png`, `bloomington.png`, `normal.png`,
 `naples.png`, `wake.png`. The colleges use the marks in `icon/offers/`, cut
 down to 160 pixels on their long side so a page of them loads fast. A team without a mark renders its school line
@@ -3578,6 +3579,25 @@ what was in it; `wins`, the bets won, is from before the draft). A game put on
 again with PLAY LIVE is a new go, its drafts starting over; a game restarted
 after it was settled pays no packs again.
 
+### The Christmas game
+
+One game dressed up for the day it was streamed (Sam, 2026-12-25), and only
+that one: the Giants at the Eagles, week 8 of 2035 (`#live/2035-8-nyg-phi`;
+`data/christmas-game.js` says which it is and has the pictures).
+
+- **Santa headshots** (`headshot/christmas/`) for the four of the six in it,
+  in place of their own and of any picture put on a Player Card: everywhere on
+  its live page (the plays, the draft and its standings, the bets, the box
+  score, the pop-up off a face, and the signed-in player's face in the nav),
+  on the cards from that game wherever they are seen, and in its Discord
+  posts, the live bot's and the week's.
+- **Snow** behind the page (`js/snow.js`), over the field picture and under
+  everything else. It stands still for anybody who asks for less motion.
+- **Its Game Pack** is five of the six's cards and none of their teammates'.
+
+A Test of the same game on the NFL Sim tab is dressed the same way. Every
+other game, week and page is as it always is.
+
 ## Seasons, and putting a week out
 
 ### One file per season
@@ -4181,6 +4201,19 @@ Either way the week is published before the post is attempted, so a message
 that does not land is a message missing from a channel, not a week missing
 from the site. **Post again** retries just the message.
 
+**The headshots in the posts** (Sam, 2026-12-25). Discord keeps a picture for
+good by its address, so every headshot in a post carries a version:
+`headshot/clark.png?v=2026-12-25`. **Update headshots**, beside Pay out on the
+Weeks tab, gives them all a new one: press it after putting a new headshot up,
+and every bot uses it from its next post. The version is the moment it was
+pressed, kept in `site_settings` (admins only, and the scheduled bot; run
+`supabase/schema.sql` again), and read before a week or a live game's posts
+are built (`EGE.wallet.loadHeadshotVersion`). The later of it and
+`EGE.headshotVersion` in `data/players.js` counts. A live game's posts are
+built when it is put on, so pressing it also gives the ones still waiting to
+go their new addresses. Without the table it does that much, and says to run
+the schema.
+
 A failed direct post never falls back to the function: a request that reached
 Discord but whose reply the browser could not read looks exactly like one that
 never arrived, and trying the other route would post the week twice.
@@ -4562,6 +4595,8 @@ Built so far:
   opening a pack and claiming a set.
 - `js/cards-view.js` — the Cards tab: packs, buying diamonds, the rip, the
   collection, trades and the library.
+- `data/christmas-game.js` and `js/snow.js` — the one game dressed for Christmas
+  (*The Christmas game*), and the snow behind its page.
 - `js/diamonds-view.js` — the diamonds page (`#diamonds`), opened from the
   diamond balance in the nav: a box a week of what each of the six and
   each kind of card paid (the cards opening a pop-up of that week's

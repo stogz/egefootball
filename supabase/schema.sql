@@ -746,6 +746,33 @@ create policy "discord webhooks removed by an admin"
 revoke all on public.discord_webhooks from anon;
 
 -- ---------------------------------------------------------------------------
+-- The site's own settings, a row each
+--
+-- 'headshots' is the version on the end of every headshot's address in the
+-- Discord posts: Discord keeps a picture for good by its address, so a
+-- replaced headshot needs a new one. "Update headshots" on the admin page
+-- writes it (Sam, 2026-12-25), and the admin's browser and the scheduled bot
+-- read it before they build a post. Admins only; the bot reads it with the
+-- service role key.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.site_settings (
+  key        text        primary key check (key ~ '^[a-z0-9-]{1,40}$'),
+  value      text        not null check (length(value) <= 200),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.site_settings enable row level security;
+
+drop policy if exists "site settings kept by an admin" on public.site_settings;
+create policy "site settings kept by an admin"
+  on public.site_settings for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+revoke all on public.site_settings from anon;
+grant select, insert, update, delete on public.site_settings to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Boosters, and why game_boosters stays small
 --
 -- A sticker a player puts on a game still lands in game_boosters, because

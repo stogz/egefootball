@@ -3376,7 +3376,7 @@
   }
 
   function nflPhoto(row, wide) {
-    if (row.player) { return row.player.headshot; }
+    if (row.player) { return EGE.christmasGame.headshot(row.player); }
     if (!row.espn) { return null; }
     return EGE.espnHeadshot(row.espn, row.collegePhoto, wide ? 350 : 96, wide ? 254 : 70);
   }
@@ -10746,6 +10746,10 @@
      it has had them all, which is Post again meaning it. Sent one after the
      other, so the two land in the same order every week. */
   function sendWeekToDiscord(season, week, row) {
+    return EGE.wallet.loadHeadshotVersion().then(function () { return postWeek(season, week, row); });
+  }
+
+  function postWeek(season, week, row) {
     var posts = EGE.discordPost.buildWeekPosts(week, {
       season: season,
       siteUrl: EGE.discordPost.SITE,
@@ -10874,6 +10878,17 @@
       button.disabled = false;
       sayAdmin(creditLine(paid), Boolean(paid.missed.length));
       return refreshAdminView();
+    });
+  });
+
+  /* After a new headshot goes up: Discord would show the old one for good
+     (EGE.wallet.updateHeadshots). */
+  document.getElementById('updateHeadshots').addEventListener('click', function () {
+    var button = this;
+    button.disabled = true;
+    EGE.wallet.updateHeadshots().then(function (res) {
+      button.disabled = false;
+      sayAdmin(res.message, !res.ok);
     });
   });
 
@@ -11989,7 +12004,7 @@
     loginBtn.className = 'ege-avatarbtn';
     loginBtn.innerHTML = '';
     var img = el('img', 'ege-avatar');
-    img.src = player.headshot;
+    img.src = EGE.christmasGame.headshot(player);
     img.alt = '';
     loginBtn.appendChild(img);
     loginBtn.title = player.name;
@@ -12006,6 +12021,14 @@
     EGE.wallet.creditsFor(player.email).then(updateNavCredits);
     EGE.wallet.diamondsFor(player.email).then(updateNavDiamonds);
   }
+
+  /* On the Christmas game's page his face up here has its hat too, and his
+     own back once it is left (js/live.js). */
+  document.addEventListener('ege:headshots', function () {
+    var player = EGE.auth.currentPlayer();
+    var img = loginBtn.querySelector('.ege-avatar');
+    if (player && img) { img.src = EGE.christmasGame.headshot(player); }
+  });
 
   /* The nav shows what is really in the account, once Supabase answers. */
   function updateNavCredits(credits) {
