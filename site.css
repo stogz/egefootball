@@ -13617,6 +13617,20 @@ button.ege-cast__draftpick:active:not(:disabled) .ege-cast__draftface { transfor
   .ege-cast__list { max-height: 380px; }
 }
 
+/* The snow behind the Christmas game's page (js/snow.js): over the field
+   picture, under everything else, and as tall as the screen with the
+   phone's toolbar away, as the field is. */
+.ege-snow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+}
+
 /* A game on the League page being played live: a badge, and it opens. */
 .ege-game.is-live { position: relative; cursor: pointer; }
 @media (hover: hover) { .ege-game.is-live:hover { background: var(--fb-tint-wash); } }

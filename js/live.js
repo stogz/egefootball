@@ -428,7 +428,7 @@ EGE.liveView = (function () {
     }
     box.style.setProperty('--team', team(key).color);
     var mine = p && p.g && EGE.playerBySlug ? EGE.playerBySlug(p.g) : null;
-    var src = mine && mine.headshot ? mine.headshot
+    var src = mine && mine.headshot ? EGE.christmasGame.headshot(mine)
       : p && p.e && EGE.espnHeadshot ? EGE.espnHeadshot(p.e, p.c, 96, 70) : null;
     var tag = null;
     function mark() {
@@ -1783,7 +1783,7 @@ EGE.liveView = (function () {
     var round = el('span', 'ege-cast__mugface');
     box.appendChild(round);
     var mine = p.g && EGE.playerBySlug ? EGE.playerBySlug(p.g) : null;
-    var src = mine && mine.headshot ? mine.headshot
+    var src = mine && mine.headshot ? EGE.christmasGame.headshot(mine)
       : p.e && EGE.espnHeadshot ? EGE.espnHeadshot(p.e, p.c, 192, 140) : null;
     var badge = el('span', 'ege-cast__mugteam');
     badge.appendChild(logo(p.t, 24));
@@ -2746,6 +2746,17 @@ EGE.liveView = (function () {
 
   /* --- the page --------------------------------------------------------------- */
 
+  /* The Christmas game's page alone (Sam, 2026-12-25; data/christmas-game.js):
+     its Santa headshots and the snow behind it, from when the page knows
+     which game it is until it is left. */
+  function dress() {
+    var on = Boolean(game && EGE.christmasGame.is(game.row));
+    if (on === EGE.christmasGame.showing()) { return; }
+    EGE.christmasGame.show(on);
+    if (on) { EGE.snow.start(); } else { EGE.snow.stop(); }
+    document.dispatchEvent(new CustomEvent('ege:headshots'));
+  }
+
   function stop() {
     window.clearTimeout(timer);
     window.clearInterval(ticker);
@@ -2759,6 +2770,7 @@ EGE.liveView = (function () {
     closeModes(false);
     if (draft) { draft.reset(); }
     game = null;
+    dress();
   }
 
   function render(id) {
@@ -2773,6 +2785,7 @@ EGE.liveView = (function () {
       if (!loadTest()) { view.appendChild(el('p', 'ege-note ege-cast__note', 'No test game. Start one from the NFL Sim tab.')); return; }
       game = { id: 'test', test: true, row: test.row, entries: [], done: 0, at: -1, shown: false, next: null,
                mine: test.mine || [] };
+      dress();
       syncTest();
       ticker = window.setInterval(countDown, 1000);
       loadWallet();
@@ -2789,6 +2802,7 @@ EGE.liveView = (function () {
         if (game !== mine) { return; }
         if (res.error || !res.data) { drawMissing(); game = null; return; }
         game.row = res.data;
+        dress();
         loadWallet();
         /* An admin watching keeps the Discord posts going, where Supabase
            has no clock to send them. */

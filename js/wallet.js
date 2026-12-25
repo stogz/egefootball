@@ -1230,6 +1230,77 @@ EGE.wallet = (function () {
       });
   }
 
+  /* --- the headshots in the Discord posts ----------------------------------
+
+     Discord keeps its own copy of every picture for good and goes by its
+     address, so a headshot replaced under the same name never reached a new
+     post until EGE.headshotVersion (data/players.js), which is on the end
+     of the address, was changed in the code. "Update headshots" on the
+     admin page changes it now (Sam, 2026-12-25): the version is the moment
+     it was pressed, kept in Supabase's site_settings for every browser and
+     the scheduled bot (bot/post-week.js) to read before they build a post. */
+  var SETTINGS = 'site_settings';
+
+  /* The later of the saved version and the one in the code: both start with
+     the day, so they compare as they are written. */
+  function useHeadshots(version) {
+    if (version && String(version) > String(EGE.headshotVersion || '')) { EGE.headshotVersion = String(version); }
+  }
+
+  /* Before building a post. Nothing saved, or nowhere to save it yet, and
+     the code's version stands. */
+  function loadHeadshotVersion() {
+    var c = client();
+    if (!c) { return Promise.resolve(); }
+    return c.from(SETTINGS).select('value').eq('key', 'headshots').maybeSingle()
+      .then(function (res) { if (!res.error && res.data) { useHeadshots(res.data.value); } })
+      .catch(function () { return null; });
+  }
+
+  /* The live games' posts still waiting to go were built when the game was
+     put on, so they are given the new addresses one by one. Resolves with
+     how many. */
+  function updateWaitingPosts() {
+    var c = client();
+    return c.from('live_posts').select('id, game_id, payload').is('sent_at', null).then(function (res) {
+      if (res.error) { throw new Error(res.error.message); }
+      var due = (res.data || []).map(function (row) {
+        /* '2035-8-nyg-phi': the season and the week. */
+        var at = String(row.game_id).split('-');
+        return { id: row.id, payload: EGE.discordPost.withHeadshots(row.payload, Number(at[0]), Number(at[1])) };
+      }).filter(function (row) { return row.payload; });
+      return Promise.all(due.map(function (row) {
+        return c.from('live_posts').update({ payload: row.payload }).eq('id', row.id).is('sent_at', null)
+          .then(function (done) { if (done.error) { throw new Error(done.error.message); } });
+      })).then(function () { return due.length; });
+    });
+  }
+
+  /* Every headshot a new address, in every post from now on. The posts
+     waiting on a live game get theirs even where the version has nowhere
+     to be kept yet. */
+  function updateHeadshots() {
+    var c = client();
+    if (!c) { return fail(offline()); }
+    var version = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    return c.from(SETTINGS)
+      .upsert({ key: 'headshots', value: version, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+      .then(function (res) {
+        useHeadshots(version);
+        return updateWaitingPosts().then(function (n) {
+          var live = n ? ' ' + n + ' waiting live post' + (n === 1 ? '' : 's') + ' changed too.' : '';
+          if (res.error) {
+            return { ok: false, message: (/site_settings/.test(res.error.message)
+              ? 'Discord uses the new headshots only until you reload this page. To keep them, run ' +
+                'supabase/schema.sql again and press Update headshots once more.'
+              : 'The new headshots could not be saved: ' + res.error.message) + live };
+          }
+          return { ok: true, message: 'Headshots updated. Discord uses them from the next post.' + live };
+        });
+      })
+      .catch(function (error) { return { ok: false, message: error.message }; });
+  }
+
   /* Sends a built week to one league's channel.
 
      Straight to that league's webhook when one has been saved on the admin
@@ -1906,6 +1977,8 @@ EGE.wallet = (function () {
     markPosted: markPosted,
     loadWebhooks: loadWebhooks,
     saveWebhook: saveWebhook,
+    loadHeadshotVersion: loadHeadshotVersion,
+    updateHeadshots: updateHeadshots,
     postWeekToDiscord: postWeekToDiscord,
     postMediaToDiscord: postMediaToDiscord,
     postLiveToDiscord: postLiveToDiscord,

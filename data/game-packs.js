@@ -22,6 +22,9 @@
    the six's has that card twice; a game without a touchdown has a fourth
    random card for its play.
 
+   The Christmas game's pack (data/christmas-game.js) is five of the six's
+   cards and none of their teammates' (Sam, 2026-12-25).
+
    The page rolls the cards, as it does for every pack, and
    open_game_pack in supabase/schema.sql takes them: five card ids of that
    season and week, the six's only for the six in the game. The cover is
@@ -57,6 +60,9 @@ EGE.gamePacks = (function () {
     return (by[row.home] || []).concat(by[row.away] || []);
   }
 
+  /* A pack of the six's cards alone: the Christmas game's. */
+  function sixOnly(row) { return EGE.christmasGame.is(row); }
+
   /* Every card of the game: the six's games and plays in it, and their
      teammates' on either side. Nothing before its week is out. */
   function cardsOf(row) {
@@ -65,7 +71,7 @@ EGE.gamePacks = (function () {
     var mine = EGE.cards.all().filter(function (c) {
       return c.season === row.season && c.week === row.week && six.indexOf(c.slug) !== -1;
     });
-    var mates = EGE.nflCards ? EGE.nflCards.list().filter(function (c) {
+    var mates = EGE.nflCards && !sixOnly(row) ? EGE.nflCards.list().filter(function (c) {
       return c.season === row.season && c.week === row.week && (c.simTeam === row.home || c.simTeam === row.away);
     }) : [];
     return mine.concat(mates);
@@ -130,7 +136,7 @@ EGE.gamePacks = (function () {
         colors: { away: away.color, awayHi: mix(away.color, 0.45), home: home.color, homeHi: mix(home.color, 0.45),
                   deep: mix(home.color, -0.55) }
       },
-      blurb: 'Five cards from the game, its best performance and best play among them.'
+      blurb: 'Five ' + (sixOnly(row) ? 'EGE ' : '') + 'cards from the game, its best performance and best play among them.'
     };
   }
 
@@ -147,6 +153,7 @@ EGE.gamePacks = (function () {
     SIX_AT_LEAST: SIX_AT_LEAST,
     title: title,
     sixOf: sixOf,
+    sixOnly: sixOnly,
     cardsOf: cardsOf,
     roll: roll,
     pack: pack,

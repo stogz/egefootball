@@ -424,7 +424,7 @@ EGE.liveDraft = (function () {
         item.appendChild(el('span', 'ege-cast__draftno', String(i + 1)));
         if (who && who.headshot) {
           var img = el('img', 'ege-cast__draftav');
-          img.src = who.headshot + (EGE.headshotVersion ? '?v=' + EGE.headshotVersion : '');
+          img.src = EGE.christmasGame.headshot(who) + (EGE.headshotVersion ? '?v=' + EGE.headshotVersion : '');
           img.alt = '';
           img.loading = 'lazy';
           item.appendChild(img);

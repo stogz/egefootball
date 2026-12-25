@@ -387,6 +387,12 @@ EGE.cardsView = (function () {
     return node;
   }
 
+  /* His headshot on a card: in costume on a costume card, in his Santa hat
+     on one from the Christmas game (data/christmas-game.js), or his own. */
+  function cardHeadshot(card) {
+    return card.costume || EGE.christmasGame.photo(card.slug, card.season, card.week) || card.player.headshot;
+  }
+
   /* An NFL teammate ESPN has no headshot of gets the grey stand-in. */
   var NFL_STANDIN = 'icon/cards/nfl-standin.png';
   function standIn(photo, slug) {
@@ -552,7 +558,7 @@ EGE.cardsView = (function () {
       ? EGE.nflCards.faceOf(withWho.name, withWho.pos) : null;
     var espn = withWho.espn || (face && face.espn);
     var college = withWho.espn ? withWho.collegePhoto : face && face.collegePhoto;
-    var src = six ? six.headshot : espn && EGE.espnHeadshot ? EGE.espnHeadshot(espn, college, 96, 70) : null;
+    var src = six ? EGE.christmasGame.photo(six.slug, card.season, card.week) || six.headshot : espn && EGE.espnHeadshot ? EGE.espnHeadshot(espn, college, 96, 70) : null;
     var pos = withWho.pos || (six && EGE.positionFor ? EGE.positionFor(six, card.season) : '');
     return whoRow(six ? six.name : withWho.name, pos, faceDot(src, colour, face && face.slug));
   }
@@ -646,7 +652,7 @@ EGE.cardsView = (function () {
     var shot = el('div', 'ege-tcard__shot');
     var art = el('div', 'ege-tcard__art');
     var photo = el('img', 'ege-tcard__photo');
-    photo.src = card.art ? card.art.photo : card.costume || card.player.headshot;
+    photo.src = card.art ? card.art.photo : cardHeadshot(card);
     photo.alt = '';
     photo.loading = 'lazy';
     photo.decoding = 'async';
@@ -684,7 +690,7 @@ EGE.cardsView = (function () {
     var rows = el('div', 'ege-tcard__rows');
     var ownColour = colourOf(card.teamKey, card.simTeam);
     rows.appendChild(whoRow(card.player.name, card.position,
-      faceDot(card.costume || card.player.headshot, ownColour, card.nfl ? card.slug : null)));
+      faceDot(cardHeadshot(card), ownColour, card.nfl ? card.slug : null)));
 
     var result = card.game && card.game.result;
     if (play) {
@@ -757,7 +763,7 @@ EGE.cardsView = (function () {
     var art = el('div', 'ege-tcard__art');
     var photo = el('img', 'ege-tcard__photo');
     /* A costume card has the costume headshot (Sam, 2026-10-26). */
-    photo.src = card.art ? card.art.photo : card.costume || card.player.headshot;
+    photo.src = card.art ? card.art.photo : cardHeadshot(card);
     photo.alt = '';
     photo.loading = 'lazy';
     photo.decoding = 'async';
@@ -1203,8 +1209,8 @@ EGE.cardsView = (function () {
       if (state.player !== player) { return; }
       if (button) { button.disabled = false; }
       /* Not on the six's cards alone because the teammates' did not come
-         through: the pack waits for them. */
-      var mates = EGE.gamePacks.cardsOf(row).some(function (c) { return c.nfl; });
+         through: the pack waits for them. The Christmas game's has none. */
+      var mates = EGE.gamePacks.sixOnly(row) || EGE.gamePacks.cardsOf(row).some(function (c) { return c.nfl; });
       var cards = mates ? EGE.gamePacks.roll(row) : [];
       if (cards.length !== EGE.gamePacks.SIZE) {
         say('That game’s cards could not be read. Try again in a moment.', true);

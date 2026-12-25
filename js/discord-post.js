@@ -142,8 +142,10 @@ EGE.discordPost = (function () {
     return siteUrl.replace(/\/+$/, '') + '/' + String(path).replace(/^\/+/, '');
   }
 
-  function headshotUrl(siteUrl, player) {
-    var url = asset(siteUrl, player.headshot);
+  /* His headshot for a post about that week: his Santa one for the
+     Christmas game's (data/christmas-game.js), or his own. */
+  function headshotUrl(siteUrl, player, season, week) {
+    var url = asset(siteUrl, EGE.christmasGame.photo(player.slug, season, week) || player.headshot);
     return EGE.headshotVersion ? url + '?v=' + encodeURIComponent(EGE.headshotVersion) : url;
   }
 
@@ -458,7 +460,7 @@ EGE.discordPost = (function () {
       /* The player's face, not the school crest — the post is about him.
          Versioned, so a replaced headshot is a new address to Discord rather
          than one it already has a picture for (see data/players.js). */
-      thumbnail: { url: headshotUrl(siteUrl, player) },
+      thumbnail: { url: headshotUrl(siteUrl, player, season, game.week) },
 
       fields: []
     };
@@ -674,7 +676,7 @@ EGE.discordPost = (function () {
       var p = players[n];
       if (!p) { return null; }
       var mine = p.g && EGE.playerBySlug ? EGE.playerBySlug(p.g) : null;
-      if (mine && mine.headshot) { return headshotUrl(siteUrl, mine); }
+      if (mine && mine.headshot) { return headshotUrl(siteUrl, mine, o.season, o.week); }
       return p.e && EGE.espnHeadshot ? EGE.espnHeadshot(p.e, p.c, 350, 254) : null;
     }
     function logo(key) {
@@ -781,12 +783,34 @@ EGE.discordPost = (function () {
     return posts;
   }
 
+  /* A live game's post still waiting to go, with the headshots as they are
+     now: the version it was built with is in its picture's address. Null
+     when it has none of the six's faces, or has them right already. */
+  function withHeadshots(payload, season, week) {
+    var changed = false;
+    var embeds = ((payload && payload.embeds) || []).map(function (embed) {
+      var url = embed.thumbnail && embed.thumbnail.url;
+      var bare = url ? String(url).split('?')[0] : null;
+      var who = bare && (EGE.players || []).filter(function (p) {
+        return p.headshot && [p.headshot, EGE.christmasGame.photo(p.slug, season, week)].some(function (path) {
+          return path && bare === asset(SITE, path);
+        });
+      })[0];
+      var now = who ? headshotUrl(SITE, who, season, week) : url;
+      if (now === url) { return embed; }
+      changed = true;
+      return Object.assign({}, embed, { thumbnail: { url: now } });
+    });
+    return changed ? Object.assign({}, payload, { embeds: embeds }) : null;
+  }
+
   return {
     SITE: SITE,
     buildWeekPost: buildWeekPost,
     buildWeekPosts: buildWeekPosts,
     buildEmbed: buildEmbed,
     buildLivePosts: buildLivePosts,
+    withHeadshots: withHeadshots,
     spreadText: spreadText,
     weekWord: weekWord
   };

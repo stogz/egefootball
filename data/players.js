@@ -304,8 +304,11 @@ EGE.teams = {
    post points at, for good, and goes by the address alone -- so a picture
    replaced under the same file name never reaches a new post. The Discord
    posts put this on the end of the headshot's address, which makes it a new
-   address. Change it whenever a headshot in headshot/ is replaced. */
-EGE.headshotVersion = '2026-11-16';
+   address. "Update headshots" on the admin page's Weeks tab gives them a new
+   one, kept in Supabase (site_settings, js/wallet.js), so nothing here needs
+   changing when a headshot in headshot/ is replaced: this is only what they
+   go by until it has been pressed. The later of the two counts. */
+EGE.headshotVersion = '2026-12-25';
 
 /* The NFL's season awards -- MVP, Offensive Player of the Year and Comeback
    Player of the Year -- all stand in the case as the same gold NFL-shield

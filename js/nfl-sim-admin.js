@@ -1237,7 +1237,10 @@ EGE.nflSimAdmin = (function () {
     var id = liveId(season, week, g);
     var plan;
     var opened = false;
-    liveMargin(season, week, g).then(function (margin) {
+    /* The posts are built here, with the headshots as they are now. */
+    EGE.wallet.loadHeadshotVersion().then(function () {
+      return liveMargin(season, week, g);
+    }).then(function (margin) {
       return livePlan(season, week, g, at.playoff, margin).then(function (got) { return [got, margin]; });
     }).then(function (got) {
       plan = got[0].plan;
