@@ -113,6 +113,9 @@ EGE.nflCards = (function () {
 
   function onChange(fn) { listeners.push(fn); }
 
+  /* Everything worked out from the weeks read and the six's teams. */
+  function forget() { withCache = {}; built = null; setsCache = null; }
+
   /* --- the six, and who was with them ------------------------------------- */
 
   /* The sim's key for the team each of the six was on that week, as
@@ -1116,11 +1119,17 @@ EGE.nflCards = (function () {
       });
     });
 
+    /* One set a season, for the six not retired by the end of it (Sam,
+       2026-12-27): a retired player has no teammates to find. One who
+       comes back counts again from that season on. */
     Object.keys(seasons).map(Number).sort(function (a, b) { return a - b; }).forEach(function (season) {
+      var who = six.filter(function (p) { return !EGE.retirementFor(p, season); });
+      if (!who.length) { return; }
       out.push({
         key: 'nfl-season-' + season, name: season + ' Teammates', group: 'NFL Seasons',
-        blurb: 'A ' + season + ' performance by a teammate of each of the six.',
-        slots: six.map(function (p) {
+        blurb: 'A ' + season + ' performance by a teammate of each of the six' +
+          (who.length < six.length ? ' still playing' : '') + '.',
+        slots: who.map(function (p) {
           return slot(p.first + ', ' + season, function (c) {
             return c.season === season && c.kind === 'performance' && withSix(p.slug)(c);
           });
@@ -1304,6 +1313,13 @@ EGE.nflCards = (function () {
     var sixSets = EGE.cards.sets;
     EGE.cards.sets = function () { return sixSets().concat(sets()); };
 
+    /* The six's trades and retirements are laid over the season files after
+       a load (js/stored-weeks.js), and who was whose teammate goes by them:
+       a page opened on the Cards asks before they are in, and would go on
+       with Week 1's old teams (Sam, 2026-12-27). */
+    var sixRebuild = EGE.cards.rebuild;
+    EGE.cards.rebuild = function () { forget(); sixRebuild(); };
+
     var sixFill = EGE.cards.fill;
     EGE.cards.fill = function (set, ownedIds, pulled) {
       if (set && set.nfl) { return fill(set, ownedIds); }
@@ -1384,6 +1400,6 @@ EGE.nflCards = (function () {
     faceOf: faceOf,
     scoringFor: scoringFor,
     threeOf: threeOf,
-    forget: function () { withCache = {}; built = null; setsCache = null; }
+    forget: forget
   };
 })();
