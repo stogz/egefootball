@@ -4644,20 +4644,6 @@
     if (img) { img.classList.toggle('is-white', Boolean(team.whiteMark)); }
   }
 
-  /* A team's record that season: { text, streak, lead }. An NFL team's is
-     counted from its own games (EGE.nflRecordFor), whoever of the six came
-     or went and when. A school's is any of its players', who all play its
-     games. `lead` is one of the six still on the team, where there is one,
-     so whether its season is over is asked of this team. */
-  function teamRecord(entry, season) {
-    var lead = entry.players.filter(function (player) {
-      return EGE.teamKeyFor(player, season) === entry.key;
-    })[0] || entry.players[0];
-    var own = entry.team.tier === 'nfl' ? EGE.nflRecordFor(entry.key, season) : null;
-    return own ? { text: own.text, streak: own.streak, lead: lead }
-      : { text: EGE.recordFor(lead, season).text, streak: EGE.streakFor(lead, season), lead: lead };
-  }
-
   function teamCard(entry, season) {
     var card = el('a', 'ege-card ege-teamcard');
     card.href = '#teams/' + EGE.teamSlug(entry.key);
@@ -4680,7 +4666,7 @@
 
     var standing = EGE.teamStandingFor(entry.key, season);
     text.appendChild(el('span', 'ege-card__school',
-      teamRecord(entry, season).text + ' · ' + (standing
+      EGE.teamRecordFor(entry, season).text + ' · ' + (standing
         ? (standing.place ? EGE.ordinal(standing.place) + ' in ' : '') + standing.league
         : (entry.team.league || ''))));
 
@@ -4706,17 +4692,6 @@
     return card;
   }
 
-  /* The six's teams on the index: the one each of them finished the season
-     with, or is with now. A team one of them was traded away from drops off
-     once none of the six is left on it (Sam, 2026-10-26), the same week the
-     trade is made -- its own page still has the games he played for it. */
-  function teamsOnIndex(season) {
-    return EGE.teamsIn(season).map(function (entry) {
-      var still = entry.players.filter(function (player) { return EGE.teamKeyFor(player, season) === entry.key; });
-      return still.length ? { key: entry.key, team: entry.team, players: still } : null;
-    }).filter(Boolean);
-  }
-
   function renderTeams() {
     var season = teamsIndexSeason();
     var grid = document.getElementById('teamsGrid');
@@ -4730,7 +4705,7 @@
     /* The NFL above the NCAA, with a dotted line between the two, in a
        season that has both. No label on either: the line is enough (Sam,
        2026-10-17). */
-    var entries = teamsOnIndex(season);
+    var entries = EGE.teamsIn(season);
     var nfl = entries.filter(function (entry) { return entry.team.tier === 'nfl'; });
     var college = entries.filter(function (entry) { return entry.team.tier !== 'nfl'; });
     [nfl, college].forEach(function (group, at) {
@@ -4875,11 +4850,10 @@
              league: team.conf + ' ' + team.div };
   }
 
-  /* The sim's keys of the teams the six are on that season, as the index
-     has them. */
+  /* The sim's keys of the teams the six are on that season. */
   function nflOurs(season) {
     var ours = {};
-    teamsOnIndex(season).forEach(function (entry) {
+    EGE.teamsIn(season).forEach(function (entry) {
       var key = entry.team.tier === 'nfl' ? EGE.nfl.keyForSite(entry.key) : null;
       if (key) { ours[key] = true; }
     });
@@ -5018,7 +4992,7 @@
     paintMark(mark, entry.team, logo);
     document.getElementById('teamName').textContent = entry.team.school;
 
-    var told = teamRecord(entry, season);
+    var told = EGE.teamRecordFor(entry, season);
     var facts = document.getElementById('teamFacts');
     facts.innerHTML = '';
     function fact(label, value) {

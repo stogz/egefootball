@@ -940,35 +940,39 @@ EGE.teamKeyBySlug = function (slug) {
   return Object.keys(EGE.teams).filter(function (key) { return EGE.teamSlug(key) === slug; })[0] || null;
 };
 
-/* Every school one of the six is at that season, as
-   { key, team, players: [...] }, in the order the players are listed. One
-   traded during the season is on each team he played for, the one he
-   ended with first. A signing comes from nobody: the team he was with the
-   week before it, if any (signed the week he was waived), is the one. A
-   move for Week 1 was made between the seasons (nfl-sim/lib/six-trades.js),
-   so the team he left never had him that season, nor has one he retired
-   from by then. */
+/* Every team one of the six is on that season, as
+   { key, team, players: [...] }, in the order the players are listed. Each
+   of them is on one team at most, the one EGE.teamKeyFor has him on: his
+   team now, or in a season gone by the one he finished it with. A team he
+   left, by a trade, a waiver or retiring, between seasons or in the middle
+   of one, does not have him from that moment (Sam, 2026-12-27).
+   tools/check-teams.js holds this to it. */
 EGE.teamsIn = function (season) {
   var year = season || EGE.currentSeason;
   var byKey = {};
   var order = [];
   EGE.players.forEach(function (player) {
-    var keys = [EGE.teamKeyFor(player, year)];
-    EGE.tradesFor(player).filter(function (trade) {
-      return trade.season === year && trade.week > 1;
-    }).reverse().forEach(function (trade) {
-      keys.push(trade.from || EGE.teamKeyFor(player, year, trade.week - 1));
-    });
-    keys.forEach(function (key, i) {
-      if (!key || !EGE.teams[key] || keys.indexOf(key) !== i) { return; }
-      if (!byKey[key]) {
-        byKey[key] = { key: key, team: EGE.teams[key], players: [] };
-        order.push(byKey[key]);
-      }
-      byKey[key].players.push(player);
-    });
+    var key = EGE.teamKeyFor(player, year);
+    if (!key || !EGE.teams[key]) { return; }
+    if (!byKey[key]) {
+      byKey[key] = { key: key, team: EGE.teams[key], players: [] };
+      order.push(byKey[key]);
+    }
+    byKey[key].players.push(player);
   });
   return order;
+};
+
+/* The record on a team's page and its card on the index: { text, streak,
+   lead } for one of EGE.teamsIn's. An NFL team's is counted from its own
+   games (EGE.nflRecordFor), whoever of the six came or went and when. A
+   school's is any of its players', who all play its games. `lead` is the
+   one of them who says whether its season is over (EGE.seasonOverFor). */
+EGE.teamRecordFor = function (entry, season) {
+  var lead = entry.players[0];
+  var own = entry.team.tier === 'nfl' ? EGE.nflRecordFor(entry.key, season) : null;
+  return own ? { text: own.text, streak: own.streak, lead: lead }
+    : { text: EGE.recordFor(lead, season).text, streak: EGE.streakFor(lead, season), lead: lead };
 };
 
 /* What a year of college is called, 1 to 5. */

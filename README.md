@@ -388,8 +388,7 @@ across the full width of the page, as on a team's page — every college or
 NFL season, with ‹ and ›, starting on the live one. A team is on the index
 for the team one of the six finished that season with, or is on now: when
 one of them is traded, the team he left drops off the moment the trade is
-made, unless another of the six is still there (Sam, 2026-10-26). The
-team's own page for that season still has the games he played for it.
+made, unless another of the six is still there (Sam, 2026-10-26).
 
 **A team's page, `#teams/{school}`** — `#teams/ohio-state` — has what a
 player page has above it: *← All Teams* and the season switcher, a
@@ -405,9 +404,10 @@ Under the bar:
   its division, and the six on it, through to their pages. An NFL team's
   record is counted from its own games (`EGE.nflRecordFor`), never from one
   of the six's, whose games can be another team's after a move, and only
-  the regular season counts, as in the standings. One traded
-  in the middle of a season is on both teams' pages for it; one who moved
-  before Week 1 is only on the new one's.
+  the regular season counts, as in the standings. The six
+  listed are the ones on the team now, or at the end of a past season: one
+  who was traded, waived or retired is off his old team's page the moment
+  it happens (Sam, 2026-12-27, `EGE.teamsIn`), as on the index.
 - **Roster** — every quarterback, back, receiver and tight end on the
   real roster that season, a room each, **best overall first**, so a room
   reads as a depth chart and the six land wherever their overall puts them.
@@ -4578,6 +4578,11 @@ Built so far:
   rosters, 247Sports) pages through `tools/espn.js`, which fetches them in
   parallel with curl and caches them in the system temp folder, so a second
   run takes seconds.
+  `check-teams.js` changes nothing: it checks that every team page lists
+  only the EGE players on that team and has that team's record, in every
+  season there is and after made-up trades, signings, waivers and
+  retirements. GitHub runs it on every pull request
+  (`.github/workflows/check-teams.yml`).
 - `bot/` — the Discord scores bot (see below).
 - `supabase/schema.sql` — every table and policy: accounts, credits,
   inventory, admins, the stickers stuck on games (and the trigger holding
