@@ -626,6 +626,22 @@ EGE.cardsView = (function () {
     });
   }
 
+  /* His team's mark in the picture's top left, on the team's colour, so a
+     card says whose it is at a glance (Sam, 2026-12-27). Card art has none:
+     the helmet stands up there, and Sam drew it without. */
+  function cornerLogo(art, card) {
+    var team = card.team || {};
+    if (!team.logo || card.art) { return; }
+    var logo = el('img', 'ege-tcard__logo' + (team.whiteMark ? ' ege-tcard__logo--white' : ''));
+    logo.src = team.logo;
+    logo.alt = '';
+    logo.loading = 'lazy';
+    logo.decoding = 'async';
+    logo.draggable = false;
+    logo.addEventListener('error', function () { logo.remove(); });
+    art.appendChild(logo);
+  }
+
   function cardFace(card, opts) {
     var r = EGE.cards.rarity(card.rarity);
     var team = card.team || {};
@@ -666,6 +682,7 @@ EGE.cardsView = (function () {
     } else {
       art.appendChild(photo);
     }
+    cornerLogo(art, card);
     if (stickered(card)) { art.appendChild(stickerEl(card)); }
     shot.appendChild(art);
 
@@ -784,14 +801,7 @@ EGE.cardsView = (function () {
       art.appendChild(photo);
     }
 
-    if (team.logo && !card.art) {
-      var logo = el('img', 'ege-tcard__logo' + (team.whiteMark ? ' ege-tcard__logo--white' : ''));
-      logo.src = team.logo;
-      logo.alt = '';
-      logo.loading = 'lazy';
-      logo.addEventListener('error', function () { logo.remove(); });
-      art.appendChild(logo);
-    }
+    cornerLogo(art, card);
 
     /* An event's card wears its sticker in the corner the logo leaves
        free, under the score; a holo says so there too, under the sticker
