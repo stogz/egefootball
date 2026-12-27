@@ -3766,15 +3766,16 @@ notify pgrst, 'reload schema';
 -- The prize is rolled here, so nobody picks their own, on the same odds as
 -- SPIN in data/cards.js (change both together):
 --
---   Uncommon card 35%, 5 diamonds 25%, Rare card 20%, Base Pack 15%,
---   Pro Pack 3%, Legendary card 2%.
+--   Epic card 22%, Season Pack 20%, Pro Pack 18%, Legendary card 15%,
+--   100 diamonds 13%, 2.0x Booster 7%, Mystic card 5%.
 --
 -- Which card or cards a prize is the page proposes, because the season
 -- files that say what a card is are not in Postgres -- the same trust a
 -- pack runs on. It proposes every prize before the roll, and they all have
 -- to look right before anything is rolled, so leaving the small prizes out
 -- cannot buy another try at the big ones. A pack won goes in card_packs as
--- 'spin-base' or 'spin-pro', costing nothing, so it shows in Recent Pulls.
+-- 'spin-season' or 'spin-pro', costing nothing, so it shows in Recent Pulls.
+-- A booster won goes on the stacked inventory row a bought one lands on.
 -- ===========================================================================
 
 create table if not exists public.card_spins (
@@ -3840,10 +3841,10 @@ end;
 $$;
 
 -- Spins. p_offer is every prize the page proposes:
---   { "uncommon": id, "rare": id, "legendary": id, "nfl-rare": NFL id,
---     "base": [three ids], "pro": [five ids], "nfl": [five NFL ids] }
--- The odds are SPIN's in data/cards.js (Sam, 2026-11-07: the NFL Rare card
--- with the everyday prizes, the NFL Pack with the jackpots); change both.
+--   { "epic": id, "legendary": id, "mystic": id,
+--     "season": [three ids], "pro": [five ids] }
+-- The odds are SPIN's in data/cards.js (Sam, 2026-12-27: five common prizes
+-- and two uncommon ones, in place of all the old ones); change both.
 -- Returns { day, next_at, prize, cards, won, diamonds }: `won` the diamonds
 -- the spin paid, `diamonds` the balance after.
 create or replace function public.spin_card_wheel(p_offer jsonb)
@@ -3861,6 +3862,7 @@ declare
   v_won     integer := 0;
   v_balance integer;
   v_card    text;
+  v_key     text;
 begin
   if v_email is null then
     raise exception 'sign in first';
@@ -3871,56 +3873,49 @@ begin
   if p_offer is null or jsonb_typeof(p_offer) <> 'object' then
     raise exception 'The wheel could not be filled. Reload the page and spin again.';
   end if;
-  -- The six's prizes are the six's cards and the NFL ones NFL cards.
-  if not coalesce(public.is_card_id(p_offer ->> 'uncommon') and not public.is_nfl_card_id(p_offer ->> 'uncommon'), false)
-     or not coalesce(public.is_card_id(p_offer ->> 'rare') and not public.is_nfl_card_id(p_offer ->> 'rare'), false)
-     or not coalesce(public.is_card_id(p_offer ->> 'legendary') and not public.is_nfl_card_id(p_offer ->> 'legendary'), false)
-     or not coalesce(public.is_nfl_card_id(p_offer ->> 'nfl-rare'), false) then
-    raise exception 'The wheel could not be filled. Reload the page and spin again.';
-  end if;
-  if coalesce(jsonb_typeof(p_offer -> 'base'), '') <> 'array'
-     or coalesce(jsonb_typeof(p_offer -> 'pro'), '') <> 'array'
-     or coalesce(jsonb_typeof(p_offer -> 'nfl'), '') <> 'array' then
-    raise exception 'The wheel could not be filled. Reload the page and spin again.';
-  end if;
-  if jsonb_array_length(p_offer -> 'base') <> 3 or jsonb_array_length(p_offer -> 'pro') <> 5
-     or jsonb_array_length(p_offer -> 'nfl') <> 5
-     or exists (select 1 from jsonb_array_elements(p_offer -> 'base') c
-                 where jsonb_typeof(c) <> 'string' or not public.is_card_id(c #>> '{}')
-                    or public.is_nfl_card_id(c #>> '{}'))
-     or exists (select 1 from jsonb_array_elements(p_offer -> 'pro') c
-                 where jsonb_typeof(c) <> 'string' or not public.is_card_id(c #>> '{}')
-                    or public.is_nfl_card_id(c #>> '{}'))
-     or exists (select 1 from jsonb_array_elements(p_offer -> 'nfl') c
-                 where jsonb_typeof(c) <> 'string' or not public.is_nfl_card_id(c #>> '{}')) then
-    raise exception 'The wheel could not be filled. Reload the page and spin again.';
-  end if;
+  -- Every card on the wheel is one of the six's, never an NFL one.
+  foreach v_key in array array['epic', 'legendary', 'mystic'] loop
+    if not coalesce(public.is_card_id(p_offer ->> v_key)
+                    and not public.is_nfl_card_id(p_offer ->> v_key), false) then
+      raise exception 'The wheel could not be filled. Reload the page and spin again.';
+    end if;
+  end loop;
+  foreach v_key in array array['season', 'pro'] loop
+    if coalesce(jsonb_typeof(p_offer -> v_key), '') <> 'array' then
+      raise exception 'The wheel could not be filled. Reload the page and spin again.';
+    end if;
+    if jsonb_array_length(p_offer -> v_key) <> (case v_key when 'season' then 3 else 5 end)
+       or exists (select 1 from jsonb_array_elements(p_offer -> v_key) c
+                   where jsonb_typeof(c) <> 'string' or not public.is_card_id(c #>> '{}')
+                      or public.is_nfl_card_id(c #>> '{}')) then
+      raise exception 'The wheel could not be filled. Reload the page and spin again.';
+    end if;
+  end loop;
 
   if exists (select 1 from public.card_spins where email = v_email and day = v_day) then
     raise exception 'You have had today''s spin. The wheel turns over at 7:00 AM Central.';
   end if;
 
-  -- Uncommon 28, 5 diamonds 20, Rare 17, NFL Rare 15, Base Pack 12, NFL
-  -- Pack 3, Pro Pack 3, Legendary 2.
+  -- Common: Epic 22, Season Pack 20, Pro Pack 18, Legendary 15, 100
+  -- diamonds 13. Uncommon: 2.0x Booster 7, Mystic 5.
   v_roll := random() * 100;
   v_prize := case
-               when v_roll < 28 then 'uncommon'
-               when v_roll < 48 then 'diamonds'
-               when v_roll < 65 then 'rare'
-               when v_roll < 80 then 'nfl-rare'
-               when v_roll < 92 then 'base'
-               when v_roll < 95 then 'nfl'
-               when v_roll < 98 then 'pro'
-               else 'legendary'
+               when v_roll < 22 then 'epic'
+               when v_roll < 42 then 'season'
+               when v_roll < 60 then 'pro'
+               when v_roll < 75 then 'legendary'
+               when v_roll < 88 then 'diamonds'
+               when v_roll < 95 then 'booster'
+               else 'mystic'
              end;
 
-  if v_prize in ('uncommon', 'rare', 'legendary', 'nfl-rare') then
+  if v_prize in ('epic', 'legendary', 'mystic') then
     v_cards := array[p_offer ->> v_prize];
-  elsif v_prize in ('base', 'pro', 'nfl') then
+  elsif v_prize in ('season', 'pro') then
     v_cards := array(select c from jsonb_array_elements_text(p_offer -> v_prize) with ordinality as t(c, n)
                       order by n);
-  else
-    v_won := 5;
+  elsif v_prize = 'diamonds' then
+    v_won := 100;
   end if;
 
   -- The row is the one spin a day: two at once, and the second stops here.
@@ -3935,7 +3930,11 @@ begin
     perform public.give_card(v_email, v_card);
   end loop;
 
-  if v_prize in ('base', 'pro', 'nfl') then
+  if v_prize = 'booster' then
+    perform public.give_booster(v_email, 'boost-2-0');
+  end if;
+
+  if v_prize in ('season', 'pro') then
     insert into public.card_packs (email, pack_key, credits, diamonds, cards)
     values (v_email, 'spin-' || v_prize, 0, 0, v_cards);
   end if;

@@ -670,8 +670,7 @@ EGE.nflCards = (function () {
   /* Five NFL cards for 12 diamonds (Sam, 2026-12-02; it was 20, and four
      for 22 before 2026-12-01), the last one Rare or better like the event
      packs', on the standard odds. open_card_pack in supabase/schema.sql
-     charges for it and takes only NFL cards in it, and spin_card_wheel
-     takes the Daily Spin's NFL Pack at this size; change them together.
+     charges for it and takes only NFL cards in it; change them together.
      The NFL shield is Sam's. */
   var PACK = {
     key: 'nfl',
@@ -1333,21 +1332,6 @@ EGE.nflCards = (function () {
 
     var sixCover = EGE.cards.packCover;
     EGE.cards.packCover = function (p) { return p && p.cover ? p.cover : sixCover(p); };
-
-    /* The Daily Spin's NFL prizes (Sam, 2026-11-07): a Rare NFL card and
-       an NFL Pack's five, proposed with the rest. No wheel without them
-       once the NFL cards are read; spin_card_wheel asks for both. */
-    var sixSpin = EGE.cards.rollSpinOffer;
-    EGE.cards.rollSpinOffer = function (rng) {
-      var offer = sixSpin(rng);
-      var random = rng || Math.random;
-      var rare = offer ? EGE.cards.drawFrom(pullable(), random, 'rare', 'rare') : null;
-      var pack = rare ? EGE.cards.rollPack(PACK.key, random) : [];
-      if (!rare || pack.length !== PACK.size) { return null; }
-      offer['nfl-rare'] = rare.id;
-      offer.nfl = pack.map(function (c) { return c.id; });
-      return offer;
-    };
   }
 
   return {

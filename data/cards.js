@@ -2250,33 +2250,32 @@ EGE.cards = (function () {
      over at 7:00 AM Central (America/Chicago, so it follows daylight
      saving), and the database holds each account to one spin a day.
 
-     The prizes are Sam's (2026-10-15): an Uncommon card at worst, a few
-     diamonds, a Rare card or a Base Pack, and two jackpots that are much
-     harder to hit, a Legendary card and a Pro Pack. Sam added an NFL Rare
-     card with the everyday prizes and an NFL Pack with the jackpots
-     (2026-11-07); the everyday ones gave up their room for them. `odds`
-     are percent and add up to 100.
+     The prizes are Sam's (2026-12-27, a buff on the ones before them):
+     five common ones -- an Epic card, a Legendary card, a Pro Pack, a
+     Season Pack and 100 diamonds -- and two uncommon ones that are harder
+     to hit, a Mystic card and a 2.0x Booster. `odds` are percent and add
+     up to 100: 88 on the common five, 12 on the uncommon two (`jackpot`).
 
      Which prize comes up is rolled by spin_card_wheel in
      supabase/schema.sql, on the same odds, so nobody picks their own. The
      page proposes what every prize would be before the spin -- one card of
-     each rarity, a Base Pack's three and a Pro Pack's five, rolled the way
-     packs are (rollSpinOffer), and data/nfl-cards.js adds a Rare NFL card
-     and an NFL Pack's five -- the same trust a pack's contents run on.
-     Odds and the diamonds are repeated there; change both together. */
+     each rarity, a Season Pack's three and a Pro Pack's five, rolled the
+     way packs are (rollSpinOffer) -- the same trust a pack's contents run
+     on. Odds, the diamonds and the booster are repeated there; change both
+     together. */
   var SPIN = {
-    diamonds: 5,
+    diamonds: 100,
+    booster: 'boost-2-0',
     resetHour: 7,
     timeZone: 'America/Chicago',
     prizes: [
-      { key: 'uncommon',  name: 'Uncommon card',  short: 'Uncommon', odds: 28 },
-      { key: 'diamonds',  name: '5 diamonds',     short: '5 Diamonds', odds: 20 },
-      { key: 'rare',      name: 'Rare card',      short: 'Rare', odds: 17 },
-      { key: 'nfl-rare',  name: 'NFL Rare card',  short: 'NFL Rare', odds: 15, nfl: true },
-      { key: 'base',      name: 'Base Pack',      short: 'Base Pack', odds: 12, pack: 'base' },
-      { key: 'nfl',       name: 'NFL Pack',       short: 'NFL Pack', odds: 3, pack: 'nfl', jackpot: true },
-      { key: 'pro',       name: 'Pro Pack',       short: 'Pro Pack', odds: 3, pack: 'pro', jackpot: true },
-      { key: 'legendary', name: 'Legendary card', short: 'Legendary', odds: 2, jackpot: true }
+      { key: 'epic',      name: 'Epic card',      short: 'Epic', odds: 22 },
+      { key: 'season',    name: 'Season Pack',    short: 'Season Pack', odds: 20, pack: 'season' },
+      { key: 'pro',       name: 'Pro Pack',       short: 'Pro Pack', odds: 18, pack: 'pro' },
+      { key: 'legendary', name: 'Legendary card', short: 'Legendary', odds: 15 },
+      { key: 'diamonds',  name: '100 diamonds',   short: '100 Diamonds', odds: 13 },
+      { key: 'booster',   name: '2.0x Booster',   short: '2.0x Booster', odds: 7, jackpot: true },
+      { key: 'mystic',    name: 'Mystic card',    short: 'Mystic', odds: 5, jackpot: true }
     ]
   };
 
@@ -2312,8 +2311,22 @@ EGE.cards = (function () {
     return SPIN.prizes.filter(function (p) { return p.key === key; })[0] || null;
   }
 
-  /* What each prize would be: { uncommon, rare, legendary: card id,
-     base: [3 ids], pro: [5 ids] }. Null while there are not cards out to
+  /* The Season Pack the wheel hands out: the live season's, or, before that
+     season has a week out, the last one that does, so the wheel never shuts
+     for an offseason. */
+  function spinSeasonKey() {
+    var keys = PACKS.filter(function (p) { return p.season; })
+      .sort(function (a, b) { return b.season - a.season; })
+      .map(function (p) { return p.key; });
+    keys.unshift('season');
+    for (var i = 0; i < keys.length; i += 1) {
+      if (pullable(keys[i]).length >= pack(keys[i]).size) { return keys[i]; }
+    }
+    return 'season';
+  }
+
+  /* What each prize would be: { epic, legendary, mystic: card id,
+     season: [3 ids], pro: [5 ids] }. Null while there are not cards out to
      fill them. */
   function rollSpinOffer(rng) {
     var random = rng || Math.random;
@@ -2326,11 +2339,11 @@ EGE.cards = (function () {
       return rollPack(key, random).map(function (c) { return c.id; });
     }
     var offer = {
-      uncommon: card('uncommon'), rare: card('rare'), legendary: card('legendary'),
-      base: packOf('base'), pro: packOf('pro')
+      epic: card('epic'), legendary: card('legendary'), mystic: card('mystic'),
+      season: packOf(spinSeasonKey()), pro: packOf('pro')
     };
-    var full = offer.uncommon && offer.rare && offer.legendary &&
-      offer.base.length === pack('base').size && offer.pro.length === pack('pro').size;
+    var full = offer.epic && offer.legendary && offer.mystic &&
+      offer.season.length === pack('season').size && offer.pro.length === pack('pro').size;
     return full ? offer : null;
   }
 
