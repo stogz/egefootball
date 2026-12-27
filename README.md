@@ -2997,7 +2997,11 @@ of a tap (`poll()` and `busy()` in `js/cards-view.js`).
 - **Players** — the six Player Cards (below).
 - **Shop** — the Daily Spin (gone once it is spun, until the next one),
   packs and Buy Diamonds, Today's Cards, the Market and Recent Pulls. The
-  odds are not shown on the page.
+  odds are not shown on the page. The wheel's common prizes are an Epic
+  card, a Legendary card, a Pro Pack, a Season Pack and 100 diamonds, and
+  its uncommon ones a 2.0x Booster and a Mystic card (Sam, 2026-12-27). The
+  odds are `SPIN` in `data/cards.js` and `spin_card_wheel()` in
+  `supabase/schema.sql`: change both together.
 - **Trades** — offers to you, your offers, recent ones, then the Want
   List. The page button counts the new offers to you, in red, until the
   page has been opened.

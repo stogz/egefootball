@@ -7181,38 +7181,38 @@ EGE.cardsView = (function () {
      the wheel only shows where it landed, so it is turned after the answer
      comes back. A card comes out face down like a pull, a pack sealed like
      a bought one (already paid for, so tearing it costs nothing), and
-     diamonds go straight on the balance.
+     diamonds go straight on the balance and a booster in the inventory.
 
      The slices are sized for the eye, not to the odds -- at their real
-     size the two jackpots would be slivers too thin to read -- and the odds
-     are not shown on the page (Sam, 2026-10-16). Once today's spin is spun
-     the whole panel goes until the next one opens (Sam, 2026-10-16). */
+     size the two uncommon prizes would be slivers too thin to read -- and
+     the odds are not shown on the page (Sam, 2026-10-16). Once today's
+     spin is spun the whole panel goes until the next one opens (Sam,
+     2026-10-16). */
   var WHEEL = [
-    { prize: 'uncommon', deg: 44 },
-    { prize: 'diamonds', deg: 36 },
-    { prize: 'rare', deg: 30 },
-    { prize: 'legendary', deg: 15 },
-    { prize: 'nfl-rare', deg: 48 },
-    { prize: 'uncommon', deg: 44 },
-    { prize: 'nfl', deg: 15 },
-    { prize: 'base', deg: 47 },
-    { prize: 'diamonds', deg: 36 },
-    { prize: 'rare', deg: 30 },
-    { prize: 'pro', deg: 15 }
+    { prize: 'epic', deg: 32 },
+    { prize: 'season', deg: 32 },
+    { prize: 'diamonds', deg: 32 },
+    { prize: 'pro', deg: 32 },
+    { prize: 'legendary', deg: 32 },
+    { prize: 'booster', deg: 20 },
+    { prize: 'season', deg: 32 },
+    { prize: 'epic', deg: 32 },
+    { prize: 'pro', deg: 32 },
+    { prize: 'diamonds', deg: 32 },
+    { prize: 'legendary', deg: 32 },
+    { prize: 'mystic', deg: 20 }
   ];
   /* Each prize's slice and its lettering: the rarities in their own
-     colours, diamonds in the diamond's, the Base Pack cream, the NFL Rare
-     card the NFL's red, and the jackpots dark, the NFL Pack in the NFL's
-     blue. */
+     colours, diamonds in the diamond's, the Season Pack cream, the Pro Pack
+     dark and the booster the site's orange. */
   var WHEEL_LOOK = {
-    uncommon:  { fill: '#3e9a4b', ink: '#fbf4e6' },
+    epic:      { fill: '#d5392b', ink: '#ffffff' },
+    season:    { fill: '#fbf4e6', ink: '#1d2416' },
     diamonds:  { fill: '#7fdcf5', ink: '#1d2416' },
-    rare:      { fill: '#e8812a', ink: '#1d2416' },
-    'nfl-rare': { fill: '#d50a0a', ink: '#ffffff' },
-    base:      { fill: '#fbf4e6', ink: '#1d2416' },
+    pro:       { fill: '#1d2416', ink: '#f0b82a' },
     legendary: { fill: '#8a4fd8', ink: '#ffffff' },
-    nfl:       { fill: '#013369', ink: '#ffffff' },
-    pro:       { fill: '#1d2416', ink: '#f0b82a' }
+    booster:   { fill: '#e56e28', ink: '#1d2416' },
+    mystic:    { fill: '#e0ad25', ink: '#1d2416' }
   };
   var SPIN_MS = 5200;
 
@@ -7244,8 +7244,7 @@ EGE.cardsView = (function () {
       var mid = at + slice.deg / 2;
       svg.push('<path class="ege-spin__slice' + jackpot + '" fill="' + look.fill + '" d="M0 0 L' +
         polar(R, at) + ' A' + R + ' ' + R + ' 0 0 1 ' + polar(R, at + slice.deg) + ' Z"/>');
-      svg.push('<g transform="rotate(' + mid + ')"><text class="ege-spin__label' +
-        (prize.jackpot ? ' ege-spin__label--jackpot' : '') + '" transform="rotate(-90)" x="' + (R - 6) +
+      svg.push('<g transform="rotate(' + mid + ')"><text class="ege-spin__label" transform="rotate(-90)" x="' + (R - 6) +
         '" y="0" text-anchor="end" dominant-baseline="central" fill="' + look.ink + '">' +
         prize.short.toUpperCase() + '</text></g>');
       pegs.push('<circle class="ege-spin__peg" r="2.6" cx="' + polar(95.5, at).replace(' ', '" cy="') + '"/>');
@@ -7405,6 +7404,11 @@ EGE.cardsView = (function () {
       return;
     }
     var pack = prize && prize.pack ? EGE.cards.pack(prize.pack) : null;
+    /* Won before the live season has a week out, a Season Pack is the last
+       season's (EGE.cards.rollSpinOffer). */
+    if (pack && pack.seasonOnly && res.cards[0].season !== EGE.currentSeason) {
+      pack = EGE.cards.pack('year-' + res.cards[0].season) || pack;
+    }
     openRip({
       pack: pack, free: true, sellable: Boolean(pack), cards: res.cards, isNew: isNew,
       title: 'Daily Spin' + (pack ? ' · ' + pack.name : ''),

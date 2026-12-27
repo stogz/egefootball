@@ -11782,11 +11782,10 @@ html.ege-noscroll body { overflow: hidden; }
 .ege-spin__slice--jackpot { stroke: var(--fb-gold); stroke-width: 1.4; }
 .ege-spin__label {
   font-family: var(--fb-font-body);
-  font-size: 8.6px;
+  font-size: 7.4px;
   font-weight: 800;
-  letter-spacing: .05em;
+  letter-spacing: .03em;
 }
-.ege-spin__label--jackpot { font-size: 7.4px; letter-spacing: .03em; }
 .ege-spin__peg { fill: var(--fb-gold); stroke: var(--fb-ink); stroke-width: 1; }
 
 /* The pointer: an ink arrowhead with the accent inside it, over the rim. */

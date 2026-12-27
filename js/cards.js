@@ -922,13 +922,9 @@ EGE.cardStore = (function () {
 
   /* Spins: the page proposes every prize (EGE.cards.rollSpinOffer) and
      spin_card_wheel rolls which one it is. Comes back with { prize,
-     cards: [card], won, diamonds, next_at }. Not before the NFL cards are
-     read, since two of the prizes are theirs. */
+     cards: [card], won, diamonds, next_at }. A booster won is in the
+     inventory by then. */
   function spin() {
-    return loadNflCards().then(spinWith);
-  }
-
-  function spinWith() {
     var offer = EGE.cards.rollSpinOffer();
     if (!offer) { return fail('The wheel could not be filled. Reload the page and spin again.'); }
     return call('spin_card_wheel', { p_offer: offer }, function (data) {
