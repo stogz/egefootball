@@ -2516,6 +2516,12 @@ filters still count, so Holo II on the rarity drop-down makes only Holo IIs.
 What it made comes out face down to turn over, the way one merge does. A
 holo made by Holo all is not merged again in the same go.
 
+His team's logo sits in the top left of the picture on every play and
+performance card, on the team's colour (Sam, 2026-12-27; `cornerLogo()` in
+`js/cards-view.js`), so a card's team reads at a glance. A mark with
+`whiteMark` is drawn white there, except on a holo's rainbow. Card art, whose
+helmet stands up out of the picture, has no logo.
+
 Tap a card to open its **details** (Sam's sketch, 2026-12-05; `detail()` in
 `js/cards-view.js`): the player's name over the card on the left, the close
 top right, and beside the card, in white on the dark with no panel behind
