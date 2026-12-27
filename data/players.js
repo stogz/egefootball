@@ -26,6 +26,10 @@
    sim moves him from a week of a season on, and is kept in that season's
    file (`trades` in stats/{year}.js, EGE.tradesFor) rather than here.
 
+   `jersey` is the number he wears now. One who has changed it has
+   `pastJerseys` as well, `{ 2034: 10 }`: the number he wore up to the end
+   of that season, so his earlier seasons still say it. See EGE.jerseyFor.
+
    `trophies` is what is in his trophy case on his page, oldest first:
    `{ name, season, image, about, scale }`. `image` is a picture of it under
    icon/trophies/ (without one it is drawn as a gold cup with `name` and
@@ -407,7 +411,8 @@ EGE.players = [
        header of an old season's page says so; everything else -- his
        ratings, his overall, his stat lines -- is a receiver's. */
     pastPositions: { 2018: 'TE', 2019: 'TE' },
-    jersey: 10,
+    jersey: 11,
+    pastJerseys: { 2034: 10 },
     height: 74,               // inches
     weight: 265,              // pounds
     email: 'paxonhatch@gmail.com',
@@ -473,7 +478,8 @@ EGE.players = [
     /* Drafted 52nd by Seattle in 2023. */
     transfers: { 2023: 'seattle' },
     position: 'RB',
-    jersey: 34,
+    jersey: 7,
+    pastJerseys: { 2034: 34 },
     height: 73,               // inches
     weight: 245,              // pounds
     email: 'stogzfam@gmail.com',
@@ -662,6 +668,20 @@ EGE.positionFor = function (player, season) {
   var year = season || EGE.currentSeason;
   var past = player.pastPositions && player.pastPositions[year];
   return past || player.position || null;
+};
+
+/* The number a player wore in a season: the one he wears now, or for a
+   season before he changed it, the one he had then (`pastJerseys`, by the
+   last season he wore each). Null while it is unknown. */
+EGE.jerseyFor = function (player, season) {
+  if (!player) { return null; }
+  var year = season || EGE.currentSeason;
+  var past = player.pastJerseys || {};
+  var until = Object.keys(past).map(Number).filter(function (last) {
+    return year <= last;
+  }).sort(function (a, b) { return a - b; })[0];
+  var number = until ? past[until] : player.jersey;
+  return typeof number === 'number' ? number : null;
 };
 
 /* The team a player suits up for that season (that week of it, given one:
