@@ -136,9 +136,10 @@ EGE.recordFor = function (player, season) {
 
 /* An NFL team's record that season, every game of it that is out: its
    regular season from EGE.nflResults, and the postseason games of the six
-   on it. What a team's page says for a team one of the six was traded to
-   in the middle of the season, whose games before he got there are not
-   his. { wins, losses, text, streak }, the streak as EGE.streakFor's. */
+   on it. What a team's page says, counted from the team's own games and
+   never from one player's: his can be another team's, before a trade or
+   after it. { wins, losses, text, streak }, the streak as
+   EGE.streakFor's. */
 EGE.nflRecordFor = function (teamKey, season) {
   var year = season || EGE.currentSeason;
   var team = EGE.teams[teamKey];
@@ -938,8 +939,10 @@ EGE.teamKeyBySlug = function (slug) {
    { key, team, players: [...] }, in the order the players are listed. One
    traded during the season is on each team he played for, the one he
    ended with first. A signing comes from nobody: the team he was with the
-   week before it, if any (signed the week he was waived), is the one. One
-   who retired before the season is on nobody's. */
+   week before it, if any (signed the week he was waived), is the one. A
+   move for Week 1 was made between the seasons (nfl-sim/lib/six-trades.js),
+   so the team he left never had him that season, nor has one he retired
+   from by then. */
 EGE.teamsIn = function (season) {
   var year = season || EGE.currentSeason;
   var byKey = {};
@@ -947,9 +950,9 @@ EGE.teamsIn = function (season) {
   EGE.players.forEach(function (player) {
     var keys = [EGE.teamKeyFor(player, year)];
     EGE.tradesFor(player).filter(function (trade) {
-      return trade.season === year && !(trade.retired && trade.week <= 1);
+      return trade.season === year && trade.week > 1;
     }).reverse().forEach(function (trade) {
-      keys.push(trade.from || (trade.week > 1 ? EGE.teamKeyFor(player, year, trade.week - 1) : null));
+      keys.push(trade.from || EGE.teamKeyFor(player, year, trade.week - 1));
     });
     keys.forEach(function (key, i) {
       if (!key || !EGE.teams[key] || keys.indexOf(key) !== i) { return; }

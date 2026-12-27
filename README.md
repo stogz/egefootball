@@ -401,7 +401,11 @@ been rolled over to yet, marked *Preview*, so 2021 can be looked over now.
 Under the bar:
 
 - **The header** — the mark, the name, the record and streak, the place in
-  its division, and the six on it, through to their pages.
+  its division, and the six on it, through to their pages. An NFL team's
+  record is counted from its own games (`EGE.nflRecordFor`), never from one
+  of the six's, whose games can be another team's after a move. One traded
+  in the middle of a season is on both teams' pages for it; one who moved
+  before Week 1 is only on the new one's.
 - **Roster** — every quarterback, back, receiver and tight end on the
   real roster that season, a room each, **best overall first**, so a room
   reads as a depth chart and the six land wherever their overall puts them.

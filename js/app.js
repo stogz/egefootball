@@ -4644,16 +4644,16 @@
     if (img) { img.classList.toggle('is-white', Boolean(team.whiteMark)); }
   }
 
-  /* A team's record that season. Everybody from the six on a team plays
-     its games, so the first of them speaks for it -- unless a trade moved
-     him in or out during the season, and then the team's own games do.
-     { text, streak, lead }. */
+  /* A team's record that season: { text, streak, lead }. An NFL team's is
+     counted from its own games (EGE.nflRecordFor), whoever of the six came
+     or went and when. A school's is any of its players', who all play its
+     games. `lead` is one of the six still on the team, where there is one,
+     so whether its season is over is asked of this team. */
   function teamRecord(entry, season) {
-    var whole = entry.players.filter(function (player) {
-      return !EGE.tradesFor(player).some(function (trade) { return trade.season === season && trade.week > 1; });
-    });
-    var lead = whole[0] || entry.players[0];
-    var own = !whole.length && entry.team.tier === 'nfl' ? EGE.nflRecordFor(entry.key, season) : null;
+    var lead = entry.players.filter(function (player) {
+      return EGE.teamKeyFor(player, season) === entry.key;
+    })[0] || entry.players[0];
+    var own = entry.team.tier === 'nfl' ? EGE.nflRecordFor(entry.key, season) : null;
     return own ? { text: own.text, streak: own.streak, lead: lead }
       : { text: EGE.recordFor(lead, season).text, streak: EGE.streakFor(lead, season), lead: lead };
   }
