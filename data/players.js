@@ -27,7 +27,7 @@
    file (`trades` in stats/{year}.js, EGE.tradesFor) rather than here.
 
    `jersey` is the number he wears now. One who has changed it has
-   `pastJerseys` as well, `{ 2034: 10 }`: the number he wore up to the end
+   `pastJerseys` as well, `{ 2023: 10 }`: the number he wore up to the end
    of that season, so his earlier seasons still say it. See EGE.jerseyFor.
 
    `trophies` is what is in his trophy case on his page, oldest first:
@@ -412,7 +412,8 @@ EGE.players = [
        ratings, his overall, his stat lines -- is a receiver's. */
     pastPositions: { 2018: 'TE', 2019: 'TE' },
     jersey: 11,
-    pastJerseys: { 2034: 10 },
+    /* 10 until he was drafted, 11 for his whole NFL career. */
+    pastJerseys: { 2023: 10 },
     height: 74,               // inches
     weight: 265,              // pounds
     email: 'paxonhatch@gmail.com',
