@@ -289,7 +289,7 @@
     document.getElementById('playerPosition').textContent =
       EGE.positionFor(player, season) || TBD;
     /* The team's wins and losses over the season on show, 0-0 until the
-       first result is published. */
+       first result is published; in the NFL the regular season's. */
     var record = document.getElementById('playerRecord');
     record.textContent = EGE.recordFor(player, season).text;
     /* The run the team is on, green for wins and red for losses, while the

@@ -148,7 +148,8 @@ holds:
   of five and his rank at his position in his state and nationally
   (**★★★★☆ #1 RB in Illinois · #5 nationally**), from `EGE.recruiting` in `data/offers.js` — on the high school seasons only; a college season keeps the line's space empty, so nothing under it moves. Under that, four facts: **Position**, **Record**
   (the team's wins and losses over the season on show, 0-0 until the first
-  result is out, followed by the current run — **6-1 · W4 Streak**, green for
+  result is out — in the NFL the regular season only, as the standings
+  have it (Sam, 2026-12-27) — followed by the current run — **6-1 · W4 Streak**, green for
   wins and red for losses — until the team's season is over), **Conference**
   and **Jersey**. In high school Conference is just the league's name
   (*Avocado League*); in college it is where the team stands in its
@@ -403,7 +404,8 @@ Under the bar:
 - **The header** — the mark, the name, the record and streak, the place in
   its division, and the six on it, through to their pages. An NFL team's
   record is counted from its own games (`EGE.nflRecordFor`), never from one
-  of the six's, whose games can be another team's after a move. One traded
+  of the six's, whose games can be another team's after a move, and only
+  the regular season counts, as in the standings. One traded
   in the middle of a season is on both teams' pages for it; one who moved
   before Week 1 is only on the new one's.
 - **Roster** — every quarterback, back, receiver and tight end on the

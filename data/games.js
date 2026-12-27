@@ -125,21 +125,26 @@ EGE.gamesPlayed = function (player, season) {
   return EGE.gamesFor(player, season).filter(EGE.isFinal);
 };
 
+/* His team's wins and losses in the games he had with it. An NFL record is
+   the regular season's, as the standings have it (Sam, 2026-12-27); a high
+   school's or a college's counts every game. */
 EGE.recordFor = function (player, season) {
+  var nfl = EGE.tierFor(season, player) === 'nfl';
   var wins = 0;
   var losses = 0;
   EGE.gamesPlayed(player, season).forEach(function (game) {
+    if (nfl && game.playoff) { return; }
     if (game.result.teamScore > game.result.opponentScore) { wins += 1; } else { losses += 1; }
   });
   return { wins: wins, losses: losses, text: wins + '-' + losses };
 };
 
-/* An NFL team's record that season, every game of it that is out: its
-   regular season from EGE.nflResults, and the postseason games of the six
-   on it. What a team's page says, counted from the team's own games and
-   never from one player's: his can be another team's, before a trade or
-   after it. { wins, losses, text, streak }, the streak as
-   EGE.streakFor's. */
+/* An NFL team's record that season: its regular season, every game of it
+   that is out, from EGE.nflResults (Sam, 2026-12-27). What a team's page
+   says, counted from the team's own games and never from one player's: his
+   can be another team's, before a trade or after it. { wins, losses, text,
+   streak }, the streak as EGE.streakFor's, which goes on through the
+   postseason games of the six on it. */
 EGE.nflRecordFor = function (teamKey, season) {
   var year = season || EGE.currentSeason;
   var team = EGE.teams[teamKey];
@@ -149,6 +154,8 @@ EGE.nflRecordFor = function (teamKey, season) {
     if (game.home === team.school) { games.push({ week: game.week, won: game.score[0] > game.score[1] }); }
     if (game.away === team.school) { games.push({ week: game.week, won: game.score[1] > game.score[0] }); }
   });
+  var wins = games.filter(function (game) { return game.won; }).length;
+  var losses = games.length - wins;
   var seen = {};
   EGE.players.forEach(function (player) {
     EGE.gamesPlayed(player, year).forEach(function (game) {
@@ -158,8 +165,6 @@ EGE.nflRecordFor = function (teamKey, season) {
     });
   });
   games.sort(function (a, b) { return a.week - b.week; });
-  var wins = games.filter(function (game) { return game.won; }).length;
-  var losses = games.length - wins;
   var streak = null;
   if (games.length) {
     var latest = games[games.length - 1].won;
