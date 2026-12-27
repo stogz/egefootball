@@ -2624,6 +2624,12 @@ card are one card here. So do Air Raid cards and their card art.
 | *Player* (×6) | 8 different cards of him | Rare+ card of him · 6 diamonds |
 | *Year* Season (each season) | a performance card of everyone who played | Epic+ card from that year · 10 diamonds · 1.5x Booster |
 
+**A retired player is off the year's sets** (Sam, 2026-12-27), from the
+season he retires in, even one he left in the middle: the *Year* Season set
+does not ask for his card, nor the NFL's *Year* Teammates set for a teammate
+of his. The seasons before stay as they were, and one who comes back is on
+the sets again from that season (`EGE.retirementFor`).
+
 **The rewards are kept small on purpose.** Measured by simulation with Base
 Packs, a player gets back roughly 30–50% of what they spend on packs
 (counting a booster at its 15-credit shop price, 30 diamonds at the swap

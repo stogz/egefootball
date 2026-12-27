@@ -1399,9 +1399,13 @@ EGE.cards = (function () {
     return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
   }
 
+  /* Who a season's set wants: the six with a card from it, less anybody
+     retired by the end of it (Sam, 2026-12-27), games before he went or
+     not. One who comes back counts again from that season on. */
   function playersIn(season) {
     return EGE.players.filter(function (player) {
-      return all().some(function (card) { return card.season === season && card.slug === player.slug; });
+      return !EGE.retirementFor(player, season) &&
+        all().some(function (card) { return card.season === season && card.slug === player.slug; });
     });
   }
 
@@ -1470,12 +1474,18 @@ EGE.cards = (function () {
     });
 
     seasonsWithCards().forEach(function (season) {
+      var who = playersIn(season);
+      if (!who.length) { return; }
+      /* Somebody who played that season and retired before it was over. */
+      var left = EGE.players.some(function (player) {
+        return EGE.retirementFor(player, season) && !EGE.retiredAllSeason(player, season);
+      });
       out.push({
         key: 'season-' + season,
         name: season + ' Season',
-        blurb: 'A performance card of every one of the six who played in ' + season + '.',
+        blurb: 'A performance card of every one of the six who ' + (left ? 'finished ' : 'played in ') + season + '.',
         group: 'Seasons',
-        slots: playersIn(season).map(function (player) {
+        slots: who.map(function (player) {
           return slot(player.first + ', ' + season, function (c) {
             return c.kind === 'performance' && c.season === season && c.slug === player.slug;
           });
