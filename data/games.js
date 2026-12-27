@@ -1039,7 +1039,8 @@ EGE.rosterFor = function (teamKey, season) {
 
   var used = {};
   ours.forEach(function (player) {
-    if (typeof player.jersey === 'number') { used[player.jersey] = true; }
+    var number = EGE.jerseyFor(player, year);
+    if (number !== null) { used[number] = true; }
   });
 
   var real = {};
@@ -1088,7 +1089,7 @@ EGE.rosterFor = function (teamKey, season) {
     rooms[position] = ours.filter(function (player) {
       return EGE.positionFor(player, year) === position;
     }).map(function (player) {
-      return { name: player.name, jersey: player.jersey, height: player.height,
+      return { name: player.name, jersey: EGE.jerseyFor(player, year), height: player.height,
                weight: player.weight,
                year: nfl ? EGE.nflYearFor(player, year) : EGE.collegeYearFor(player, year),
                redshirting: !nfl && Boolean(player.redshirt === year), nfl: nfl,

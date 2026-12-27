@@ -305,8 +305,8 @@
       record.appendChild(run);
     }
     renderConference(player, season);
-    document.getElementById('playerJersey').textContent =
-      typeof player.jersey === 'number' ? '#' + player.jersey : TBD;
+    var jersey = EGE.jerseyFor(player, season);
+    document.getElementById('playerJersey').textContent = jersey !== null ? '#' + jersey : TBD;
 
     renderStars(player);
     renderVitals(player);

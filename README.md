@@ -150,7 +150,10 @@ holds:
   (the team's wins and losses over the season on show, 0-0 until the first
   result is out, followed by the current run — **6-1 · W4 Streak**, green for
   wins and red for losses — until the team's season is over), **Conference**
-  and **Jersey**. In high school Conference is just the league's name
+  and **Jersey** (the number he wore that season: Paxon was 10 until the NFL
+  and is 11 in it, and Sam was 34 through 2034 and is 7 from 2035, in
+  `pastJerseys` in `data/players.js`).
+  In high school Conference is just the league's name
   (*Avocado League*); in college it is where the team stands in its
   division as of the published weeks — **3RD in SEC West** — and TBD until
   the team has played a conference game. It moves week by week: the six's
