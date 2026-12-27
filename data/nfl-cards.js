@@ -113,6 +113,9 @@ EGE.nflCards = (function () {
 
   function onChange(fn) { listeners.push(fn); }
 
+  /* Everything worked out from the weeks read and the six's teams. */
+  function forget() { withCache = {}; built = null; setsCache = null; }
+
   /* --- the six, and who was with them ------------------------------------- */
 
   /* The sim's key for the team each of the six was on that week, as
@@ -1311,9 +1314,11 @@ EGE.nflCards = (function () {
     EGE.cards.sets = function () { return sixSets().concat(sets()); };
 
     /* The six's trades and retirements are laid over the season files after
-       a load (js/stored-weeks.js), and the season sets go by them. */
+       a load (js/stored-weeks.js), and who was whose teammate goes by them:
+       a page opened on the Cards asks before they are in, and would go on
+       with Week 1's old teams (Sam, 2026-12-27). */
     var sixRebuild = EGE.cards.rebuild;
-    EGE.cards.rebuild = function () { setsCache = null; sixRebuild(); };
+    EGE.cards.rebuild = function () { forget(); sixRebuild(); };
 
     var sixFill = EGE.cards.fill;
     EGE.cards.fill = function (set, ownedIds, pulled) {
@@ -1395,6 +1400,6 @@ EGE.nflCards = (function () {
     faceOf: faceOf,
     scoringFor: scoringFor,
     threeOf: threeOf,
-    forget: function () { withCache = {}; built = null; setsCache = null; }
+    forget: forget
   };
 })();
